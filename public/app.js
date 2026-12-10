@@ -176,10 +176,18 @@ class TaskApiClient {
               return this.reportCache.value;
           }
 
-          const result = await this.apiClient.getReports();
-          const reports = result?.success && Array.isArray(result.reports) ? result.reports : [];
+          // Only cache successful responses; on failure fall back to the last known names.
+          let result;
+          try {
+              result = await this.apiClient.getReports();
+          } catch {
+              return this.reportCache.value || new Set();
+          }
+          if (!result?.success || !Array.isArray(result.reports)) {
+              return this.reportCache.value || new Set();
+          }
 
-          const set = new Set(reports.map((value) => String(value || '').trim()).filter(Boolean));
+          const set = new Set(result.reports.map((value) => String(value || '').trim()).filter(Boolean));
 
           this.reportCache = {
               value: set,
@@ -195,7 +203,8 @@ class TaskApiClient {
         if (!configKey) return null;
 
         const result = await this.apiClient.execute(`rc.hooks=0 _get rc.${sanitizeTaskCommandArg(configKey)}`);
-        if (!result?.success) return null;
+        // undefined = request failed, null = not configured.
+        if (!result?.success) return undefined;
 
         const output = String(result?.output || '').trim();
         if (!output) return null;
@@ -217,6 +226,8 @@ class TaskApiClient {
 
         try {
             const raw = await this.getTaskConfig(configKey);
+            // Do not cache failed lookups; retry on the next call.
+            if (raw === undefined) return null;
             if (raw) {
                 const values = raw
                     .split(',')
@@ -228,7 +239,7 @@ class TaskApiClient {
                 }
             }
         } catch {
-            order = null;
+            return null;
         }
 
         this.groupSortValueOrders.set(groupBy, order);
@@ -363,7 +374,11 @@ class TaskApiClient {
                       const sortConfigRaw = await this.getTaskConfig(`report.${report}.sort`);
                       const sortConfig = String(sortConfigRaw || '').trim();
                       if (sortConfig) {
-                          tasks = sortTasksByReportSort(tasks, sortConfig);
+                          const valueOrders = {};
+                          if (parseReportSortCriteria(sortConfig).some((entry) => entry.field === 'priority')) {
+                              valueOrders.priority = (await this.getGroupOrderForField('priority')) || ['H', 'M', 'L'];
+                          }
+                          tasks = sortTasksByReportSort(tasks, sortConfig, valueOrders);
                       }
                   }
  
@@ -480,8 +495,18 @@ function getTokenAtCursor(text, cursorIndex) {
     const before = safeText.slice(0, idx);
     const after = safeText.slice(idx);
 
-    const quoteCount = (before.match(/"/g) || []).length + (before.match(/'/g) || []).length;
-    if (quoteCount % 2 === 1) {
+    // No completion inside an open quote. Track quote types separately and treat
+    // apostrophes inside words (Bob's) as text, like the backend tokenizer.
+    let openQuote = null;
+    for (let i = 0; i < before.length; i++) {
+        const ch = before[i];
+        if (openQuote) {
+            if (ch === openQuote) openQuote = null;
+        } else if (ch === '"' || (ch === "'" && !/[a-zA-Z0-9]/.test(before[i - 1] || ''))) {
+            openQuote = ch;
+        }
+    }
+    if (openQuote) {
         return { token: '', start: idx, end: idx };
     }
 
@@ -498,6 +523,39 @@ function getTokenAtCursor(text, cursorIndex) {
     return { token, start, end };
 }
 
+// Split CLI-style task input into arguments: whitespace separates, quotes group,
+// apostrophes inside words and backslashes stay literal. With an unbalanced quote
+// the quote characters are kept literally instead of swallowing later text.
+function splitTaskArgs(text) {
+    const src = String(text || '');
+    const tokens = [];
+    let current = '';
+    let quote = null;
+
+    for (let i = 0; i < src.length; i++) {
+        const ch = src[i];
+        if (quote) {
+            if (ch === quote) quote = null;
+            else current += ch;
+            continue;
+        }
+        if (ch === '"' || (ch === "'" && !/[a-zA-Z0-9]/.test(current[current.length - 1] || ''))) {
+            quote = ch;
+            continue;
+        }
+        if (/\s/.test(ch)) {
+            if (current) tokens.push(current);
+            current = '';
+            continue;
+        }
+        current += ch;
+    }
+
+    if (quote) return src.split(/\s+/).filter(Boolean);
+    if (current) tokens.push(current);
+    return tokens;
+}
+
 function replaceRange(text, start, end, replacement) {
     const safeText = String(text || '');
     const s = Math.max(0, Math.min(start, safeText.length));
@@ -512,11 +570,18 @@ function escapeRegExp(text) {
     return String(text || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function getTaskSortValue(task, field) {
+function getTaskSortValue(task, field, valueOrder) {
     const key = String(field || '').trim();
     if (!key) return null;
 
     const raw = task ? task[key] : undefined;
+
+    // uda.<name>.values lists values from highest to lowest; blank/unknown is lowest.
+    if (Array.isArray(valueOrder)) {
+        const idx = valueOrder.indexOf(String(raw ?? ''));
+        return -(idx >= 0 ? idx : valueOrder.length);
+    }
+
     if (raw === undefined || raw === null) return null;
 
     if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
@@ -541,26 +606,32 @@ function compareTaskSortValues(aValue, bValue) {
     return String(aValue).localeCompare(String(bValue));
 }
 
-function sortTasksByReportSort(tasks, sortConfig) {
-    const sortRaw = String(sortConfig || '').trim();
-    if (!sortRaw) return tasks;
+// Parses Taskwarrior report.X.sort, e.g. 'urgency-,due+,project+/'
+// (+ ascending, - descending, optional '/' break marker). The legacy
+// 'field ascending|descending' word form is still accepted.
+function parseReportSortCriteria(sortConfig) {
+    return String(sortConfig || '').split(',').map((part) => {
+        const text = String(part || '').trim();
+        const words = text.match(/^(\S+)\s+(\S+)$/);
+        if (words) {
+            const dir = words[2].toLowerCase();
+            return { field: words[1], descending: dir === 'descending' || dir === 'desc' || dir === 'down' };
+        }
 
-    const parts = sortRaw.split(',').map((part) => String(part || '').trim()).filter(Boolean);
-    if (parts.length === 0) return tasks;
+        const match = text.match(/^([^\s+\-/]+)([+-])?\/?$/);
+        if (!match) return null;
+        return { field: match[1], descending: match[2] === '-' };
+    }).filter(Boolean);
+}
 
-    const criteria = parts.map((part) => {
-        const tokens = part.split(/\s+/).filter(Boolean);
-        const field = tokens[0] ? String(tokens[0]).trim() : '';
-        const dirToken = tokens[1] ? String(tokens[1]).toLowerCase() : 'ascending';
-        const descending = dirToken === 'descending' || dirToken === 'desc' || dirToken === 'down';
-        return { field, descending };
-    }).filter((entry) => entry.field);
-
+function sortTasksByReportSort(tasks, sortConfig, valueOrders = {}) {
+    const criteria = parseReportSortCriteria(sortConfig);
     if (criteria.length === 0) return tasks;
 
     return tasks.slice().sort((a, b) => {
         for (const { field, descending } of criteria) {
-            const cmp = compareTaskSortValues(getTaskSortValue(a, field), getTaskSortValue(b, field));
+            const order = valueOrders?.[field];
+            const cmp = compareTaskSortValues(getTaskSortValue(a, field, order), getTaskSortValue(b, field, order));
             if (cmp !== 0) {
                 return descending ? -cmp : cmp;
             }
@@ -615,15 +686,31 @@ function getAddTaskDefaultsFromQuery(query, scheduleField) {
     const tags = [];
     const tokens = String(query || '').trim().split(/\s+/).filter(Boolean);
 
+    // Alternatives make any single default ambiguous.
+    if (tokens.some((token) => /^x?or$/i.test(token))) return defaults;
+
+    let negateNext = false;
     for (const token of tokens) {
+        if (/^(not|!)$/i.test(token)) {
+            negateNext = true;
+            continue;
+        }
+        const negated = negateNext;
+        negateNext = false;
+        // Skip negated terms and grouped/quoted expressions.
+        if (negated || /[()'"]/.test(token)) continue;
+
         if (token.startsWith('+') && token.length > 1) {
-            tags.push(token.slice(1));
+            const tag = token.slice(1);
+            // All-uppercase tags are virtual tags (+OVERDUE, +TODAY, ...).
+            if (!/^[A-Z]+$/.test(tag)) tags.push(tag);
             continue;
         }
 
         const separator = token.indexOf(':');
         if (separator <= 0) continue;
 
+        // Exact attribute names only; modifiers like due.before: are not values.
         const attribute = token.slice(0, separator).toLowerCase();
         const value = token.slice(separator + 1).trim();
         if (!value) continue;
@@ -641,9 +728,9 @@ function sanitizeTaskCommandArg(value) {
     const text = String(value ?? '').replace(/[\r\n\t]/g, ' ').trim();
     if (!text) return "''";
 
-    // Prefer single quotes; escape embedded single quotes in a shell-like way.
-    // Taskwarrior parses quotes; our backend splits on whitespace, so wrapping is required.
-    return `'${text.replace(/'/g, "\\'")}'`;
+    // Prefer single quotes; escape backslashes, then embedded single quotes, in a
+    // shell-like way. The backend tokenizer treats backslash as an escape character.
+    return `'${text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 }
 
 function stripOuterQuotes(text) {
@@ -704,6 +791,7 @@ function createTaskwarriorApp({
 
             // TaskWarrior color rules
             taskrcColorRules: {},
+            taskrcDueDays: 7,
             taskrcLoaded: false,
             taskrcLoading: false,
             taskrcLoadPromise: null,
@@ -754,6 +842,7 @@ function createTaskwarriorApp({
              currentGroupBy: null,
              taskLoadRequestId: 0,
              completionRequestId: 0,
+             editTaskRequestId: 0,
 
 
             selectedView: { type: 'builtin', key: 'next' },
@@ -827,6 +916,7 @@ function createTaskwarriorApp({
                 suggestions: [],
                 selectedIndex: 0,
                 visible: false,
+                navigated: false,
             },
 
             reschedule: {
@@ -1184,8 +1274,7 @@ function createTaskwarriorApp({
             if (candidateView.type === 'builtin') {
                 const key = String(candidateView.key || 'next');
                 const builtin = this.builtinFilters[key];
-                const isHidden = builtin && builtin.visible === false;
-                if (!isHidden) {
+                if (builtin && builtin.visible !== false) {
                     this.selectedView = { type: 'builtin', key };
                     this.showTaskrc = false;
                 }
@@ -1261,12 +1350,15 @@ function createTaskwarriorApp({
                 const name = String(this.modal.filterName || '');
                 const filter = String(this.modal.filterValue || '');
 
+                const icon = String(this.modal.filterIcon || '');
+
                 const nameUnchanged = name === String(this.modal.originalFilterName || '');
                 const filterUnchanged = filter === String(this.modal.originalFilterValue || '');
+                const iconUnchanged = icon === String(this.modal.originalFilterIcon || '');
 
-                const emptyNew = !String(this.modal.filterId || '').trim() && !name.trim() && !filter.trim();
+                const emptyNew = !String(this.modal.filterId || '').trim() && !name.trim() && !filter.trim() && !icon.trim();
 
-                return emptyNew || (nameUnchanged && filterUnchanged);
+                return emptyNew || (nameUnchanged && filterUnchanged && iconUnchanged);
             }
 
             // search/exec/other single input modals
@@ -1428,6 +1520,7 @@ function createTaskwarriorApp({
                 suggestions: [],
                 selectedIndex: 0,
                 visible: false,
+                navigated: false,
             };
         },
 
@@ -1733,17 +1826,12 @@ function createTaskwarriorApp({
                 ? fields.map((f) => `${f}:`)
                 : ['due:'];
 
-            let successCount = 0;
-
-            for (const uuid of uuids) {
-                const result = await commandService.modifyTask(uuid, ...modifications);
-                if (result.success) successCount++;
-            }
+            const { successCount, firstError } = await this.modifyTasksIndividually(uuids, modifications);
 
             const label = fields.length > 0
                 ? fields.map((field) => `${field[0].toUpperCase()}${field.slice(1)}`).join('/')
                 : 'Due';
-            this.showToast(`Cleared ${label} for ${successCount}/${uuids.length} tasks`, 'success');
+            this.showBulkResultToast(`Cleared ${label} for ${successCount}/${uuids.length} tasks`, successCount, uuids.length, firstError);
             this.closeReschedule();
             await this.refreshCurrentPanel();
         },
@@ -1773,16 +1861,30 @@ function createTaskwarriorApp({
                 ? fields.map((f) => `${f}:${value}`)
                 : [`due:${value}`];
 
-            let successCount = 0;
+            const { successCount, firstError } = await this.modifyTasksIndividually(uuids, modifications);
 
-            for (const uuid of uuids) {
-                const result = await commandService.modifyTask(uuid, ...modifications);
-                if (result.success) successCount++;
-            }
-
-            this.showToast(`Rescheduled ${successCount}/${uuids.length} tasks`, 'success');
+            this.showBulkResultToast(`Rescheduled ${successCount}/${uuids.length} tasks`, successCount, uuids.length, firstError);
             this.closeReschedule();
             await this.refreshCurrentPanel();
+        },
+
+        async modifyTasksIndividually(uuids, modifications) {
+            let successCount = 0;
+            let firstError = '';
+            for (const uuid of uuids) {
+                const result = await commandService.modifyTask(uuid, ...modifications);
+                if (result?.success) successCount++;
+                else if (!firstError) firstError = String(result?.error || 'Unknown error').trim();
+            }
+            return { successCount, firstError };
+        },
+
+        showBulkResultToast(message, successCount, total, firstError) {
+            if (successCount === total) {
+                this.showToast(message, 'success');
+                return;
+            }
+            this.showToast(firstError ? `${message}: ${firstError}` : message, 'error', 5000);
         },
 
         editManyTasks() {
@@ -1976,6 +2078,7 @@ function createTaskwarriorApp({
                 suggestions,
                 selectedIndex: 0,
                 visible: forceVisible ? true : keepVisible,
+                navigated: false,
             };
         },
 
@@ -2295,7 +2398,7 @@ function createTaskwarriorApp({
         selectBuiltin(key) {
             const normalizedKey = String(key || '').trim();
             const builtin = this.builtinFilters[normalizedKey];
-            if (builtin && builtin.visible === false) return;
+            if (!builtin || builtin.visible === false) return;
 
             this.showTaskrc = false;
             this.selectedView = { type: 'builtin', key: normalizedKey };
@@ -2320,16 +2423,10 @@ function createTaskwarriorApp({
         },
 
         localDateKey(value) {
-            const raw = String(value || '').trim();
-            if (!raw) return '';
-            if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
-            const taskwarriorUtc = raw.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/);
-            const date = taskwarriorUtc
-                ? new Date(`${taskwarriorUtc[1]}-${taskwarriorUtc[2]}-${taskwarriorUtc[3]}T${taskwarriorUtc[4]}:${taskwarriorUtc[5]}:${taskwarriorUtc[6]}Z`)
-                : new Date(raw);
-            if (Number.isNaN(date.getTime())) return '';
-            const pad = (number) => String(number).padStart(2, '0');
-            return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+            // Same date semantics as formatDate (UTC 00:00:00Z/23:59:59Z are date-only placeholders).
+            const parts = this.parseNormalizedDateParts(this.normalizeTaskDate(value));
+            if (!parts) return '';
+            return `${parts.year}-${this.pad2(parts.month)}-${this.pad2(parts.day)}`;
         },
 
         plannerDates() {
@@ -2380,19 +2477,27 @@ function createTaskwarriorApp({
         },
 
         async loadPlanner() {
+            const requestId = this.beginTaskLoad();
             this.planner.loading = true;
             this.mainMode = 'planner';
+            // Waiting tasks are excluded by status:pending but are the point of planning by wait date.
+            const query = this.plannerFieldName() === 'wait' ? '( status:pending or status:waiting )' : 'status:pending';
             try {
-                const result = await queryService.getTasks('status:pending');
+                const result = await queryService.getTasks(query);
+                if (!this.isCurrentTaskLoad(requestId)) return;
                 this.planner.tasks = result.tasks;
                 this.tasks = result.tasks;
+                this.pruneSelectedTasks();
                 const dates = this.plannerDates();
                 if (!dates.includes(this.planner.selectedDate)) this.planner.selectedDate = dates[0] || '';
             } catch (error) {
+                if (!this.isCurrentTaskLoad(requestId)) return;
                 this.planner.tasks = [];
+                this.tasks = [];
+                this.pruneSelectedTasks();
                 this.showToast(String(error?.message || error), 'error');
             } finally {
-                this.planner.loading = false;
+                if (this.isCurrentTaskLoad(requestId)) this.planner.loading = false;
             }
         },
 
@@ -2484,6 +2589,10 @@ function createTaskwarriorApp({
 
         selectSearch() {
             this.beginTaskLoad();
+            this.tasks = [];
+            this.taskGroups = [];
+            this.emptyMessage = 'Use Search to load tasks.';
+            this.pruneSelectedTasks();
             this.showTaskrc = false;
             this.selectedView = { type: 'search' };
             this.persistSelectedView(this.selectedView);
@@ -2508,6 +2617,14 @@ function createTaskwarriorApp({
 
         isCurrentTaskLoad(requestId) {
             return requestId === this.taskLoadRequestId;
+        },
+
+        // Keep bulk actions limited to tasks that are currently loaded/visible.
+        pruneSelectedTasks() {
+            if (this.selectedTaskUuids.size === 0) return;
+            const loaded = new Set(this.tasks.map((task) => String(task?.uuid || '')));
+            const next = new Set(Array.from(this.selectedTaskUuids).filter((uuid) => loaded.has(uuid)));
+            if (next.size !== this.selectedTaskUuids.size) this.selectedTaskUuids = next;
         },
 
         async loadTasksForSelection() {
@@ -2573,6 +2690,9 @@ function createTaskwarriorApp({
                 this.taskGroups = [];
                 this.emptyMessage = 'Error loading tasks.';
                 this.showToast(String(error?.message || error), 'error');
+            } finally {
+                // Planner loads prune themselves (and take a newer request id).
+                if (this.isCurrentTaskLoad(requestId)) this.pruneSelectedTasks();
             }
         },
 
@@ -2596,6 +2716,7 @@ function createTaskwarriorApp({
                 this.tasks = [];
                 this.taskGroups = [];
                 this.emptyMessage = 'Use Search to load tasks.';
+                this.pruneSelectedTasks();
                 return;
             }
 
@@ -2616,6 +2737,8 @@ function createTaskwarriorApp({
                 this.taskGroups = [];
                 this.emptyMessage = 'Error loading tasks.';
                 this.showToast(String(error?.message || error), 'error');
+            } finally {
+                if (this.isCurrentTaskLoad(requestId)) this.pruneSelectedTasks();
             }
         },
 
@@ -2653,9 +2776,8 @@ function createTaskwarriorApp({
                     const result = await apiClient.updateBuiltinFilter(key, {
                         group_by: this.currentGroupBy || '',
                     });
-                    if (result.success) {
-                        await this.refreshBuiltinFilters();
-                    }
+                    if (!result?.success) throw new Error(result?.error || 'Failed to save grouping');
+                    await this.refreshBuiltinFilters();
                  } else if (this.selectedView.type === 'filter') {
                      const selectedId = Number(this.selectedView.id);
                      const filter = this.filters.find((f) => Number(f.id) === selectedId);
@@ -2664,13 +2786,15 @@ function createTaskwarriorApp({
                         const result = await apiClient.updateFilter(filter.id, {
                             group_by: this.currentGroupBy || '',
                         });
-                        if (result.success) {
-                            await this.refreshFilters();
-                        }
+                        if (!result?.success) throw new Error(result?.error || 'Failed to save grouping');
+                        await this.refreshFilters();
                     }
                 }
             } catch (error) {
                 this.showToast(String(error?.message || error), 'error');
+                // Resync with the persisted state; the following reload restores currentGroupBy.
+                if (this.selectedView.type === 'builtin') await this.refreshBuiltinFilters();
+                if (this.selectedView.type === 'filter') await this.refreshFilters();
             }
         },
 
@@ -2778,7 +2902,11 @@ function createTaskwarriorApp({
                 if (result.success) {
                     await this.refreshFilters();
                     if (this.selectedView.type === 'filter' && this.selectedView.id === id) {
-                        this.selectBuiltin('next');
+                        const visibleKeys = Object.keys(this.builtinFilters)
+                            .filter((key) => this.builtinFilters[key]?.visible !== false);
+                        const fallbackKey = visibleKeys.includes('next') ? 'next' : visibleKeys[0];
+                        if (fallbackKey) this.selectBuiltin(fallbackKey);
+                        else this.selectPlanner();
                     }
 
                     if (this.modal?.open && this.modal.type === 'filter' && this.modal.filterId === id) {
@@ -3012,12 +3140,37 @@ function createTaskwarriorApp({
               this.resetCompletion();
         },
 
+        // Apply the pending attribute input to its field and close the dropdown.
+        commitAttributeInput() {
+            const attribute = this.modal.activeAttributeDropdown;
+            if (!attribute) return;
+            this.modal[attribute] = String(this.modal.attributeInputValue ?? '');
+            this.modal.activeAttributeDropdown = null;
+            this.modal.attributeInputValue = '';
+            this.resetCompletion();
+        },
+
+        // Tags are comma separated: complete only the entry at the cursor.
+        // Other attributes hold a single value: complete the whole input.
+        getAttributeTokenInfo(text, cursorIndex) {
+            const value = String(text || '');
+            if (this.modal.activeAttributeDropdown !== 'tags') {
+                return { token: value.trim(), start: 0, end: value.length };
+            }
+
+            const idx = Math.max(0, Math.min(cursorIndex ?? value.length, value.length));
+            const segmentStart = idx > 0 ? value.lastIndexOf(',', idx - 1) + 1 : 0;
+            const nextComma = value.indexOf(',', idx);
+            const end = nextComma === -1 ? value.length : nextComma;
+            const start = segmentStart + (value.slice(segmentStart, end).match(/^\s*/)[0].length);
+            return { token: value.slice(start, end).trim(), start, end };
+        },
+
         toggleAttributeDropdown(attributeName) {
-            if (this.modal.activeAttributeDropdown === attributeName) {
-                this.modal.activeAttributeDropdown = null;
-                this.modal.attributeInputValue = '';
-                this.resetCompletion();
-            } else {
+            const wasOpen = this.modal.activeAttributeDropdown === attributeName;
+            // Keep what was typed into the previously open attribute.
+            this.commitAttributeInput();
+            if (!wasOpen) {
                 this.modal.activeAttributeDropdown = attributeName;
                 this.modal.attributeInputValue = this.modal[attributeName] || '';
                 this.resetCompletion();
@@ -3068,18 +3221,12 @@ function createTaskwarriorApp({
 
             if (event.key === 'Enter') {
                 event.preventDefault();
-                if (this.completion.visible && this.completion.suggestions.length > 0) {
-                    const suggestion = this.completion.suggestions[this.completion.selectedIndex];
-                    if (suggestion) {
-                        this.selectAttributeSuggestion(suggestion);
-                    }
-                } else {
-                    // Apply the current value
-                    this.modal[this.modal.activeAttributeDropdown] = this.modal.attributeInputValue;
-                    this.modal.activeAttributeDropdown = null;
-                    this.modal.attributeInputValue = '';
-                    this.resetCompletion();
-                }
+                // Only take a suggestion the user picked (arrows/Tab); otherwise keep the typed value.
+                const suggestion = this.completion.visible && this.completion.navigated
+                    ? this.completion.suggestions[this.completion.selectedIndex]
+                    : null;
+                if (suggestion) this.selectAttributeSuggestion(suggestion);
+                else this.commitAttributeInput();
                 return;
             }
 
@@ -3087,16 +3234,23 @@ function createTaskwarriorApp({
             if (!completionKeys.includes(event.key)) return;
 
             const text = String(this.modal.attributeInputValue || '');
-            const cursor = inputEl.selectionStart;
-            const tokenInfo = getTokenAtCursor(text, cursor);
+            const tokenInfo = this.getAttributeTokenInfo(text, inputEl.selectionStart);
+            const tokenChanged = this.completion.field !== 'modal.attributeInputValue'
+                || this.completion.token !== tokenInfo.token
+                || this.completion.start !== tokenInfo.start
+                || this.completion.end !== tokenInfo.end;
 
-            await this.updateAttributeCompletion(this.modal.activeAttributeDropdown, tokenInfo);
+            // Refetching resets the highlighted entry, so only do it when the token changed.
+            if (tokenChanged || this.completion.suggestions.length === 0) {
+                await this.updateAttributeCompletion(this.modal.activeAttributeDropdown, tokenInfo);
+            }
 
             if (this.completion.suggestions.length === 0) return;
 
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault();
                 this.completion.visible = true;
+                this.completion.navigated = true;
                 const delta = event.key === 'ArrowDown' ? 1 : -1;
                 const count = this.completion.suggestions.length;
                 this.completion.selectedIndex = (this.completion.selectedIndex + delta + count) % count;
@@ -3109,6 +3263,7 @@ function createTaskwarriorApp({
                     this.selectAttributeSuggestion(this.completion.suggestions[0]);
                 } else {
                     this.completion.visible = true;
+                    this.completion.navigated = true;
                 }
             }
         },
@@ -3121,31 +3276,32 @@ function createTaskwarriorApp({
             }
 
             const text = String(this.modal.attributeInputValue || '');
-            const cursor = inputEl.selectionStart;
-            const tokenInfo = getTokenAtCursor(text, cursor);
+            const tokenInfo = this.getAttributeTokenInfo(text, inputEl.selectionStart);
 
             await this.updateAttributeCompletion(this.modal.activeAttributeDropdown, tokenInfo);
         },
 
         handleAttributeBlur() {
-            // Small delay to allow clicking on suggestions
+            // Small delay to allow clicking on suggestions. Only commit the attribute that
+            // blurred; another dropdown may have been opened (and this one committed) since.
+            const attribute = this.modal.activeAttributeDropdown;
             setTimeout(() => {
-                if (this.modal.activeAttributeDropdown && this.modal.attributeInputValue !== undefined) {
-                    this.modal[this.modal.activeAttributeDropdown] = this.modal.attributeInputValue;
-                    this.modal.activeAttributeDropdown = null;
-                    this.modal.attributeInputValue = '';
-                    this.resetCompletion();
+                if (attribute && this.modal.activeAttributeDropdown === attribute) {
+                    this.commitAttributeInput();
                 }
             }, 200);
         },
 
         selectAttributeSuggestion(suggestion) {
             if (!this.modal.activeAttributeDropdown) return;
-            
-            this.modal[this.modal.activeAttributeDropdown] = suggestion;
-            this.modal.activeAttributeDropdown = null;
-            this.modal.attributeInputValue = '';
-            this.resetCompletion();
+
+            // Replace only the completed token (e.g. the last tag), not the whole input.
+            const current = String(this.modal.attributeInputValue || '');
+            const { field, start, end } = this.completion;
+            this.modal.attributeInputValue = field === 'modal.attributeInputValue'
+                ? replaceRange(current, start, end, suggestion)
+                : suggestion;
+            this.commitAttributeInput();
         },
 
         async updateAttributeCompletion(attributeName, tokenInfo) {
@@ -3205,12 +3361,13 @@ function createTaskwarriorApp({
                      this.modal.annotations = annotations;
                  }
 
-                 const idx = this.tasks.findIndex((t) => String(t.uuid) === uuid);
-                 if (idx !== -1) {
-                     const copy = this.tasks.slice();
-                     copy[idx] = { ...copy[idx], annotations };
-                     this.tasks = copy;
-                 }
+                 // Patch every list that renders task cards (list, groups, planner).
+                 const patch = (list) => (Array.isArray(list) ? list : []).map((t) => (
+                     String(t?.uuid) === uuid ? { ...t, annotations } : t
+                 ));
+                 this.tasks = patch(this.tasks);
+                 this.taskGroups = (this.taskGroups || []).map((group) => ({ ...group, tasks: patch(group.tasks) }));
+                 this.planner.tasks = patch(this.planner.tasks);
              } catch {
                  // ignore
              }
@@ -3307,26 +3464,28 @@ function createTaskwarriorApp({
          async submitModal() {
              const type = this.modal.type;
 
+             // An attribute dropdown commits on a delayed blur; apply typed values now.
+             this.commitAttributeInput();
 
              if (type === 'add') {
                 const description = String(this.modal.description || '').trim();
                 if (!description) return;
 
-                // Keep CLI syntax in the task-name field, but quote structured
-                // values so whitespace remains part of one Taskwarrior argument.
-                const taskParts = [description];
+                // Keep CLI syntax in the task-name field (split client-side), and send
+                // structured values as separate raw arguments so nothing gets re-tokenized.
+                const taskParts = splitTaskArgs(description);
                 const project = String(this.modal.project || '').trim();
                 const tags = String(this.modal.tags || '').split(',').map((tag) => tag.trim()).filter(Boolean);
                 const priority = String(this.modal.priority || '').trim();
                 const due = String(this.modal.due || '').trim();
 
-                if (project) taskParts.push(sanitizeTaskCommandArg(`project:${project}`));
-                tags.forEach((tag) => taskParts.push(sanitizeTaskCommandArg(`+${tag}`)));
-                if (priority) taskParts.push(sanitizeTaskCommandArg(`priority:${priority}`));
-                if (due) taskParts.push(sanitizeTaskCommandArg(`${this.rescheduleFieldName()}:${due}`));
+                if (project) taskParts.push(`project:${project}`);
+                tags.forEach((tag) => taskParts.push(`+${tag}`));
+                if (priority) taskParts.push(`priority:${priority}`);
+                if (due) taskParts.push(`${this.rescheduleFieldName()}:${due}`);
 
                 const annotation = String(this.modal.initialAnnotation || '').trim() || undefined;
-                const result = await commandService.addTask(taskParts.join(' '), annotation);
+                const result = await commandService.addTask(taskParts, annotation);
                 if (result.success) {
                     if (result.error) {
                         this.showToast(`Added task. ${String(result.error).trim()}`, 'error', 5000);
@@ -3349,6 +3508,11 @@ function createTaskwarriorApp({
             if (type === 'edit') {
                 const taskId = this.modal.taskId;
                 if (!taskId) return;
+
+                if (!String(this.modal.description || '').trim()) {
+                    this.showToast('Description cannot be empty', 'error');
+                    return;
+                }
                 
                 // Build modification command from structured fields
                 const parts = [];
@@ -3503,6 +3667,9 @@ function createTaskwarriorApp({
             const uuid = String(taskUuid || '').trim();
             if (!uuid) return;
 
+            // Only the most recent edit request may open the modal.
+            const requestId = ++this.editTaskRequestId;
+
             const task = this.tasks.find((t) => String(t.uuid) === uuid);
             const currentDescription = task?.description ? String(task.description) : '';
             const currentProject = task?.project ? String(task.project) : '';
@@ -3545,6 +3712,8 @@ function createTaskwarriorApp({
             } catch {
                 taskDetailsOutput = 'Failed to load task details';
             }
+
+             if (requestId !== this.editTaskRequestId) return;
 
              const annotations = Array.isArray(task?.annotations) ? task.annotations.slice() : [];
              
@@ -3921,6 +4090,10 @@ function createTaskwarriorApp({
         
         parseTaskrcColors(taskrcContent) {
             // Use TaskColors module if available
+            // rc.due: days ahead a due task counts as "due" for color.due (Taskwarrior default 7).
+            const dueMatch = String(taskrcContent || '').match(/^\s*due\s*=\s*(\d+)\s*$/m);
+            this.taskrcDueDays = dueMatch ? Number(dueMatch[1]) : 7;
+
             if (typeof TaskColors !== 'undefined' && TaskColors.parseTaskrcColors) {
                 const parsed = TaskColors.parseTaskrcColors(taskrcContent);
                 this.taskrcColorRules = parsed && typeof parsed === 'object' ? parsed : {};
@@ -3948,7 +4121,7 @@ function createTaskwarriorApp({
         getTaskColorStyle(task) {
             // Use TaskColors module if available
             if (typeof TaskColors !== 'undefined' && TaskColors.getTaskColorStyle) {
-                return TaskColors.getTaskColorStyle(task, this.taskrcColorRules);
+                return TaskColors.getTaskColorStyle(task, this.taskrcColorRules, { dueDays: this.taskrcDueDays });
             }
             return {};
         },
@@ -3975,6 +4148,8 @@ function createTaskwarriorApp({
                  this.showToast('Saved filter settings', 'success');
              } catch (error) {
                  this.showToast(String(error?.message || error), 'error');
+                 // Earlier keys may have been saved: resync state and draft with the server.
+                 await this.refreshBuiltinFilters();
              }
          },
  
@@ -4201,5 +4376,8 @@ return {
     getTokenAtCursor,
     replaceRange,
     sanitizeTaskCommandArg,
+    splitTaskArgs,
+    sortTasksByReportSort,
+    getAddTaskDefaultsFromQuery,
 };
 }));

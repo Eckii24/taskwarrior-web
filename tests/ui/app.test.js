@@ -348,13 +348,16 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const backend = createMockBackend();
         backend.state.reports = ['prio'];
 
-        // Return tasks in non-sorted order; UI should apply report.prio.sort.
+        // Return tasks in non-sorted order; UI should apply report.prio.sort
+        // (Taskwarrior format, priority ordered by uda.priority.values H,M,L).
         backend.state.tasks = [
-            { uuid: 'u1', description: 'B', status: 'pending', urgency: 1, priority: 'B' },
-            { uuid: 'u2', description: 'A', status: 'pending', urgency: 1, priority: 'A' },
+            { uuid: 'u1', description: 'Low', status: 'pending', urgency: 1, priority: 'L' },
+            { uuid: 'u2', description: 'None', status: 'pending', urgency: 1 },
+            { uuid: 'u3', description: 'High', status: 'pending', urgency: 1, priority: 'H' },
+            { uuid: 'u4', description: 'Medium', status: 'pending', urgency: 1, priority: 'M' },
         ];
 
-        backend.state.taskConfig['report.prio.sort'] = 'priority ascending';
+        backend.state.taskConfig['report.prio.sort'] = 'priority-,description+/';
 
         const { vm } = mountWithBackend(backend);
         await flushPromises(vm, 6);
@@ -365,7 +368,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         await vm.refreshCurrentPanel();
         await flushPromises(vm, 6);
 
-        expect(vm.tasks.map((t) => t.description)).toEqual(['A', 'B']);
+        expect(vm.tasks.map((t) => t.description)).toEqual(['High', 'Medium', 'Low', 'None']);
     });
 
     test('defaults to urgency sorting when not using report', async () => {
@@ -1579,6 +1582,345 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(groups2.map((g) => g.name)).toEqual(['Bravo', 'Alpha', 'Charlie']);
         expect(execSpy).not.toHaveBeenCalled();
         execSpy.mockRestore();
+    });
+
+    test('TaskQueryService does not cache failed report/config lookups', async () => {
+        const backend = createMockBackend();
+        backend.state.taskConfig['uda.team.values'] = 'B,A';
+        const TaskwarriorWeb = require('../../public/app.js');
+        const apiClient = new TaskwarriorWeb.TaskApiClient('/api', backend.fetchImpl);
+        const queryService = new TaskwarriorWeb.TaskQueryService(apiClient);
+
+        const reportsSpy = jest.spyOn(apiClient, 'getReports')
+            .mockImplementationOnce(async () => ({ success: false, error: 'busy' }))
+            .mockImplementationOnce(async () => { throw new Error('offline'); });
+        expect((await queryService.getReportNamesCached()).size).toBe(0);
+        expect((await queryService.getReportNamesCached()).size).toBe(0);
+        expect(Array.from(await queryService.getReportNamesCached())).toEqual(['next', 'today', 'all']);
+        reportsSpy.mockRestore();
+
+        const execSpy = jest.spyOn(apiClient, 'execute')
+            .mockImplementationOnce(async () => ({ success: false, error: 'busy' }));
+        expect(await queryService.getGroupOrderForField('team')).toBe(null);
+        execSpy.mockRestore();
+        expect(await queryService.getGroupOrderForField('team')).toEqual(['B', 'A']);
+    });
+
+    test('sorts by Taskwarrior report.X.sort specs', () => {
+        const { sortTasksByReportSort } = require('../../public/app.js');
+        const tasks = [
+            { description: 'a', urgency: 1, due: '20250102T000000Z', project: 'B' },
+            { description: 'b', urgency: 5 },
+            { description: 'c', urgency: 1, due: '20250101T000000Z', project: 'A' },
+            { description: 'd', urgency: 1, due: '20250102T000000Z', project: 'A' },
+        ];
+        const names = (list) => list.map((task) => task.description);
+
+        expect(names(sortTasksByReportSort(tasks, 'urgency-,due+,project+/'))).toEqual(['b', 'c', 'd', 'a']);
+        expect(names(sortTasksByReportSort(tasks, 'urgency descending, project ascending'))).toEqual(['b', 'c', 'd', 'a']);
+
+        const prio = [{ description: 'L', priority: 'L' }, { description: 'none' }, { description: 'H', priority: 'H' }];
+        const order = { priority: ['H', 'M', 'L'] };
+        expect(names(sortTasksByReportSort(prio, 'priority-', order))).toEqual(['H', 'L', 'none']);
+        expect(names(sortTasksByReportSort(prio, 'priority+', order))).toEqual(['none', 'L', 'H']);
+    });
+
+    test('derives add-task defaults only from unambiguous filter terms', () => {
+        const { getAddTaskDefaultsFromQuery } = require('../../public/app.js');
+        const empty = { project: '', tags: '', priority: '', due: '' };
+
+        expect(getAddTaskDefaultsFromQuery("status:pending '(due.before:tomorrow or scheduled.before:tomorrow)'", 'due')).toEqual(empty);
+        expect(getAddTaskDefaultsFromQuery('status:pending (due:today or due:tomorrow)', 'due')).toEqual(empty);
+        expect(getAddTaskDefaultsFromQuery('project:Work +OVERDUE +home due.before:eow priority:H', 'due'))
+            .toEqual({ project: 'Work', tags: 'home', priority: 'H', due: '' });
+        expect(getAddTaskDefaultsFromQuery("not project:Work project:'Home Office' scheduled:today", 'scheduled'))
+            .toEqual({ ...empty, due: 'today' });
+    });
+
+    test('completion token ignores apostrophes inside words', () => {
+        const { getTokenAtCursor } = require('../../public/app.js');
+        expect(getTokenAtCursor("Call Bob's pro", 14)).toEqual({ token: 'pro', start: 11, end: 14 });
+        expect(getTokenAtCursor("note 'abc' +wo", 14)).toEqual({ token: '+wo', start: 11, end: 14 });
+        expect(getTokenAtCursor('Say "it\'s pro', 13).token).toBe('');
+    });
+
+    test('splits CLI task input and escapes command args safely', () => {
+        const { splitTaskArgs, sanitizeTaskCommandArg } = require('../../public/app.js');
+        expect(splitTaskArgs('Buy "milk and eggs" C:\\tmp Bob\'s project:x')).toEqual(['Buy', 'milk and eggs', 'C:\\tmp', "Bob's", 'project:x']);
+        expect(splitTaskArgs('Buy 12" monitor +tech')).toEqual(['Buy', '12"', 'monitor', '+tech']);
+        expect(sanitizeTaskCommandArg("a\\b'c")).toBe("'a\\\\b\\'c'");
+    });
+
+    test('planner and list agree on the calendar day of date placeholders', async () => {
+        const backend = createMockBackend();
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 2);
+
+        expect(vm.localDateKey('20251229T235959Z')).toBe('2025-12-29');
+        expect(vm.formatDate('20251229T235959Z')).toBe('29.12.2025');
+        expect(vm.localDateKey('20251229T000000Z')).toBe('2025-12-29');
+        expect(vm.localDateKey('2025-12-29')).toBe('2025-12-29');
+
+        const real = new Date('2025-12-29T23:30:00Z');
+        const pad = (value) => String(value).padStart(2, '0');
+        expect(vm.localDateKey('20251229T233000Z')).toBe(`${real.getFullYear()}-${pad(real.getMonth() + 1)}-${pad(real.getDate())}`);
+    });
+
+    test('add task sends structured attributes as separate raw arguments', async () => {
+        const backend = createMockBackend();
+        const seen = [];
+        backend.state.beforeFetch = ({ pathname, method, init }) => {
+            if (pathname === '/api/task' && method === 'POST') seen.push(JSON.parse(String(init.body)).args);
+            return null;
+        };
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 5);
+
+        vm.openAddTask();
+        vm.modal.description = 'Fix share\\docs 12" screen';
+        vm.modal.project = 'Home Office';
+        vm.modal.tags = 'tech';
+        await vm.submitModal();
+        await flushPromises(vm, 5);
+
+        expect(seen).toContainEqual(['add', 'Fix', 'share\\docs', '12"', 'screen', 'project:Home Office', '+tech']);
+        const added = backend.state.tasks.find((task) => task.project === 'Home Office');
+        expect(added.description).toBe('Fix share\\docs 12" screen');
+    });
+
+    test('prunes multi-selection to loaded tasks on view changes', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push(
+            { uuid: 'uuid-1', description: 'One', status: 'pending', urgency: 1, project: 'A' },
+            { uuid: 'uuid-2', description: 'Two', status: 'pending', urgency: 1, project: 'B' },
+        );
+        backend.state.filters.push({ id: 1, name: 'A', filter: 'project:A', order: 0 });
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+
+        vm.multiSelectMode = true;
+        vm.selectedTaskUuids = new Set(['uuid-1', 'uuid-2']);
+        vm.selectCustomFilter({ id: 1 });
+        await flushPromises(vm, 6);
+        expect(vm.tasks.map((task) => task.uuid)).toEqual(['uuid-1']);
+        expect(Array.from(vm.selectedTaskUuids)).toEqual(['uuid-1']);
+
+        vm.selectSearch();
+        expect(vm.selectedTaskUuids.size).toBe(0);
+        expect(vm.emptyMessage).toBe('Use Search to load tasks.');
+    });
+
+    test('planner includes waiting tasks for the wait field and ignores stale loads', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push({ uuid: 'uuid-1', description: 'Listed', status: 'pending', urgency: 1 });
+        const seen = [];
+        let releasePlanner = null;
+        backend.state.beforeFetch = async ({ pathname, method, init }) => {
+            if (pathname !== '/api/task' || method !== 'POST') return null;
+            const args = taskArgsText(JSON.parse(String(init.body)));
+            seen.push(args);
+            if (args.startsWith('status:pending export') && releasePlanner === null) {
+                await new Promise((resolve) => { releasePlanner = resolve; });
+                return {
+                    ok: true,
+                    status: 200,
+                    async json() {
+                        return { success: true, output: JSON.stringify([{ uuid: 'stale', description: 'Stale', status: 'pending' }]), error: '' };
+                    },
+                };
+            }
+            return null;
+        };
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+
+        const plannerLoad = vm.loadPlanner();
+        await flushPromises(vm, 2);
+        vm.selectedView = { type: 'builtin', key: 'next' };
+        await vm.loadTasksForSelection();
+        releasePlanner();
+        await plannerLoad;
+        expect(vm.tasks.map((task) => task.uuid)).toEqual(['uuid-1']);
+        expect(vm.planner.tasks).toEqual([]);
+
+        vm.settingsAppLoaded = { ...vm.settingsAppLoaded, planner_date_field: 'wait' };
+        await vm.loadPlanner();
+        expect(seen).toContain('( status:pending or status:waiting ) export');
+    });
+
+    test('attribute completion replaces only the current tag and Enter keeps typed values', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push({ uuid: 'uuid-1', description: 'Hello', status: 'pending', urgency: 1, project: 'foobar', tags: ['home'] });
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 5);
+        vm.openAddTask();
+        await flushPromises(vm, 2);
+
+        const typeInto = async (attribute, value) => {
+            if (vm.modal.activeAttributeDropdown !== attribute) vm.toggleAttributeDropdown(attribute);
+            await flushPromises(vm, 4);
+            const input = vm.$refs.attributeInput;
+            vm.modal.attributeInputValue = value;
+            input.value = value;
+            input.selectionStart = value.length;
+            input.selectionEnd = value.length;
+            await vm.handleAttributeInput({ target: input });
+            await flushPromises(vm, 2);
+            return input;
+        };
+
+        await typeInto('tags', 'work, ho');
+        expect(vm.completion.suggestions).toEqual(['home']);
+        vm.selectAttributeSuggestion('home');
+        expect(vm.modal.tags).toBe('work, home');
+
+        let input = await typeInto('project', 'foo');
+        expect(vm.completion.suggestions).toEqual(['foobar']);
+        await vm.handleAttributeKeydown(dispatchKey(input, 'Enter'));
+        expect(vm.modal.project).toBe('foo');
+
+        input = await typeInto('project', 'fo');
+        await vm.handleAttributeKeydown(dispatchKey(input, 'ArrowDown'));
+        await vm.handleAttributeKeydown(dispatchKey(input, 'Enter'));
+        expect(vm.modal.project).toBe('foobar');
+
+        // A value still pending in an open dropdown is applied on submit.
+        vm.modal.description = 'Pending value';
+        await typeInto('project', 'Typed');
+        await vm.submitModal();
+        await flushPromises(vm, 4);
+        expect(backend.state.tasks.find((task) => task.description === 'Pending value').project).toBe('Typed');
+    });
+
+    test('edit modal rejects an empty description and stays open', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push({ uuid: 'uuid-1', description: 'Keep me', status: 'pending', urgency: 1 });
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+
+        await vm.editTask('uuid-1');
+        vm.modal.description = '';
+        await vm.submitModal();
+        expect(vm.modal.open).toBe(true);
+        expect(vm.toast.type).toBe('error');
+        expect(backend.state.tasks[0].description).toBe('Keep me');
+    });
+
+    test('editTask ignores responses from superseded requests', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push(
+            { uuid: 'uuid-1', description: 'First', status: 'pending', urgency: 1 },
+            { uuid: 'uuid-2', description: 'Second', status: 'pending', urgency: 1 },
+        );
+        let releaseFirst = null;
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+        backend.state.beforeFetch = async ({ pathname, method, init }) => {
+            if (pathname !== '/api/task' || method !== 'POST') return null;
+            const args = JSON.parse(String(init.body)).args;
+            if (Array.isArray(args) && args.length === 1 && args[0] === 'uuid-1') {
+                await new Promise((resolve) => { releaseFirst = resolve; });
+            }
+            return null;
+        };
+
+        const first = vm.editTask('uuid-1');
+        await flushPromises(vm, 2);
+        await vm.editTask('uuid-2');
+        releaseFirst();
+        await first;
+        expect(vm.modal.taskId).toBe('uuid-2');
+    });
+
+    test('bulk reschedule reports failures with an error toast', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push(
+            { uuid: 'uuid-1', description: 'One', status: 'pending', urgency: 1 },
+            { uuid: 'uuid-2', description: 'Two', status: 'pending', urgency: 1 },
+        );
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+        backend.state.beforeFetch = ({ pathname, method, init }) => {
+            if (pathname !== '/api/task' || method !== 'POST') return null;
+            const args = JSON.parse(String(init.body)).args;
+            if (Array.isArray(args) && args[0] === 'uuid-2' && args[1] === 'modify') {
+                return { ok: true, status: 200, async json() { return { success: false, error: 'boom' }; } };
+            }
+            return null;
+        };
+
+        vm.reschedule.fields = ['due'];
+        await vm.rescheduleMultipleTasks(['uuid-1', 'uuid-2'], 'tomorrow');
+        expect(vm.toast.type).toBe('error');
+        expect(vm.toast.text).toBe('Rescheduled 1/2 tasks: boom');
+
+        await vm.rescheduleMultipleTasks(['uuid-1'], 'today');
+        expect(vm.toast.type).toBe('success');
+    });
+
+    test('view selection ignores unknown builtins and falls back to a visible one', async () => {
+        const backend = createMockBackend();
+        backend.state.builtinFilters.next.visible = false;
+        backend.state.filters.push({ id: 1, name: 'Mine', filter: 'project:A', order: 0 });
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+
+        vm.selectBuiltin('nope');
+        vm.applyRestoredSelectedView({ type: 'builtin', key: 'nope' });
+        expect(vm.selectedView.key).not.toBe('nope');
+
+        global.confirm = jest.fn(() => true);
+        vm.selectCustomFilter({ id: 1 });
+        await vm.deleteFilterById(1);
+        expect(vm.selectedView).toEqual({ type: 'builtin', key: 'today' });
+    });
+
+    test('filter modal treats an icon change as unsaved', async () => {
+        const backend = createMockBackend();
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 4);
+
+        vm.openEditFilter({ id: 1, name: 'F', filter: 'project:x', icon: '' });
+        expect(vm.isModalUnchangedOrEmpty()).toBe(true);
+        vm.modal.filterIcon = '🏠';
+        expect(vm.isModalUnchangedOrEmpty()).toBe(false);
+
+        vm.openAddFilter();
+        vm.modal.filterIcon = '🏠';
+        expect(vm.isModalUnchangedOrEmpty()).toBe(false);
+    });
+
+    test('failed built-in visibility save resyncs settings from the server', async () => {
+        const backend = createMockBackend();
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+        backend.state.beforeFetch = ({ pathname, method }) => (
+            method === 'PUT' && pathname === '/api/builtin-filters/next'
+                ? { ok: false, status: 500, async json() { return { success: false, error: 'nope' }; } }
+                : null
+        );
+
+        vm.settingsBuiltinVisibilityDraft.today.visible = false;
+        vm.settingsBuiltinVisibilityDraft.next.visible = false;
+        await vm.saveBuiltinFilters();
+        expect(vm.toast.type).toBe('error');
+        expect(vm.settingsBuiltinVisibilityDraft.today.visible).toBe(false);
+        expect(vm.settingsBuiltinVisibilityDraft.next.visible).toBe(true);
+    });
+
+    test('annotation refresh updates planner and grouped task copies', async () => {
+        const backend = createMockBackend();
+        const task = { uuid: 'uuid-1', description: 'Annotated', status: 'pending', urgency: 1, annotations: [{ entry: '1', description: 'note' }] };
+        backend.state.tasks.push(task);
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+
+        const stale = { ...task, annotations: [] };
+        vm.planner.tasks = [stale];
+        vm.taskGroups = [{ key: null, name: null, tasks: [stale] }];
+        await vm.refreshTaskAnnotations('uuid-1');
+        expect(vm.planner.tasks[0].annotations).toHaveLength(1);
+        expect(vm.taskGroups[0].tasks[0].annotations).toHaveLength(1);
     });
 
     test('Escape closes drawer/reschedule/completion and respects modal safety', async () => {
