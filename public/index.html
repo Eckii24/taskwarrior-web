@@ -812,11 +812,12 @@
                                 :key="task.uuid" 
                                 :style="getTaskCardStyle(task)"
                                 :class="{ 'task-selected': multiSelectMode && isTaskSelected(task.uuid), 'reschedule-open': reschedule.open && !reschedule.multiSelect && reschedule.taskUuid === task.uuid }"
-                                @click="multiSelectMode ? toggleTaskSelection(task.uuid) : (task.status === 'pending' ? editTask(task.uuid) : null)"
-                                @keydown.enter.prevent="multiSelectMode ? toggleTaskSelection(task.uuid) : null"
-                                @keydown.space.prevent="multiSelectMode ? toggleTaskSelection(task.uuid) : null"
-                                :role="multiSelectMode ? 'button' : undefined"
-                                :tabindex="multiSelectMode ? 0 : undefined"
+                                @click="activateTaskCard(task)"
+                                @keydown.enter.self.prevent="activateTaskCard(task)"
+                                @keydown.space.self.prevent="activateTaskCard(task)"
+                                :role="isTaskCardInteractive(task) ? 'button' : undefined"
+                                :tabindex="isTaskCardInteractive(task) ? 0 : undefined"
+                                :aria-label="isTaskCardInteractive(task) ? taskCardLabel(task) : undefined"
                                 :aria-pressed="multiSelectMode ? isTaskSelected(task.uuid) : undefined"
                                 :aria-busy="Boolean(busyTaskUuids[task.uuid])"
                             >
@@ -825,7 +826,7 @@
                                         type="checkbox"
                                         :checked="task.status === 'completed'"
                                         :disabled="busyTaskUuids[task.uuid]"
-                                        :aria-label="task.status === 'completed' ? 'Mark pending' : 'Mark done'"
+                                        :aria-label="`${task.status === 'completed' ? 'Mark pending' : 'Mark done'}: ${task.description}`"
                                         @click.stop
                                         @change="toggleTaskDone(task, $event)"
                                     >
@@ -895,6 +896,7 @@
                                         <task-reschedule-control
                                             v-if="task.status === 'pending'"
                                             :task-uuid="task.uuid"
+                                            :task-description="task.description"
                                             :disabled="busyTaskUuids[task.uuid]"
                                         ></task-reschedule-control>
 
@@ -909,11 +911,12 @@
                             :key="task.uuid" 
                             :style="getTaskCardStyle(task)"
                             :class="{ 'task-selected': multiSelectMode && isTaskSelected(task.uuid), 'reschedule-open': reschedule.open && !reschedule.multiSelect && reschedule.taskUuid === task.uuid }"
-                            @click="multiSelectMode ? toggleTaskSelection(task.uuid) : (task.status === 'pending' ? editTask(task.uuid) : null)"
-                            @keydown.enter.prevent="multiSelectMode ? toggleTaskSelection(task.uuid) : null"
-                            @keydown.space.prevent="multiSelectMode ? toggleTaskSelection(task.uuid) : null"
-                            :role="multiSelectMode ? 'button' : undefined"
-                            :tabindex="multiSelectMode ? 0 : undefined"
+                            @click="activateTaskCard(task)"
+                            @keydown.enter.self.prevent="activateTaskCard(task)"
+                            @keydown.space.self.prevent="activateTaskCard(task)"
+                            :role="isTaskCardInteractive(task) ? 'button' : undefined"
+                            :tabindex="isTaskCardInteractive(task) ? 0 : undefined"
+                            :aria-label="isTaskCardInteractive(task) ? taskCardLabel(task) : undefined"
                             :aria-pressed="multiSelectMode ? isTaskSelected(task.uuid) : undefined"
                             :aria-busy="Boolean(busyTaskUuids[task.uuid])"
                         >
@@ -922,7 +925,7 @@
                                     type="checkbox"
                                     :checked="task.status === 'completed'"
                                     :disabled="busyTaskUuids[task.uuid]"
-                                    :aria-label="task.status === 'completed' ? 'Mark pending' : 'Mark done'"
+                                    :aria-label="`${task.status === 'completed' ? 'Mark pending' : 'Mark done'}: ${task.description}`"
                                     @click.stop
                                     @change="toggleTaskDone(task, $event)"
                                 >
@@ -993,6 +996,7 @@
                                     <task-reschedule-control
                                         v-if="task.status === 'pending' && !multiSelectMode"
                                         :task-uuid="task.uuid"
+                                        :task-description="task.description"
                                         :disabled="busyTaskUuids[task.uuid]"
                                     ></task-reschedule-control>
 

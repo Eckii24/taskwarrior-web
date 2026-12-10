@@ -1756,6 +1756,22 @@ function createTaskwarriorApp({
             return this.selectedTaskUuids.has(String(taskUuid || '').trim());
         },
 
+        // Task cards act as buttons: toggle selection in multi-select mode, else open the editor.
+        isTaskCardInteractive(task) {
+            return this.multiSelectMode || task?.status === 'pending';
+        },
+
+        activateTaskCard(task) {
+            if (this.multiSelectMode) return this.toggleTaskSelection(task?.uuid);
+            if (task?.status === 'pending') return this.editTask(task.uuid);
+            return null;
+        },
+
+        taskCardLabel(task) {
+            const description = String(task?.description || '').trim();
+            return `${this.multiSelectMode ? 'Select' : 'Edit'} task: ${description}`;
+        },
+
         selectAllTasks() {
             const newSet = new Set();
             // Only select pending tasks (non-completed, non-deleted)
@@ -4177,6 +4193,7 @@ function createTaskwarriorApp({
     app.component('task-reschedule-control', {
         props: {
             taskUuid: { type: String, required: true },
+            taskDescription: { type: String, default: '' },
             disabled: { type: Boolean, default: false },
         },
         data() {
@@ -4187,6 +4204,9 @@ function createTaskwarriorApp({
         computed: {
             root() {
                 return this.$root;
+            },
+            triggerLabel() {
+                return this.taskDescription ? `Reschedule task: ${this.taskDescription}` : 'Reschedule task';
             },
             isOpen() {
                 return this.root.reschedule.open
@@ -4239,7 +4259,8 @@ function createTaskwarriorApp({
                     class="icon-btn small"
                     type="button"
                     title="Reschedule task"
-                    aria-label="Reschedule task"
+                    :aria-label="triggerLabel"
+                    :aria-expanded="isOpen"
                     @click.stop="toggle"
                     :disabled="disabled"
                 >
@@ -4286,6 +4307,12 @@ function createTaskwarriorApp({
                 return this.$root;
             },
         },
+        methods: {
+            activate() {
+                if (this.root.multiSelectMode) return this.root.toggleTaskSelection(this.task.uuid);
+                return this.root.editTask(this.task.uuid);
+            },
+        },
         template: `
             <article
                 class="planner-card task-card"
@@ -4294,11 +4321,12 @@ function createTaskwarriorApp({
                 draggable="true"
                 @dragstart="root.onPlannerDragStart(task.uuid, $event, showUrgency)"
                 @dragend="root.onPlannerDragEnd"
-                @click="root.multiSelectMode ? root.toggleTaskSelection(task.uuid) : root.editTask(task.uuid)"
-                @keydown.enter.prevent="root.multiSelectMode ? root.toggleTaskSelection(task.uuid) : null"
-                @keydown.space.prevent="root.multiSelectMode ? root.toggleTaskSelection(task.uuid) : null"
-                :role="root.multiSelectMode ? 'button' : undefined"
-                :tabindex="root.multiSelectMode ? 0 : undefined"
+                @click="activate"
+                @keydown.enter.self.prevent="activate"
+                @keydown.space.self.prevent="activate"
+                role="button"
+                tabindex="0"
+                :aria-label="root.taskCardLabel(task)"
                 :aria-pressed="root.multiSelectMode ? root.isTaskSelected(task.uuid) : undefined"
                 :aria-busy="Boolean(root.busyTaskUuids[task.uuid])"
             >
@@ -4329,6 +4357,7 @@ function createTaskwarriorApp({
                         <task-reschedule-control
                             v-if="!root.multiSelectMode"
                             :task-uuid="task.uuid"
+                            :task-description="task.description"
                             :disabled="root.busyTaskUuids[task.uuid]"
                         ></task-reschedule-control>
                     </div>

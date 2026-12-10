@@ -280,7 +280,10 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(trigger.classList.contains('icon-btn')).toBe(true);
         expect(trigger.classList.contains('small')).toBe(true);
         expect(trigger.title).toBe('Reschedule task');
-        expect(trigger.getAttribute('aria-label')).toBe('Reschedule task');
+        expect(trigger.getAttribute('aria-label')).toBe(`Reschedule task: ${description}`);
+        expect(card.getAttribute('role')).toBe('button');
+        expect(card.getAttribute('tabindex')).toBe('0');
+        expect(card.getAttribute('aria-label')).toBe(`Edit task: ${description}`);
         expect(card.querySelector('.meta-due, .meta-scheduled, .meta-wait, .urgency')).toBeFalsy();
         expect(card.querySelector('.meta-annotations svg.meta-icon')).toBeTruthy();
         expect(card.textContent).not.toContain('Notes');
@@ -728,6 +731,39 @@ describe('Taskwarrior Web UI (component-style)', () => {
         await flushPromises(vm, 4);
 
         expect(vm.modal.open).toBe(true);
+        expect(vm.modal.type).toBe('edit');
+        expect(vm.modal.taskId).toBe('uuid-1');
+    });
+
+    test('task cards are keyboard buttons without hijacking keys of inner controls', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push({ uuid: 'uuid-1', description: 'Edit me', status: 'pending', urgency: 1.5 });
+
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+
+        const card = document.querySelector('.task-card');
+        expect(card.getAttribute('role')).toBe('button');
+        expect(card.getAttribute('tabindex')).toBe('0');
+        expect(card.getAttribute('aria-label')).toBe('Edit task: Edit me');
+        const checkbox = card.querySelector('.task-check input');
+        expect(checkbox.getAttribute('aria-label')).toBe('Mark done: Edit me');
+        const trigger = card.querySelector('.reschedule button');
+        expect(trigger.getAttribute('aria-label')).toBe('Reschedule task: Edit me');
+
+        const key = (target, keyName) => {
+            const event = new KeyboardEvent('keydown', { key: keyName, bubbles: true, cancelable: true });
+            target.dispatchEvent(event);
+            return event;
+        };
+
+        expect(key(trigger, 'Enter').defaultPrevented).toBe(false);
+        expect(key(checkbox, ' ').defaultPrevented).toBe(false);
+        await flushPromises(vm, 4);
+        expect(vm.modal.open).toBe(false);
+
+        expect(key(card, 'Enter').defaultPrevented).toBe(true);
+        await flushPromises(vm, 4);
         expect(vm.modal.type).toBe('edit');
         expect(vm.modal.taskId).toBe('uuid-1');
     });
