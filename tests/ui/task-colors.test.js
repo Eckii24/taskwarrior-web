@@ -96,6 +96,17 @@ describe('TaskColors', () => {
             const rule = TaskColors.parseColorRule('');
             expect(rule).toEqual({});
         });
+
+        test('parses background-only rules', () => {
+            const rule = TaskColors.parseColorRule('on red');
+            expect(rule.color).toBeNull();
+            expect(rule.backgroundColor).toBe('#ff0000');
+
+            const bold = TaskColors.parseColorRule('bold on blue');
+            expect(bold.bold).toBe(true);
+            expect(bold.color).toBeNull();
+            expect(bold.backgroundColor).toBe('#0000ff');
+        });
     });
 
     describe('colorRuleToCss', () => {
@@ -224,6 +235,12 @@ color.due.2025-12-29=cyan
             expect(style.fontWeight).toBe('bold');
         });
 
+        test('uses Taskwarrior color.uda.priority.<value> with legacy fallback', () => {
+            const rules = TaskColors.parseTaskrcColors('color.uda.priority.H=green\ncolor.priority.M=blue\n');
+            expect(TaskColors.getTaskColorStyle({ status: 'pending', priority: 'H' }, rules).color).toBe('#00ff00');
+            expect(TaskColors.getTaskColorStyle({ status: 'pending', priority: 'M' }, rules).color).toBe('#0000ff');
+        });
+
         test('project overrides priority', () => {
             const task = { status: 'pending', priority: 'H', project: 'Work' };
             const style = TaskColors.getTaskColorStyle(task, colorRules);
@@ -272,9 +289,24 @@ color.due.2025-12-29=cyan
             };
 
              test('applies color.due when task has due date', () => {
-                 const task = { status: 'pending', due: '2099-12-31T00:00:00Z' };
-                 const style = TaskColors.getTaskColorStyle(task, attributeRules);
+                 const now = new Date('2025-12-29T12:00:00Z');
+                 const task = { status: 'pending', due: '20260102T000000Z' };
+                 const style = TaskColors.getTaskColorStyle(task, attributeRules, { now });
                  expect(style.color).toBe('#ff0000');
+             });
+
+             test('applies color.due only within rc.due days and not to overdue/completed tasks', () => {
+                 const now = new Date('2025-12-29T12:00:00Z');
+                 const rules = { 'due': TaskColors.parseColorRule('red') };
+                 const color = (task, options = {}) => TaskColors.getTaskColorStyle(task, rules, { now, ...options }).color;
+
+                 expect(color({ status: 'pending', due: '20251229T000000Z' })).toBe('#ff0000');
+                 expect(color({ status: 'pending', due: '20260104T000000Z' })).toBe('#ff0000');
+                 expect(color({ status: 'pending', due: '20260105T000000Z' })).toBeUndefined();
+                 expect(color({ status: 'pending', due: '20260105T000000Z' }, { dueDays: 10 })).toBe('#ff0000');
+                 expect(color({ status: 'pending', due: '20990101T000000Z' }, { dueDays: 0 })).toBe('#ff0000');
+                 expect(color({ status: 'pending', due: '20251228T000000Z' })).toBeUndefined();
+                 expect(color({ status: 'completed', due: '20251230T000000Z' })).toBeUndefined();
              });
 
              test('prefers color.due.today when due today', () => {

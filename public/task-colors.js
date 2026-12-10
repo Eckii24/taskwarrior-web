@@ -144,7 +144,8 @@
         };
 
         // Split by 'on' keyword to separate foreground and background
-        const parts = normalized.split(/\s+on\s+/);
+        // ('on red' alone is a background-only rule).
+        const parts = normalized.split(/(?:^|\s+)on\s+/);
         const foregroundPart = parts[0] || '';
         const backgroundPart = parts[1] || '';
 
@@ -426,12 +427,21 @@
         }
 
         // color.due / color.due.<when>
+        // Like Taskwarrior, color.due only covers tasks due from today up to rc.due days ahead
+        // (default 7, 0 = any future date); overdue tasks use color.overdue.
         if (task?.due) {
             const specific = matchSpecificDateRule('due', task.due);
             if (specific) {
                 matchedRule = specific;
-            } else if (colorRules['due']) {
-                matchedRule = colorRules['due'];
+            } else if (colorRules['due'] && status !== 'completed' && status !== 'deleted') {
+                const dueStart = startOfLocalDay(parseTaskwarriorDateForComparison(task.due));
+                const dueDays = Number.isFinite(Number(options?.dueDays)) ? Number(options.dueDays) : 7;
+                const windowEnd = todayStart
+                    ? new Date(todayStart.getFullYear(), todayStart.getMonth(), todayStart.getDate() + dueDays)
+                    : null;
+                if (dueStart && todayStart && dueStart >= todayStart && (dueDays <= 0 || dueStart < windowEnd)) {
+                    matchedRule = colorRules['due'];
+                }
             }
         }
 
@@ -468,9 +478,13 @@
         // Note: This would require checking if other tasks depend on this one,
         // which we don't have context for in this function
 
-        // Check priority-specific colors (overrides attributes)
-        if (priority && colorRules[`priority.${priority}`]) {
-            matchedRule = colorRules[`priority.${priority}`];
+        // Check priority-specific colors (overrides attributes).
+        // Taskwarrior's key is color.uda.priority.<value>; color.priority.<value> is the legacy key.
+        const priorityRule = priority
+            ? (colorRules[`uda.priority.${priority}`] || colorRules[`priority.${priority}`])
+            : null;
+        if (priorityRule) {
+            matchedRule = priorityRule;
         }
 
         // Check project-specific colors (overrides priority)
