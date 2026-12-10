@@ -324,7 +324,7 @@
 
                         <div class="settings-section">
                             <div class="settings-section-title">Built-in filters</div>
-                            <div class="settings-hint">These filters are Taskwarrior reports defined in your taskrc (e.g. <code>report.next.filter</code>).</div>
+                            <div class="settings-hint">These filters are stored in the Taskwarrior Web settings database, not in your taskrc. Only their visibility can be changed here.</div>
 
                              <div class="settings-row">
                                  <button
@@ -431,6 +431,7 @@
                             </div>
 
                             <div class="settings-row">
+                                <div class="settings-icon" aria-hidden="true"></div>
                                 <div class="settings-label">Planner date field</div>
                                 <select class="text-input" v-model="settingsAppDraft.planner_date_field" aria-label="Planner date field">
                                     <option value="due">due</option>
@@ -438,7 +439,11 @@
                                     <option value="wait">wait</option>
                                     <option value="until">until</option>
                                 </select>
-                                <div class="settings-label">Days</div>
+                            </div>
+
+                            <div class="settings-row">
+                                <div class="settings-icon" aria-hidden="true"></div>
+                                <div class="settings-label">Planner days</div>
                                 <select class="text-input" v-model.number="settingsAppDraft.planner_days" aria-label="Planner days">
                                     <option :value="5">5 days</option>
                                     <option :value="7">7 days</option>
