@@ -31,9 +31,6 @@ FROM oven/bun:1.3.14-debian
 RUN apt-get update && apt-get install -y --no-install-recommends \
     cron \
     libuuid1 \
-    python3 \
-    make \
-    g++ \
     tzdata \
     && rm -rf /var/lib/apt/lists/*
 
@@ -49,7 +46,7 @@ COPY package.json bun.lock ./
 RUN mkdir -p public
 
 # Install locked Bun dependencies.
-RUN bun install --frozen-lockfile
+RUN bun install --frozen-lockfile --production
 
 # Copy application files
 COPY backend ./backend

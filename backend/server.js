@@ -3,11 +3,26 @@ const { randomUUID } = require('crypto');
 const fs = require('fs/promises');
 const os = require('os');
 const path = require('path');
-const { promisify } = require('util');
 
 const { Database } = require('bun:sqlite');
 
-const execFileAsync = promisify(execFile);
+// Taskwarrior may prompt (e.g. "This is a recurring task. Modify all pending
+// recurrences?"). Close stdin so prompts read EOF and answer "no" instead of
+// blocking until the exec timeout.
+function execFileAsync(file, args, options) {
+    return new Promise((resolve, reject) => {
+        const child = execFile(file, args, options, (error, stdout, stderr) => {
+            if (error) {
+                error.stdout = stdout;
+                error.stderr = stderr;
+                reject(error);
+                return;
+            }
+            resolve({ stdout, stderr });
+        });
+        child.stdin?.end();
+    });
+}
 const PORT = process.env.PORT || 3000;
 
 const HOME_DIR = process.env.HOME || os.homedir();
@@ -47,7 +62,11 @@ function createRouter() {
         const expected = route.pattern.split('/').filter(Boolean);
         const actual = url.pathname.split('/').filter(Boolean);
         const params = {};
-        expected.forEach((part, index) => { if (part.startsWith(':')) params[part.slice(1)] = decodeURIComponent(actual[index]); });
+        try {
+            expected.forEach((part, index) => { if (part.startsWith(':')) params[part.slice(1)] = decodeURIComponent(actual[index]); });
+        } catch {
+            return Response.json({ success: false, error: 'Invalid URL encoding' }, { status: 400 });
+        }
         const contentType = request.headers.get('content-type') || '';
         let body = null;
         if (request.method !== 'GET' && request.method !== 'HEAD') {
