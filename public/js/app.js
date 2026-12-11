@@ -68,6 +68,7 @@ export function createTaskwarriorApp({
             window.addEventListener('click', this.onGlobalClick);
 
             this.installGestureListeners();
+            this.startSyncStatusPolling();
 
             const restoredView = this.readPersistedSelectedView();
 
@@ -90,6 +91,7 @@ export function createTaskwarriorApp({
             window.removeEventListener('click', this.onGlobalClick);
 
             this.removeGestureListeners();
+            this.stopSyncStatusPolling();
             if (this.toastTimeoutId) clearTimeout(this.toastTimeoutId);
             if (this.modalEscHintTimeoutId) clearTimeout(this.modalEscHintTimeoutId);
         },

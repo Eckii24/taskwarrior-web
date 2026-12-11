@@ -43,6 +43,26 @@ export class TaskApiClient {
         }
     }
 
+    async getSyncStatus() {
+        try {
+            this.requireFetch();
+            const response = await this.fetchImpl(`${this.baseUrl}/sync`, { cache: 'no-store' });
+            return await response.json();
+        } catch (error) {
+            return { success: false, error: error.message };
+        }
+    }
+
+    async runSync() {
+        try {
+            this.requireFetch();
+            const response = await this.fetchImpl(`${this.baseUrl}/sync`, { method: 'POST' });
+            return await response.json();
+        } catch (error) {
+            return { success: false, error: error.message };
+        }
+    }
+
     async complete(token, limit = 20) {
         try {
             this.requireFetch();

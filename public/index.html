@@ -67,9 +67,10 @@
                 </div>
                 <div class="sidebar-header-actions">
                     <button
-                        class="icon-btn"
+                        class="icon-btn sync-btn"
                         type="button"
-                        aria-label="Sync"
+                        :title="syncButtonLabel"
+                        :aria-label="syncButtonLabel"
                         @click="syncAndRefresh"
                     >
                         <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">

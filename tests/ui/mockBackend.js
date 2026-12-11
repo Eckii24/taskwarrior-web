@@ -250,6 +250,10 @@ function createMockBackend() {
 
         taskConfig: {},
 
+        // /api/sync
+        syncConfigured: true,
+        lastSync: null,
+
         // Optional test hooks.
         // If provided, it may return a Response-like object to short-circuit handling.
         beforeFetch: null,
@@ -428,6 +432,15 @@ function createMockBackend() {
                     return 'OK';
                 },
             };
+        }
+
+        if (pathname === '/api/sync' && method === 'GET') {
+            return jsonResponse({ success: true, configured: state.syncConfigured, lastSync: state.lastSync });
+        }
+
+        if (pathname === '/api/sync' && method === 'POST') {
+            state.lastSync = { at: new Date().toISOString(), success: true, error: null, trigger: 'manual' };
+            return jsonResponse({ success: true, output: 'Sync OK\n', error: '', configured: state.syncConfigured, lastSync: state.lastSync });
         }
 
         if (pathname === '/api/reports' && method === 'GET') {

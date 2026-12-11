@@ -660,10 +660,14 @@ describe('Taskwarrior Web UI (component-style)', () => {
         // Delay the actual sync request so we can observe the visual state.
         const commands = [];
         backend.state.beforeFetch = async ({ pathname, method, init }) => {
+            if (pathname === '/api/sync' && method === 'POST') {
+                commands.push('sync');
+                await new Promise((resolve) => setTimeout(resolve, 50));
+                return null;
+            }
             if (pathname !== '/api/task' || method !== 'POST') return null;
             const args = JSON.parse(String(init.body)).args;
             commands.push(Array.isArray(args) ? args.join(' ') : String(args));
-            if (String(args) === 'sync') await new Promise((resolve) => setTimeout(resolve, 50));
             return null;
         };
 
@@ -1540,6 +1544,29 @@ describe('Taskwarrior Web UI (component-style)', () => {
         await flushPromises(vm, 2);
 
         expect(vm.toast.text).toContain('Sync OK');
+        expect(vm.syncStatus.lastSync).toMatchObject({ success: true, trigger: 'manual' });
+        expect(document.querySelector('button.sync-btn').getAttribute('title')).toMatch(/^Sync — last: \d{2}\.\d{2}\.\d{4} \d{2}:\d{2} \(ok\)$/);
+    });
+
+    test('sync button label shows the last sync and refreshes on focus and every minute', async () => {
+        const backend = createMockBackend();
+        backend.state.lastSync = { at: '2026-12-11T09:03:00.000Z', success: true, error: null, trigger: 'auto' };
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+
+        const button = document.querySelector('button.sync-btn');
+        expect(button.getAttribute('title')).toBe('Sync — last: 11.12.2026 10:03 (ok)');
+        expect(button.getAttribute('aria-label')).toBe('Sync — last: 11.12.2026 10:03 (ok)');
+
+        backend.state.lastSync = { at: '2026-12-11T09:18:00.000Z', success: false, error: 'Could not connect', trigger: 'periodic' };
+        window.dispatchEvent(new Event('focus'));
+        await flushPromises(vm, 4);
+        expect(button.getAttribute('title')).toBe('Sync — last: 11.12.2026 10:18 (failed: Could not connect)');
+
+        backend.state.syncConfigured = false;
+        jest.advanceTimersByTime(60 * 1000);
+        await flushPromises(vm, 4);
+        expect(button.getAttribute('aria-label')).toBe('Sync not configured');
     });
 
     test('sidebar sync refreshes tasks when task list visible', async () => {
@@ -1552,6 +1579,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         const commands = [];
         backend.state.beforeFetch = ({ pathname, method, init }) => {
+            if (pathname === '/api/sync' && method === 'POST') commands.push('sync');
             if (pathname === '/api/task' && method === 'POST') {
                 const args = JSON.parse(String(init.body)).args;
                 commands.push(Array.isArray(args) ? args.join(' ') : String(args));
@@ -1559,7 +1587,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
             return null;
         };
 
-        const syncButton = document.querySelector('button[aria-label="Sync"]');
+        const syncButton = document.querySelector('button.sync-btn');
         expect(syncButton).toBeTruthy();
 
         syncButton.click();
@@ -1580,6 +1608,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         const commands = [];
         backend.state.beforeFetch = ({ pathname, method, init }) => {
+            if (pathname === '/api/sync' && method === 'POST') commands.push('sync');
             if (pathname === '/api/task' && method === 'POST') {
                 const args = JSON.parse(String(init.body)).args;
                 commands.push(Array.isArray(args) ? args.join(' ') : String(args));
@@ -1587,7 +1616,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
             return null;
         };
 
-        const syncButton = document.querySelector('button[aria-label="Sync"]');
+        const syncButton = document.querySelector('button.sync-btn');
         expect(syncButton).toBeTruthy();
 
         syncButton.click();
