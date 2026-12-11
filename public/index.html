@@ -1776,7 +1776,7 @@
         </section>
 
         <!-- Inline message (kept minimal) -->
-        <div v-if="toast.text" class="toast" :class="toast.type" role="status" aria-live="polite">{{ toast.text }}</div>
+        <div v-if="toast.text" class="toast" :class="[toast.type, { 'toast-over-modal': modal.open }]" role="status" aria-live="polite">{{ toast.text }}</div>
     </div>
 
     <script src="app.js"></script>

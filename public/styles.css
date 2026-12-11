@@ -1253,6 +1253,8 @@ a:hover {
     box-shadow: var(--shadow);
     max-width: 700px;
     margin: 0 auto;
+    /* Never block clicks on controls underneath (e.g. modal buttons). */
+    pointer-events: none;
 }
 
 .toast.error {
@@ -2267,6 +2269,12 @@ textarea:disabled {
 
     .toast {
         bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* The bottom-sheet modal keeps its footer buttons at the bottom. */
+    .toast.toast-over-modal {
+        top: calc(10px + env(safe-area-inset-top, 0px));
+        bottom: auto;
     }
 }
 
