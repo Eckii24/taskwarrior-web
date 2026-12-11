@@ -154,7 +154,9 @@ delete, add, edit, reschedule, plan/unplan, bulk edit, add or delete an
 annotation), the confirmation shows an **Undo** button for 8 seconds. It runs
 `task undo`, which reverts the last command. Actions that run several commands
 (bulk done/delete/reschedule, add with an annotation, editing an annotation) do
-not offer Undo. Undo fails once the change is synced.
+not offer Undo. Undo fails once the change is synced. Undo is not tied to a
+specific task: a newer change from another client, or a recurring instance
+created in the meantime, can become the latest change instead.
 
 ### Custom Commands
 

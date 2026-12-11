@@ -1719,7 +1719,7 @@
         <!-- Inline message (kept minimal) -->
         <div v-if="toast.text" class="toast" :class="[toast.type, { 'toast-over-modal': modal.open }]" role="status" aria-live="polite">
             <span class="toast-text">{{ toast.text }}</span>
-            <button v-if="toast.undo" class="toast-action" type="button" @click="undoLastChange">Undo</button>
+            <button v-if="toast.undo" class="toast-action" type="button" title="Undo the latest Taskwarrior change" @click="undoLastChange">Undo</button>
         </div>
     </div>
 
