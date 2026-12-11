@@ -201,7 +201,9 @@ a:hover {
     background: var(--panel);
     border-right: 1px solid var(--line);
     transform: translateX(-100%);
-    transition: transform 180ms ease;
+    /* Closed drawer leaves tab order/AT once it has slid out. */
+    visibility: hidden;
+    transition: transform 180ms ease, visibility 0s linear 180ms;
     z-index: 30;
     display: flex;
     flex-direction: column;
@@ -209,6 +211,8 @@ a:hover {
 
 .sidebar.open {
     transform: translateX(0);
+    visibility: visible;
+    transition: transform 180ms ease;
 }
 
 .drawer-backdrop {
@@ -1272,6 +1276,7 @@ a:hover {
     .sidebar {
         position: static;
         transform: none;
+        visibility: visible;
         height: 100vh;
         height: 100svh;
     }
