@@ -519,6 +519,37 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(scheduledDesc.style.color).toBe('rgb(255, 255, 0)');
     });
 
+    test('applies rule.precedence.color from the Taskwarrior config', async () => {
+        jest.setSystemTime(new Date('2025-01-03T12:00:00Z'));
+
+        const backend = createMockBackend();
+        backend.state.taskrc = 'color.due.today=bold red\ncolor.scheduled=yellow on blue\n';
+        backend.state.taskConfig['rule.precedence.color'] = 'due.today,scheduled';
+        backend.state.tasks.push({
+            uuid: 'uuid-1',
+            description: 'Due and scheduled',
+            status: 'pending',
+            urgency: 1.5,
+            due: '20250103T000000Z',
+            scheduled: '20250102T000000Z',
+        });
+
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 10);
+
+        expect(vm.taskrcColorPrecedence).toBe('due.today,scheduled');
+        const card = document.querySelector('.task-card');
+        expect(card.querySelector('.task-desc-text').style.color).toBe('rgb(255, 0, 0)');
+        expect(card.style.backgroundColor).toBe('');
+
+        // Without a configured value Taskwarrior's default applies: scheduled before due.today.
+        backend.state.taskConfig['rule.precedence.color'] = '';
+        await vm.loadColorPrecedence();
+        await flushPromises(vm, 2);
+        expect(card.querySelector('.task-desc-text').style.color).toBe('rgb(255, 255, 0)');
+        expect(card.style.backgroundColor).toBe('rgb(0, 0, 255)');
+    });
+
     test('keeps taskrc-based colors after refresh with updated task data', async () => {
         jest.setSystemTime(new Date('2025-01-03T12:00:00Z'));
 

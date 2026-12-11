@@ -300,6 +300,12 @@ The app has no built-in authentication and can modify tasks and taskrc settings.
 
 The application uses your existing taskwarrior configuration (`~/.taskrc`). Any custom reports, filters, or settings defined in your taskwarrior configuration will be available in the web interface.
 
+Task cards use the `color.*` rules of the taskrc. When several rules match, the
+first matching entry of Taskwarrior's `rule.precedence.color` wins (default:
+`deleted,completed,active,keyword.,tag.,project.,overdue,scheduled,due.today,due,blocked,blocking,recurring,tagged,uda.`).
+One rule is applied as a whole (colors are not merged); `keyword.` and
+`blocking` rules are not supported.
+
 ## Development
 
 ### UI tests

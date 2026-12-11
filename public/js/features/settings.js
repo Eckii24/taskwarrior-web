@@ -2,7 +2,7 @@
 
 import * as TaskColors from '../lib/task-colors.js';
 
-export function createSettingsFeature({ apiClient, fetchFn }) {
+export function createSettingsFeature({ apiClient, fetchFn, queryService }) {
     return {
         data() {
             return {
@@ -12,6 +12,8 @@ export function createSettingsFeature({ apiClient, fetchFn }) {
                 // TaskWarrior color rules
                 taskrcColorRules: {},
                 taskrcDueDays: 7,
+                // rc.rule.precedence.color ('' = Taskwarrior default).
+                taskrcColorPrecedence: '',
                 taskrcLoaded: false,
                 taskrcLoading: false,
                 taskrcLoadPromise: null,
@@ -154,6 +156,7 @@ export function createSettingsFeature({ apiClient, fetchFn }) {
                     // Parse color rules from taskrc
                     this.parseTaskrcColors(text);
                     this.taskrcLoaded = true;
+                    this.loadColorPrecedence();
                 } catch (error) {
                     // Keep the last known-good rules so colors don't disappear due to
                     // transient issues (e.g., offline or backend hiccups).
@@ -179,6 +182,7 @@ export function createSettingsFeature({ apiClient, fetchFn }) {
                     // Re-parse color rules after saving
                     this.parseTaskrcColors(this.taskrcText);
                     this.taskrcLoaded = true;
+                    this.loadColorPrecedence();
 
                     this.showToast('Saved taskrc', 'success');
                 } catch (error) {
@@ -193,6 +197,13 @@ export function createSettingsFeature({ apiClient, fetchFn }) {
 
                 const parsed = TaskColors.parseTaskrcColors(taskrcContent);
                 this.taskrcColorRules = parsed && typeof parsed === 'object' ? parsed : {};
+            },
+
+            // Taskwarrior resolves the value (including its default and included files).
+            async loadColorPrecedence() {
+                const value = await queryService.getTaskConfig('rule.precedence.color');
+                // undefined = lookup failed: keep the last known value.
+                if (value !== undefined) this.taskrcColorPrecedence = value || '';
             },
 
             getTaskTextStyle(task) {
@@ -211,7 +222,10 @@ export function createSettingsFeature({ apiClient, fetchFn }) {
             },
 
             getTaskColorStyle(task) {
-                return TaskColors.getTaskColorStyle(task, this.taskrcColorRules, { dueDays: this.taskrcDueDays });
+                return TaskColors.getTaskColorStyle(task, this.taskrcColorRules, {
+                    dueDays: this.taskrcDueDays,
+                    precedence: this.taskrcColorPrecedence,
+                });
             },
         },
     };

@@ -336,10 +336,31 @@ function startOfLocalDay(value) {
     return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), 0, 0, 0, 0);
 }
 
+// Taskwarrior 3.6 default of rule.precedence.color; earlier entries win.
+const DEFAULT_COLOR_PRECEDENCE = 'deleted,completed,active,keyword.,tag.,project.,overdue,scheduled,due.today,due,blocked,blocking,recurring,tagged,uda.';
+
+function parseColorPrecedence(value) {
+    const entries = String(value || '').split(',').map((entry) => entry.trim()).filter(Boolean);
+    return entries.length > 0 ? entries : DEFAULT_COLOR_PRECEDENCE.split(',');
+}
+
+// `rest` of color.uda.<rest>: '<name>' (attribute set), '<name>.<value>' or '<name>.none'.
+function matchesUdaRule(task, rest) {
+    const dot = rest.indexOf('.');
+    const name = dot === -1 ? rest : rest.slice(0, dot);
+    const value = Object.hasOwn(task, name) ? task[name] : undefined;
+    const hasValue = value !== undefined && value !== null && value !== '';
+    if (dot === -1) return hasValue;
+
+    const expected = rest.slice(dot + 1);
+    return expected === 'none' ? !hasValue : hasValue && String(value) === expected;
+}
+
 /**
  * Get color style for a task based on its attributes and taskrc color rules
  * @param {Object} task - Task object
  * @param {Object} colorRules - Parsed color rules from parseTaskrcColors
+ * @param {Object} options - { now, dueDays (rc.due), precedence (rc.rule.precedence.color) }
  * @returns {Object} - CSS style object
  */
 function getTaskColorStyle(task, colorRules, options = {}) {
@@ -347,29 +368,11 @@ function getTaskColorStyle(task, colorRules, options = {}) {
         return {};
     }
 
-    // Priority: Most specific rules take precedence
-    // Order: tag-specific > project-specific > priority-specific > attribute-specific > status-specific
-    // (Later assignments override earlier ones)
-
     const status = String(task?.status || 'pending').toLowerCase();
     const priority = String(task?.priority || '').toUpperCase();
     const project = String(task?.project || '');
     const tags = Array.isArray(task?.tags) ? task.tags : [];
-
-    let matchedRule = null;
-
-    // Check status-specific colors
-    if (colorRules[status]) {
-        matchedRule = colorRules[status];
-    }
-
-    // Check attribute-based colors
-    // These apply based on task attributes being present or meeting certain conditions
-
-    // color.active - task is active (has start date, not completed/deleted/waiting)
-    if (task?.start && status !== 'completed' && status !== 'deleted' && status !== 'waiting' && colorRules['active']) {
-        matchedRule = colorRules['active'];
-    }
+    const isOpen = status !== 'completed' && status !== 'deleted';
 
     const now = isDateLike(options?.now) ? options.now : new Date();
     const todayStart = startOfLocalDay(now);
@@ -402,99 +405,84 @@ function getTaskColorStyle(task, colorRules, options = {}) {
         return null;
     };
 
-    // Date color precedence: due (including overdue) > scheduled > waiting status.
-    // Apply lower-priority scheduled first so due is never masked by it.
-    // color.scheduled / color.scheduled.<when>
-    if (task?.scheduled) {
-        const specific = matchSpecificDateRule('scheduled', task.scheduled);
-        if (specific) {
-            matchedRule = specific;
-        } else if (colorRules['scheduled']) {
-            const scheduledDate = parseTaskwarriorDateForComparison(task.scheduled);
-            if (scheduledDate && scheduledDate <= now && status !== 'completed' && status !== 'deleted') {
-                matchedRule = colorRules['scheduled'];
-            }
-        }
-    }
+    // Wildcard entries (tag., uda.) try their rules in name order, like Taskwarrior.
+    const ruleNames = Object.keys(colorRules).sort();
+    const firstRuleWithPrefix = (prefix, matches) => {
+        const name = ruleNames.find((ruleName) => ruleName.startsWith(prefix) && matches(ruleName.slice(prefix.length)));
+        return name ? colorRules[name] : null;
+    };
 
-    // color.due / color.due.<when>
-    // Like Taskwarrior, color.due only covers tasks due from today up to rc.due days ahead
-    // (default 7, 0 = any future date); overdue tasks use color.overdue.
-    if (task?.due) {
-        const specific = matchSpecificDateRule('due', task.due);
-        if (specific) {
-            matchedRule = specific;
-        } else if (colorRules['due'] && status !== 'completed' && status !== 'deleted') {
+    // One matcher per rule.precedence.color entry; keyword. and blocking are not supported.
+    const matchers = {
+        deleted: () => status === 'deleted' && colorRules['deleted'],
+        completed: () => status === 'completed' && colorRules['completed'],
+
+        // color.active - task is active (has start date, not completed/deleted/waiting)
+        active: () => task?.start && isOpen && status !== 'waiting' && colorRules['active'],
+
+        'tag.': () => firstRuleWithPrefix('tag.', (tag) => tags.includes(tag)),
+
+        'project.': () => project && colorRules[`project.${project}`],
+
+        // color.overdue - due date before today (date-based), task not completed/deleted
+        overdue: () => {
+            if (!task?.due || !colorRules['overdue'] || !isOpen) return null;
+            const dueStart = startOfLocalDay(parseTaskwarriorDateForComparison(task.due));
+            return dueStart && todayStart && dueStart < todayStart ? colorRules['overdue'] : null;
+        },
+
+        // color.scheduled.<when> / color.scheduled once the scheduled date is reached
+        scheduled: () => {
+            if (!task?.scheduled) return null;
+            const specific = matchSpecificDateRule('scheduled', task.scheduled);
+            if (specific) return specific;
+            if (!colorRules['scheduled'] || !isOpen) return null;
+            const scheduledDate = parseTaskwarriorDateForComparison(task.scheduled);
+            return scheduledDate && scheduledDate <= now ? colorRules['scheduled'] : null;
+        },
+
+        // color.due.today (and color.due.<YYYY-MM-DD>)
+        'due.today': () => task?.due && matchSpecificDateRule('due', task.due),
+
+        // Like Taskwarrior, color.due only covers tasks due from today up to rc.due days ahead
+        // (default 7, 0 = any future date); overdue tasks use color.overdue.
+        due: () => {
+            if (!task?.due || !colorRules['due'] || !isOpen) return null;
             const dueStart = startOfLocalDay(parseTaskwarriorDateForComparison(task.due));
             const dueDays = Number.isFinite(Number(options?.dueDays)) ? Number(options.dueDays) : 7;
             const windowEnd = todayStart
                 ? new Date(todayStart.getFullYear(), todayStart.getMonth(), todayStart.getDate() + dueDays)
                 : null;
-            if (dueStart && todayStart && dueStart >= todayStart && (dueDays <= 0 || dueStart < windowEnd)) {
-                matchedRule = colorRules['due'];
-            }
-        }
+            const inWindow = dueStart && todayStart && dueStart >= todayStart && (dueDays <= 0 || dueStart < windowEnd);
+            return inWindow ? colorRules['due'] : null;
+        },
+
+        // color.blocked - task has dependencies
+        blocked: () => Array.isArray(task?.depends) && task.depends.length > 0 && colorRules['blocked'],
+
+        recurring: () => task?.recur && colorRules['recurring'],
+
+        tagged: () => tags.length > 0 && colorRules['tagged'],
+
+        // Not in Taskwarrior's default precedence; applies only when listed.
+        until: () => task?.until && colorRules['until'],
+
+        // color.uda.<name>[.<value>], then the legacy color.priority.<value>.
+        'uda.': () => firstRuleWithPrefix('uda.', (rest) => matchesUdaRule(task, rest))
+            || (priority && colorRules[`priority.${priority}`]),
+    };
+
+    for (const entry of parseColorPrecedence(options?.precedence)) {
+        const rule = Object.hasOwn(matchers, entry) ? matchers[entry]() : null;
+        if (rule) return colorRuleToCss(rule);
     }
 
-    // color.overdue - due date before today (date-based), task not completed/deleted
-    if (task?.due && colorRules['overdue']) {
-        const dueDate = parseTaskwarriorDateForComparison(task.due);
-        const dueStart = startOfLocalDay(dueDate);
-        if (dueStart && todayStart && dueStart < todayStart && status !== 'completed' && status !== 'deleted') {
-            matchedRule = colorRules['overdue'];
-        }
-    }
-
-    // color.until - task has an until date
-    if (task?.until && colorRules['until']) {
-        matchedRule = colorRules['until'];
-    }
-
-    // color.recurring - task is recurring
-    if (task?.recur && colorRules['recurring']) {
-        matchedRule = colorRules['recurring'];
-    }
-
-    // color.tagged - task has tags
-    if (tags.length > 0 && colorRules['tagged']) {
-        matchedRule = colorRules['tagged'];
-    }
-
-    // color.blocked - task is blocked (has dependencies)
-    if (Array.isArray(task?.depends) && task.depends.length > 0 && colorRules['blocked']) {
-        matchedRule = colorRules['blocked'];
-    }
-
-    // color.blocking - task is blocking others
-    // Note: This would require checking if other tasks depend on this one,
-    // which we don't have context for in this function
-
-    // Check priority-specific colors (overrides attributes).
-    // Taskwarrior's key is color.uda.priority.<value>; color.priority.<value> is the legacy key.
-    const priorityRule = priority
-        ? (colorRules[`uda.priority.${priority}`] || colorRules[`priority.${priority}`])
-        : null;
-    if (priorityRule) {
-        matchedRule = priorityRule;
-    }
-
-    // Check project-specific colors (overrides priority)
-    if (project && colorRules[`project.${project}`]) {
-        matchedRule = colorRules[`project.${project}`];
-    }
-
-    // Check tag-specific colors (overrides project)
-    for (const tag of tags) {
-        if (colorRules[`tag.${tag}`]) {
-            matchedRule = colorRules[`tag.${tag}`];
-            break; // Use first matching tag
-        }
-    }
-
-    return matchedRule ? colorRuleToCss(matchedRule) : {};
+    // Not a Taskwarrior rule: color.<status> (e.g. color.pending) as the lowest-priority fallback.
+    return colorRules[status] ? colorRuleToCss(colorRules[status]) : {};
 }
 
 export {
+    DEFAULT_COLOR_PRECEDENCE,
     parseColorToken,
     parseColorRule,
     colorRuleToCss,

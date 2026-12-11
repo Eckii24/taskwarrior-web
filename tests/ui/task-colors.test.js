@@ -323,7 +323,7 @@ color.due.2025-12-29=cyan
                  expect(style.fontWeight).toBe('bold');
              });
 
-             test('prefers due over scheduled and waiting colors', () => {
+             test('prefers scheduled over due and waiting colors (Taskwarrior default precedence)', () => {
                  const now = new Date('2025-12-29T12:00:00Z');
                  const rules = {
                      ...attributeRules,
@@ -335,7 +335,7 @@ color.due.2025-12-29=cyan
                      due: '2025-12-30T00:00:00Z',
                      scheduled: '2025-12-28T00:00:00Z',
                  }, rules, { now });
-                 expect(dueAndScheduled.color).toBe('#ff0000');
+                 expect(dueAndScheduled.color).toBe('#ffff00');
 
                  const scheduledAndWaiting = TaskColors.getTaskColorStyle({
                      status: 'waiting',
@@ -448,6 +448,60 @@ color.due.2025-12-29=cyan
                 const style = TaskColors.getTaskColorStyle(task, rulesWithPriority);
                 expect(style.color).toBe('#ffffff');
                 expect(style.fontWeight).toBe('bold');
+            });
+
+            test('follows rule.precedence.color: earlier entries win, unlisted rules are ignored', () => {
+                const now = new Date('2025-12-29T12:00:00Z');
+                const rules = {
+                    ...attributeRules,
+                    'until': TaskColors.parseColorRule('black'),
+                    'project.Work': TaskColors.parseColorRule('rgb200'),
+                    'tag.urgent': TaskColors.parseColorRule('rgb020'),
+                };
+                const task = {
+                    status: 'pending',
+                    project: 'Work',
+                    tags: ['urgent'],
+                    due: '2025-12-30T00:00:00Z',
+                    scheduled: '2025-12-28T00:00:00Z',
+                    until: '2026-01-31T00:00:00Z',
+                };
+                const color = (precedence) => TaskColors.getTaskColorStyle(task, rules, { now, precedence }).color;
+
+                expect(color(TaskColors.DEFAULT_COLOR_PRECEDENCE)).toBe('#008700');
+                expect(color(undefined)).toBe('#008700');
+                expect(color('  ')).toBe('#008700');
+                expect(color('project.,tag.')).toBe('#870000');
+                expect(color('due,scheduled')).toBe('#ff0000');
+                expect(color('scheduled,due')).toBe('#ffff00');
+                expect(color('until,due')).toBe('#000000');
+                expect(color('constructor,blocking,keyword.')).toBe('#ffffff');
+            });
+
+            test('completed and deleted win over tag and project colors by default', () => {
+                const rules = {
+                    'completed': TaskColors.parseColorRule('green'),
+                    'deleted': TaskColors.parseColorRule('red'),
+                    'tag.urgent': TaskColors.parseColorRule('blue'),
+                };
+                expect(TaskColors.getTaskColorStyle({ status: 'completed', tags: ['urgent'] }, rules).color).toBe('#00ff00');
+                expect(TaskColors.getTaskColorStyle({ status: 'deleted', tags: ['urgent'] }, rules).color).toBe('#ff0000');
+                expect(TaskColors.getTaskColorStyle({ status: 'pending', tags: ['urgent'] }, rules).color).toBe('#0000ff');
+            });
+
+            test('tries tag rules in name order and matches color.uda rules', () => {
+                const rules = TaskColors.parseTaskrcColors([
+                    'color.tag.zeta=red',
+                    'color.tag.alpha=blue',
+                    'color.uda.estimate=green',
+                    'color.uda.priority.none=yellow',
+                ].join('\n'));
+                const color = (task) => TaskColors.getTaskColorStyle({ status: 'pending', ...task }, rules).color;
+
+                expect(color({ tags: ['zeta', 'alpha'] })).toBe('#0000ff');
+                expect(color({ estimate: '3', priority: 'H' })).toBe('#00ff00');
+                expect(color({ priority: 'H' })).toBeUndefined();
+                expect(color({})).toBe('#ffff00');
             });
 
             test('tag-specific overrides attribute-based colors', () => {
