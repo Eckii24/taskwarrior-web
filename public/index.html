@@ -858,28 +858,31 @@
                                             <span class="tag-pill" v-for="tag in task.tags" :key="tag">{{ tag }}</span>
                                         </span>
 
-                                        <span v-if="task.priority" class="meta meta-priority" :class="`priority-${String(task.priority).toLowerCase()}`">
+                                        <span v-if="task.priority" class="meta meta-priority" :class="`priority-${String(task.priority).toLowerCase()}`" role="img" :aria-label="`Priority ${task.priority}`" :title="`Priority ${task.priority}`">
                                             <span class="priority-icon" aria-hidden="true">{{ task.priority === 'H' ? '!!!' : task.priority === 'M' ? '!!' : '!' }}</span>
                                         </span>
 
-                                        <span v-if="task.due" class="meta meta-due">
+                                        <span v-if="task.due" class="meta meta-due" :title="`Due ${formatDateTime(task.due)}`">
                                             <svg class="meta-icon" viewBox="0 0 24 24" aria-hidden="true">
                                                 <path fill="currentColor" d="M7 11h2v2H7v-2zm14-7v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h1V0h2v2h8V0h2v2h1a2 2 0 0 1 2 2zm-2 6H5v10h14V10z"/>
                                             </svg>
+                                            <span class="meta-label">due </span>
                                             <span class="meta-text">{{ formatDateTime(task.due) }}</span>
                                         </span>
 
-                                        <span v-if="task.scheduled" class="meta meta-scheduled" title="Scheduled">
+                                        <span v-if="task.scheduled" class="meta meta-scheduled" :title="`Scheduled ${formatDateTime(task.scheduled)}`">
                                             <svg class="meta-icon" viewBox="0 0 24 24" aria-hidden="true">
                                                 <path fill="currentColor" d="M7 11h2v2H7v-2zm14-7v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h1V0h2v2h8V0h2v2h1a2 2 0 0 1 2 2zm-2 6H5v10h14V10z"/>
                                             </svg>
+                                            <span class="meta-label">sched </span>
                                             <span class="meta-text">{{ formatDateTime(task.scheduled) }}</span>
                                         </span>
 
-                                        <span v-if="task.wait" class="meta meta-wait" title="Waiting">
+                                        <span v-if="task.wait" class="meta meta-wait" :title="`Wait ${formatDateTime(task.wait)}`">
                                             <svg class="meta-icon" viewBox="0 0 24 24" aria-hidden="true">
                                                 <path fill="currentColor" d="M7 11h2v2H7v-2zm14-7v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h1V0h2v2h8V0h2v2h1a2 2 0 0 1 2 2zm-2 6H5v10h14V10z"/>
                                             </svg>
+                                            <span class="meta-label">wait </span>
                                             <span class="meta-text">{{ formatDateTime(task.wait) }}</span>
                                         </span>
 
@@ -958,28 +961,31 @@
                                         <span class="tag-pill" v-for="tag in task.tags" :key="tag">{{ tag }}</span>
                                     </span>
 
-                                    <span v-if="task.priority" class="meta meta-priority" :class="`priority-${String(task.priority).toLowerCase()}`">
+                                    <span v-if="task.priority" class="meta meta-priority" :class="`priority-${String(task.priority).toLowerCase()}`" role="img" :aria-label="`Priority ${task.priority}`" :title="`Priority ${task.priority}`">
                                         <span class="priority-icon" aria-hidden="true">{{ task.priority === 'H' ? '!!!' : task.priority === 'M' ? '!!' : '!' }}</span>
                                     </span>
 
-                                    <span v-if="task.due" class="meta meta-due">
+                                    <span v-if="task.due" class="meta meta-due" :title="`Due ${formatDateTime(task.due)}`">
                                         <svg class="meta-icon" viewBox="0 0 24 24" aria-hidden="true">
                                             <path fill="currentColor" d="M7 11h2v2H7v-2zm14-7v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h1V0h2v2h8V0h2v2h1a2 2 0 0 1 2 2zm-2 6H5v10h14V10z"/>
                                         </svg>
+                                        <span class="meta-label">due </span>
                                         <span class="meta-text">{{ formatDateTime(task.due) }}</span>
                                     </span>
 
-                                    <span v-if="task.scheduled" class="meta meta-scheduled" title="Scheduled">
+                                    <span v-if="task.scheduled" class="meta meta-scheduled" :title="`Scheduled ${formatDateTime(task.scheduled)}`">
                                         <svg class="meta-icon" viewBox="0 0 24 24" aria-hidden="true">
                                             <path fill="currentColor" d="M7 11h2v2H7v-2zm14-7v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h1V0h2v2h8V0h2v2h1a2 2 0 0 1 2 2zm-2 6H5v10h14V10z"/>
                                         </svg>
+                                        <span class="meta-label">sched </span>
                                         <span class="meta-text">{{ formatDateTime(task.scheduled) }}</span>
                                     </span>
 
-                                    <span v-if="task.wait" class="meta meta-wait" title="Waiting">
+                                    <span v-if="task.wait" class="meta meta-wait" :title="`Wait ${formatDateTime(task.wait)}`">
                                         <svg class="meta-icon" viewBox="0 0 24 24" aria-hidden="true">
                                             <path fill="currentColor" d="M7 11h2v2H7v-2zm14-7v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h1V0h2v2h8V0h2v2h1a2 2 0 0 1 2 2zm-2 6H5v10h14V10z"/>
                                         </svg>
+                                        <span class="meta-label">wait </span>
                                         <span class="meta-text">{{ formatDateTime(task.wait) }}</span>
                                     </span>
 

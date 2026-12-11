@@ -1049,6 +1049,25 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(vm.modal.due).toBe('eom');
     });
 
+    test('task card date chips and priority expose their type', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push({
+            uuid: 'uuid-1', description: 'Dated', status: 'pending', urgency: 1, priority: 'H',
+            due: '20261211T100000Z', scheduled: '20261210T100000Z', wait: '20261209T100000Z',
+        });
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+
+        const card = document.querySelector('.task-card');
+        expect(card.querySelector('.meta-due').textContent).toMatch(/due\s+\S/);
+        expect(card.querySelector('.meta-due').getAttribute('title')).toMatch(/^Due \S/);
+        expect(card.querySelector('.meta-scheduled').textContent).toContain('sched');
+        expect(card.querySelector('.meta-scheduled').getAttribute('title')).toMatch(/^Scheduled \S/);
+        expect(card.querySelector('.meta-wait').textContent).toContain('wait');
+        expect(card.querySelector('.meta-wait').getAttribute('title')).toMatch(/^Wait \S/);
+        expect(card.querySelector('.meta-priority').getAttribute('aria-label')).toBe('Priority H');
+    });
+
     test('attribute clear controls are standalone labelled buttons', async () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);
