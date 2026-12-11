@@ -1324,6 +1324,38 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(vm.multiSelectMode).toBe(true);
     });
 
+    test('filter drag handle reorders with Alt+ArrowUp/ArrowDown', async () => {
+        const backend = createMockBackend();
+        backend.state.filters.push(
+            { id: 1, name: 'Home', filter: 'project:Home', order: 0 },
+            { id: 2, name: 'Work', filter: 'project:Work', order: 1 },
+        );
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+
+        const handleFor = (name) => document.querySelector(`.filter-row .drag-handle[aria-label="Drag ${name} to reorder"]`);
+        const press = (el, key, altKey) => el.dispatchEvent(new KeyboardEvent('keydown', { key, altKey, bubbles: true }));
+
+        press(handleFor('Work'), 'ArrowUp', false);
+        await flushPromises(vm, 3);
+        expect(vm.filters.map((f) => f.name)).toEqual(['Home', 'Work']);
+
+        handleFor('Work').focus();
+        press(handleFor('Work'), 'ArrowUp', true);
+        await flushPromises(vm, 4);
+        expect(vm.filters.map((f) => f.name)).toEqual(['Work', 'Home']);
+        expect(backend.state.filters.slice().sort((a, b) => a.order - b.order).map((f) => f.name)).toEqual(['Work', 'Home']);
+        expect(document.activeElement).toBe(handleFor('Work'));
+
+        press(handleFor('Work'), 'ArrowUp', true);
+        await flushPromises(vm, 3);
+        expect(vm.filters.map((f) => f.name)).toEqual(['Work', 'Home']);
+
+        press(handleFor('Work'), 'ArrowDown', true);
+        await flushPromises(vm, 4);
+        expect(vm.filters.map((f) => f.name)).toEqual(['Home', 'Work']);
+    });
+
     test('creates, edits, reorders, and deletes filters', async () => {
         const backend = createMockBackend();
         const fetchSpy = jest.fn(backend.fetchImpl);

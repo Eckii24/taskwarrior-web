@@ -3079,6 +3079,23 @@ function createTaskwarriorApp({
             await this.persistFilterReorder(current);
         },
 
+        // Keyboard alternative to dragging (Alt+ArrowUp/ArrowDown on the drag handle).
+        async moveFilter(filter, delta, event) {
+            const handle = event?.currentTarget;
+            const current = this.filters.slice();
+            const fromIndex = current.findIndex((f) => f.id === filter?.id);
+            const toIndex = fromIndex + delta;
+            if (fromIndex === -1 || toIndex < 0 || toIndex >= current.length) return;
+
+            const [moved] = current.splice(fromIndex, 1);
+            current.splice(toIndex, 0, moved);
+            this.filters = current;
+            this.$nextTick(() => {
+                if (handle?.isConnected && document.activeElement !== handle) handle.focus();
+            });
+            await this.persistFilterReorder(current);
+        },
+
         async onFiltersDrop(event, position = 'end') {
             const draggedId = this.getDraggedFilterId(event);
             if (!draggedId) {

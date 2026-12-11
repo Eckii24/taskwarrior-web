@@ -221,8 +221,12 @@
                                     role="button"
                                     tabindex="0"
                                     :aria-label="`Drag ${filter.name} to reorder`"
+                                    aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                                    title="Drag or press Alt+Up/Down to reorder"
                                     draggable="true"
                                     @click.stop
+                                    @keydown.alt.up.prevent="moveFilter(filter, -1, $event)"
+                                    @keydown.alt.down.prevent="moveFilter(filter, 1, $event)"
                                     @dragstart="onFilterDragStart(filter, $event)"
                                     @dragend="onFilterDragEnd"
                                 >
