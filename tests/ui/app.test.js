@@ -1208,6 +1208,116 @@ describe('Taskwarrior Web UI (component-style)', () => {
         confirmSpy.mockRestore();
     });
 
+    test('success toast offers Undo for ~8s and Undo runs task undo and refreshes', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push({ uuid: 'uuid-1', description: 'Hello', status: 'pending', urgency: 1.5 });
+        const commands = [];
+        backend.state.beforeFetch = ({ pathname, method, init }) => {
+            if (pathname === '/api/task' && method === 'POST') commands.push(taskArgsText(JSON.parse(String(init.body))));
+            return null;
+        };
+
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 8);
+
+        await vm.toggleTaskDone(vm.tasks[0], { target: { checked: true } });
+        await flushPromises(vm, 3);
+        expect(vm.tasks[0].status).toBe('completed');
+
+        const undoButton = document.querySelector('.toast button.toast-action');
+        expect(undoButton.textContent.trim()).toBe('Undo');
+        expect(undoButton.getAttribute('type')).toBe('button');
+
+        jest.advanceTimersByTime(7000);
+        await flushPromises(vm, 1);
+        expect(document.querySelector('.toast button.toast-action')).toBeTruthy();
+
+        undoButton.click();
+        await flushPromises(vm, 8);
+
+        expect(commands.filter((args) => args === 'undo')).toHaveLength(1);
+        expect(backend.state.tasks[0].status).toBe('pending');
+        expect(vm.tasks[0].status).toBe('pending');
+        expect(vm.toast).toMatchObject({ text: 'Undone', type: 'success', undo: false });
+        expect(document.querySelector('.toast button.toast-action')).toBeNull();
+
+        await vm.toggleTaskDone(vm.tasks[0], { target: { checked: true } });
+        await flushPromises(vm, 3);
+        jest.advanceTimersByTime(8100);
+        await flushPromises(vm, 1);
+        expect(document.querySelector('.toast')).toBeNull();
+    });
+
+    test('Undo reports when Taskwarrior has nothing to undo', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push({ uuid: 'uuid-1', description: 'Hello', status: 'pending', urgency: 1.5 });
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 8);
+
+        await vm.toggleTaskDone(vm.tasks[0], { target: { checked: true } });
+        await flushPromises(vm, 3);
+        backend.state.undoStack = []; // e.g. already synced
+
+        await vm.undoLastChange();
+        await flushPromises(vm, 3);
+        expect(vm.toast.type).toBe('error');
+        expect(vm.toast.text).toContain('Nothing to undo');
+        expect(backend.state.tasks[0].status).toBe('completed');
+    });
+
+    test('Undo is offered only for single-command changes', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push({ uuid: 'uuid-1', description: 'First', status: 'pending', urgency: 1.5 });
+        backend.state.tasks.push({ uuid: 'uuid-2', description: 'Second', status: 'pending', urgency: 1.2 });
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 8);
+
+        vm.openAddTask();
+        vm.modal.description = 'Plain';
+        await vm.submitModal();
+        await flushPromises(vm, 4);
+        expect(vm.toast).toMatchObject({ text: 'Added task', undo: true });
+
+        vm.openAddTask();
+        vm.modal.description = 'With note';
+        vm.modal.initialAnnotation = 'note';
+        await vm.submitModal();
+        await flushPromises(vm, 4);
+        expect(vm.toast).toMatchObject({ text: 'Added task', undo: false });
+
+        vm.selectedTaskUuids = new Set(['uuid-1', 'uuid-2']);
+        await vm.completeSelectedTasks();
+        await flushPromises(vm, 4);
+        expect(vm.toast).toMatchObject({ text: 'Completed 2/2 tasks', undo: false });
+    });
+
+    test('Undo after an annotation keeps the edit modal below the toast and refreshes its annotations', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push({ uuid: 'uuid-1', description: 'Hello', status: 'pending', urgency: 1.5 });
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+
+        await vm.editTask('uuid-1');
+        await flushPromises(vm, 3);
+        vm.modal.annotationDraft = 'note 1';
+        await vm.addAnnotation();
+        await flushPromises(vm, 3);
+        expect(vm.modal.annotations).toHaveLength(1);
+        expect(document.querySelector('section.modal').classList.contains('modal-below-toast')).toBe(true);
+        expect(document.querySelector('.toast').classList.contains('toast-over-modal')).toBe(true);
+
+        document.querySelector('.toast button.toast-action').click();
+        await flushPromises(vm, 8);
+        expect(vm.modal.open).toBe(true);
+        expect(vm.modal.annotations).toHaveLength(0);
+        expect(vm.toast.text).toBe('Undone');
+        expect(document.querySelector('section.modal').classList.contains('modal-below-toast')).toBe(false);
+
+        const styles = fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'styles.css'), 'utf8');
+        expect(styles).toMatch(/\.toast-action\s*\{[^}]*pointer-events:\s*auto;/);
+        expect(styles).toMatch(/@media \(max-width: 640px\)[\s\S]*?\.modal\.modal-below-toast\s*\{\s*max-height:/);
+    });
+
      test('closes reschedule popover when clicking outside', async () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Reschedule me', status: 'pending', urgency: 1.5 });
@@ -2757,23 +2867,23 @@ describe('Taskwarrior Web UI (component-style)', () => {
         await flushPromises(vm, 3);
 
         vm.showToast('First', 'success', 1000);
-        expect(vm.toast).toEqual({ text: 'First', type: 'success' });
+        expect(vm.toast).toEqual({ text: 'First', type: 'success', undo: false });
 
         jest.advanceTimersByTime(500);
         await flushPromises(vm, 1);
 
         vm.showToast('Second', 'error', 1000);
-        expect(vm.toast).toEqual({ text: 'Second', type: 'error' });
+        expect(vm.toast).toEqual({ text: 'Second', type: 'error', undo: false });
 
         // Original timer would have expired at t=1000, but should be canceled.
         jest.advanceTimersByTime(600);
         await flushPromises(vm, 1);
-        expect(vm.toast).toEqual({ text: 'Second', type: 'error' });
+        expect(vm.toast).toEqual({ text: 'Second', type: 'error', undo: false });
 
         // Second toast expires at t=1500.
         jest.advanceTimersByTime(500);
         await flushPromises(vm, 1);
-        expect(vm.toast).toEqual({ text: '', type: 'success' });
+        expect(vm.toast).toEqual({ text: '', type: 'success', undo: false });
     });
 
     test('delete task failure shows error toast and task remains', async () => {

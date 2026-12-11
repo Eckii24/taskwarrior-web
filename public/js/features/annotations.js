@@ -59,7 +59,7 @@ export function createAnnotationsFeature({ commandService }) {
                     if (result.success) {
                         this.modal.annotationDraft = '';
                         await this.refreshTaskAnnotations(uuid);
-                        this.showToast('Added annotation', 'success');
+                        this.showUndoToast('Added annotation');
                     } else {
                         this.showToast(result.error || 'Failed to add annotation', 'error');
                     }
@@ -128,7 +128,7 @@ export function createAnnotationsFeature({ commandService }) {
                     const result = await commandService.denotateTask(uuid, description);
                     if (result.success) {
                         await this.refreshTaskAnnotations(uuid);
-                        this.showToast('Deleted annotation', 'success');
+                        this.showUndoToast('Deleted annotation');
                     } else {
                         this.showToast(result.error || 'Failed to delete annotation', 'error');
                     }

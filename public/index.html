@@ -1034,7 +1034,7 @@
 
         <!-- Command modal (Add/Show/Execute/Search) -->
         <div class="modal-backdrop" v-if="modal.open" @click="tryCloseModal"></div>
-        <section ref="modalDialog" class="modal" v-if="modal.open" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
+        <section ref="modalDialog" class="modal" :class="{ 'modal-below-toast': toast.undo }" v-if="modal.open" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
             <div class="modal-header">
                 <div id="modal-title" class="modal-title">{{ modalTitle }}</div>
                 <button class="icon-btn" :class="{ danger: modalEscHintVisible }" type="button" aria-label="Close" @click="tryCloseModal">
@@ -1793,7 +1793,10 @@
         </section>
 
         <!-- Inline message (kept minimal) -->
-        <div v-if="toast.text" class="toast" :class="[toast.type, { 'toast-over-modal': modal.open }]" role="status" aria-live="polite">{{ toast.text }}</div>
+        <div v-if="toast.text" class="toast" :class="[toast.type, { 'toast-over-modal': modal.open }]" role="status" aria-live="polite">
+            <span class="toast-text">{{ toast.text }}</span>
+            <button v-if="toast.undo" class="toast-action" type="button" @click="undoLastChange">Undo</button>
+        </div>
     </div>
 
     <script type="module" src="js/main.js"></script>

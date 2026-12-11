@@ -311,8 +311,11 @@ export function createModalFeature({ apiClient, commandService }) {
                     if (result.success) {
                         if (result.error) {
                             this.showToast(`Added task. ${String(result.error).trim()}`, 'error', 5000);
-                        } else {
+                        } else if (annotation) {
+                            // add + annotate are two commands; one `task undo` would only revert the annotation.
                             this.showToast('Added task', 'success');
+                        } else {
+                            this.showUndoToast('Added task');
                         }
                         this.closeModal();
                         await this.refreshCurrentPanel();
@@ -396,7 +399,7 @@ export function createModalFeature({ apiClient, commandService }) {
 
                     const result = await commandService.modifyTask(taskId, ...parts);
                     if (result.success) {
-                        this.showToast('Updated task', 'success');
+                        this.showUndoToast('Updated task');
                         this.closeModal();
                         await this.refreshCurrentPanel();
                     } else {

@@ -61,7 +61,7 @@ export function createTaskActionsFeature({ commandService }) {
                     }
 
                     if (result.success) {
-                        this.showToast(desiredChecked ? 'Marked done' : 'Marked pending', 'success');
+                        this.showUndoToast(desiredChecked ? 'Marked done' : 'Marked pending');
                         await this.refreshCurrentPanel();
                     } else {
                         if (checkbox) checkbox.checked = previousChecked;
@@ -108,7 +108,7 @@ export function createTaskActionsFeature({ commandService }) {
                             this.closeModal();
                         }
 
-                        this.showToast('Marked done', 'success');
+                        this.showUndoToast('Marked done');
                         await this.refreshCurrentPanel();
                     } else {
                         this.showToast(result.error || 'Failed to update task', 'error');
@@ -129,7 +129,7 @@ export function createTaskActionsFeature({ commandService }) {
                             this.closeModal();
                         }
 
-                        this.showToast('Deleted task', 'success');
+                        this.showUndoToast('Deleted task');
                         await this.refreshCurrentPanel();
                     } else {
                         this.showToast(result.error || 'Failed to delete task', 'error');

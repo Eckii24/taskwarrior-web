@@ -19,6 +19,7 @@ import { createSyncFeature } from './features/sync.js';
 import { createTaskActionsFeature } from './features/task-actions.js';
 import { createTaskListFeature } from './features/task-list.js';
 import { createUiShellFeature } from './features/ui-shell.js';
+import { createUndoFeature } from './features/undo.js';
 import { createViewsFeature } from './features/views.js';
 import { composeFeatures } from './lib/compose-features.js';
 import { TaskCommandService } from './services/task-command-service.js';
@@ -31,6 +32,7 @@ const FEATURES = [
     createGesturesFeature,
     createFormattingFeature,
     createSyncFeature,
+    createUndoFeature,
     createViewsFeature,
     createTaskListFeature,
     createTaskActionsFeature,

@@ -76,6 +76,10 @@ export class TaskCommandService {
         return await this.apiClient.execute([String(taskUuid), 'denotate', String(pattern)]);
     }
 
+    async undo() {
+        return await this.apiClient.execute(['undo']);
+    }
+
     async exportTask(taskUuid) {
         return await this.apiClient.execute([String(taskUuid), 'export']);
     }

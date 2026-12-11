@@ -147,6 +147,15 @@ Click the "Edit" button on any task and use CLI syntax:
 - `-shopping` - Remove tag
 - `New description text` - Change description
 
+### Undo
+
+After a change that runs a single Taskwarrior command (done, mark pending,
+delete, add, edit, reschedule, plan/unplan, bulk edit, add or delete an
+annotation), the confirmation shows an **Undo** button for 8 seconds. It runs
+`task undo`, which reverts the last command. Actions that run several commands
+(bulk done/delete/reschedule, add with an annotation, editing an annotation) do
+not offer Undo. Undo fails once the change is synced.
+
 ### Custom Commands
 
 For advanced operations, use the "Execute Custom Command" section:

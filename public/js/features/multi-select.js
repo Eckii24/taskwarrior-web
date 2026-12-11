@@ -221,7 +221,8 @@ export function createMultiSelectFeature({ commandService }) {
 
                 const result = await commandService.modifyTasks(uuids, modifications);
                 if (result.success) {
-                    this.showToast(`Modified ${uuids.length} tasks`, 'success');
+                    // One `task <uuids> mod` command: a single `task undo` reverts all tasks.
+                    this.showUndoToast(`Modified ${uuids.length} tasks`);
                     this.closeModal();
                     await this.refreshCurrentPanel();
                 } else {

@@ -164,7 +164,7 @@ export function createPlannerFeature({ queryService, commandService }) {
                     this.showToast(result.error || 'Failed to plan tasks', 'error');
                     return;
                 }
-                this.showToast(`Planned ${taskIds.length} task${taskIds.length === 1 ? '' : 's'}`, 'success');
+                this.showUndoToast(`Planned ${taskIds.length} task${taskIds.length === 1 ? '' : 's'}`);
                 await this.loadPlanner();
             },
 
@@ -176,7 +176,7 @@ export function createPlannerFeature({ queryService, commandService }) {
                     this.showToast(result.error || 'Failed to unplan tasks', 'error');
                     return;
                 }
-                this.showToast(`Unplanned ${taskIds.length} task${taskIds.length === 1 ? '' : 's'}`, 'success');
+                this.showUndoToast(`Unplanned ${taskIds.length} task${taskIds.length === 1 ? '' : 's'}`);
                 await this.loadPlanner();
             },
 

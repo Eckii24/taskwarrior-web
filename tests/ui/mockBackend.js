@@ -254,6 +254,9 @@ function createMockBackend() {
         syncConfigured: true,
         lastSync: null,
 
+        // Task snapshots taken before mutating commands; `undo` restores the latest one.
+        undoStack: [],
+
         // Optional test hooks.
         // If provided, it may return a Response-like object to short-circuit handling.
         beforeFetch: null,
@@ -532,6 +535,17 @@ function createMockBackend() {
 
             if (tokens[0] === 'sync') {
                 return jsonResponse({ success: true, output: 'Sync OK\n', error: '' });
+            }
+
+            if (tokens[0] === 'undo') {
+                const snapshot = state.undoStack.pop();
+                if (!snapshot) return jsonResponse({ success: true, output: 'No operations to undo.\n', error: '' });
+                state.tasks = snapshot;
+                return jsonResponse({ success: true, output: 'The following operations would be reverted:\n', error: '' });
+            }
+
+            if (tokens.some((token) => ['add', 'done', 'delete', 'annotate', 'denotate', 'mod', 'modify'].includes(token))) {
+                state.undoStack.push(JSON.parse(JSON.stringify(state.tasks)));
             }
 
             if (tokens[0] === 'add') {

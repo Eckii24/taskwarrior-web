@@ -142,7 +142,7 @@ export function createRescheduleFeature({ commandService }) {
                 await this.withBusyTask(uuid, async () => {
                     const result = await commandService.modifyTask(uuid, ...modifications);
                     if (result.success) {
-                        this.showToast('Rescheduled task', 'success');
+                        this.showUndoToast('Rescheduled task');
                         this.closeReschedule();
                         await this.refreshCurrentPanel();
                     } else {
@@ -168,7 +168,7 @@ export function createRescheduleFeature({ commandService }) {
                         const label = fields.length > 0
                             ? fields.map((field) => `${field[0].toUpperCase()}${field.slice(1)}`).join('/')
                             : 'Due';
-                        this.showToast(`Cleared ${label}`, 'success');
+                        this.showUndoToast(`Cleared ${label}`);
                         this.closeReschedule();
                         await this.refreshCurrentPanel();
                     } else {
