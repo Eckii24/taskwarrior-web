@@ -885,6 +885,39 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(vm.selectedTaskUuids.size).toBe(0);
     });
 
+    test.each([false, true])('calendar changes stay a draft until Set (bulk: %s)', async (bulk) => {
+        const backend = createMockBackend();
+        backend.state.tasks.push({ uuid: 'uuid-1', description: 'First', status: 'pending', urgency: 2 });
+        backend.state.tasks.push({ uuid: 'uuid-2', description: 'Second', status: 'pending', urgency: 1 });
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+
+        if (bulk) {
+            vm.toggleMultiSelectMode();
+            vm.selectAllTasks();
+            await vm.rescheduleManyTasks();
+        } else {
+            document.querySelector('.task-card .reschedule button').click();
+        }
+        await flushPromises(vm, 3);
+
+        const popover = document.querySelector('.reschedule-pop');
+        const calendar = popover.querySelector('input[type="date"]');
+        const set = popover.querySelector('[aria-label="Set"]');
+        expect(set.disabled).toBe(true);
+        calendar.click();
+        calendar.value = '2030-01-03';
+        calendar.dispatchEvent(new Event('change', { bubbles: true }));
+        await flushPromises(vm, 6);
+        expect(backend.state.tasks.map((task) => task.due)).toEqual([undefined, undefined]);
+        expect(popover.querySelector('.reschedule-custom input').value).toBe('2030-01-03');
+        expect(set.disabled).toBe(false);
+
+        set.click();
+        await flushPromises(vm, 10);
+        expect(backend.state.tasks.map((task) => task.due)).toEqual(['2030-01-03', bulk ? '2030-01-03' : undefined]);
+    });
+
      test('multi-reschedule can override default fields per action', async () => {
          const backend = createMockBackend();
          backend.state.tasks.push({ uuid: 'uuid-1', description: 'First', status: 'pending', urgency: 1.5 });

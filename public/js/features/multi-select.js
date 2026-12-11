@@ -117,21 +117,6 @@ export function createMultiSelectFeature({ commandService }) {
                 await this.refreshCurrentPanel();
             },
 
-            async onMultiRescheduleCalendarChange(event) {
-                const uuids = Array.from(this.selectedTaskUuids);
-                const value = String(event?.target?.value || '').trim();
-                if (!value || uuids.length === 0) return;
-
-                // Clear the date input so choosing the same date again still triggers change.
-                try {
-                    event.target.value = '';
-                } catch {
-                    // ignore
-                }
-
-                await this.rescheduleMultipleTasks(uuids, value);
-            },
-
             async rescheduleMultipleTasks(uuids, dateValue) {
                 const value = String(dateValue || '').trim();
                 if (!value) return;

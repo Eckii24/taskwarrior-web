@@ -198,27 +198,6 @@ export function createRescheduleFeature({ commandService }) {
                 if (!value) return;
                 await this.rescheduleTask(taskUuid, value);
             },
-
-            async onRescheduleCalendarChange(taskUuid, event) {
-                if (this.reschedule.multiSelect) {
-                    return await this.onMultiRescheduleCalendarChange(event);
-                }
-
-                const uuid = String(taskUuid || '').trim();
-                if (!uuid) return;
-
-                const value = String(event?.target?.value || '').trim();
-                if (!value) return;
-
-                // Clear the date input so choosing the same date again still triggers change.
-                try {
-                    event.target.value = '';
-                } catch {
-                    // ignore
-                }
-
-                await this.rescheduleTask(uuid, value);
-            },
         },
     };
 }

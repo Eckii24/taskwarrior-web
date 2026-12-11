@@ -755,7 +755,8 @@
                                                 type="date"
                                                 class="reschedule-calendar-input"
                                                 aria-label="Calendar"
-                                                @change="onMultiRescheduleCalendarChange($event)"
+                                                :value="reschedule.custom"
+                                                @change="reschedule.custom = $event.target.value"
                                             >
                                         </label>
 
