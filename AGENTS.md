@@ -4,11 +4,24 @@ This file is guidance for agentic coding agents working in this repository.
 
 ## Project Overview
 
-- Bun backend in `backend/server.js` (`Bun.serve`).
-- Static Vue 3 frontend in `public/` (no bundler; served as static files).
-- Jest tests live in `tests/`:
+- Bun backend in `backend/` (CommonJS, `Bun.serve`):
+  - `server.js`: env defaults, `createApp()` wiring, entry point.
+  - `router.js` (Fetch router + req/res helpers), `static.js` (serves `public/`),
+    `taskwarrior.js` (execFile, `tokenizeShellArgs`, default taskrc),
+    `settings-db.js` (SQLite open/migrate/seed), `completion.js`.
+  - `routes/*.js`: one `registerXRoutes(app, ctx)` per API area.
+- Static Vue 3 frontend in `public/` (no bundler; native ES modules):
+  - `index.html` holds the in-DOM template; loads `vue.js` (global build) and
+    `js/main.js` as `<script type="module">`.
+  - `js/app.js` composes `js/features/*.js` (option fragments
+    `createXFeature(services) -> { data, computed, watch, methods }`, merged by
+    `js/lib/compose-features.js`, duplicate keys throw) and `js/components/*.js`.
+  - `js/api/` (TaskApiClient), `js/services/` (query/command), `js/lib/` (pure helpers).
+  - `js/index.js` re-exports the public API used by tests.
+- Bun tests live in `tests/`:
   - Backend: `tests/backend/*.test.js` (Bun Fetch harness).
-  - UI: `tests/ui/*.test.js` (jsdom preload; mounts via `require('../../public/app.js')`).
+  - UI: `tests/ui/*.test.js` (jsdom preload; `tests/setup.js` sets `globalThis.Vue`;
+    mounts via `require('../../public/js/index.js')`).
 
 ## Agent Rules (Cursor/Copilot)
 
@@ -45,7 +58,7 @@ This file is guidance for agentic coding agents working in this repository.
 
 Backend env vars used by `backend/server.js`:
 - `PORT` (default `3000`), `TASK_TIMEOUT_MS` (default `60000`).
-- `TASKDATA` (default `~/.task`), `TASKRC` (default `${TASKDATA}/taskrc`).
+- `TASKDATA` (default `~/.task`), `TASKRC` (default `~/.taskrc`).
 - `SETTINGS_DB` (default `${TASKDATA}/taskwarrior-web.sqlite`).
 
 ## Code Style Guidelines
@@ -55,8 +68,8 @@ Backend env vars used by `backend/server.js`:
 - Language: plain JavaScript (no TypeScript).
 - Modules:
   - Backend uses CommonJS (`require`, `module.exports`) on Bun.
-  - Frontend is packaged as a UMD-style IIFE with CommonJS support
-    (`public/app.js` exports when `module.exports` is available).
+  - Frontend uses native ES modules (`import`/`export`) under `public/js/`;
+    Bun tests `require()` them directly. Vue comes from `globalThis.Vue`.
 - Indentation: 4 spaces.
 - Quotes: single quotes for strings; use template literals for interpolation.
 - Semicolons: used consistently.
@@ -77,7 +90,7 @@ Backend env vars used by `backend/server.js`:
 - Constants: `UPPER_SNAKE_CASE` for module-level constants (e.g., `PORT`).
 - Filenames:
   - Runtime JS: `.js`.
-  - Bun tests: `.test.cjs`.
+  - Bun tests: `.test.js`.
 
 ### Formatting Patterns to Follow
 
@@ -100,7 +113,7 @@ Backend env vars used by `backend/server.js`:
 
 ### Error Handling
 
-Backend (`backend/server.js`):
+Backend (`backend/routes/*.js`):
 - Use `try/catch` around async route handlers.
 - Return appropriate status codes:
   - `400` for validation errors.
@@ -110,7 +123,7 @@ Backend (`backend/server.js`):
   task execution failures).
 - Avoid throwing raw errors into Express; send a response instead.
 
-Frontend (`public/app.js`):
+Frontend (`public/js/`):
 - API layer (`TaskApiClient`) converts transport failures into
   `{ success: false, error: error.message }`.
 - UI methods typically show a toast on error and keep UI state consistent.

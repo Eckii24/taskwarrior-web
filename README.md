@@ -268,12 +268,40 @@ Run Bun backend and UI tests (jsdom + mocked backend):
 bun test --preload ./tests/setup.js
 ```
 
-To modify the application:
+### Code layout
 
-1. **Backend**: Edit `backend/server.js`
-2. **Frontend HTML**: Edit `public/index.html`
-3. **Frontend JavaScript**: Edit `public/app.js`
-4. **Frontend Styles**: Edit `public/styles.css`
+No bundler and no build step: the backend is CommonJS on Bun, the frontend is
+native ES modules loaded by the browser (`<script type="module" src="js/main.js">`)
+with Vue as the global build (`public/vue.js`, copied on `bun install`).
+
+```
+backend/
+  server.js          createApp() wiring, env defaults, Bun.serve entry
+  router.js          minimal Fetch router + Express-like req/res helpers
+  static.js          serves public/ (incl. subdirectories)
+  taskwarrior.js     execFile wrapper, tokenizeShellArgs, default taskrc
+  settings-db.js     SQLite settings DB (open, migrate, seed)
+  completion.js      completion suggestions + report discovery
+  routes/            taskrc, settings, filters (+ builtin), complete/reports, task
+public/
+  index.html         in-DOM Vue template
+  styles.css
+  js/
+    main.js          browser entry: mounts the app
+    index.js         public module API (used by tests)
+    app.js           createTaskwarriorApp(): composes features + components
+    api/             TaskApiClient (REST transport)
+    services/        TaskQueryService (read), TaskCommandService (write)
+    lib/             pure helpers: task args, dates, report sort, colors, ...
+    components/      task-reschedule-control, planner-task-card
+    features/        root-component option fragments per feature
+                     (modal, completion, planner, filters, settings, ...)
+```
+
+A feature module exports `createXFeature({ apiClient, fetchFn, queryService,
+commandService })` returning `{ data, computed, watch, methods }`;
+`lib/compose-features.js` merges them into one root component and rejects
+duplicate keys. Add a new feature to `FEATURES` in `public/js/app.js`.
 
 ## License
 
