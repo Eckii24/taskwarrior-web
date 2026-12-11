@@ -1,0 +1,280 @@
+// Multi-select mode and bulk actions (reschedule, edit, complete, delete).
+
+import { sanitizeTaskCommandArg } from '../lib/task-args.js';
+
+export function createMultiSelectFeature({ commandService }) {
+    return {
+        data() {
+            return {
+                multiSelectMode: false,
+                selectedTaskUuids: new Set(),
+            };
+        },
+        methods: {
+            toggleMultiSelectMode() {
+                this.multiSelectMode = !this.multiSelectMode;
+                if (!this.multiSelectMode) {
+                    this.selectedTaskUuids = new Set();
+                }
+                this.closeReschedule();
+            },
+
+            toggleTaskSelection(taskUuid) {
+                const uuid = String(taskUuid || '').trim();
+                if (!uuid) return;
+
+                // Directly modify the Set for better performance
+                if (this.selectedTaskUuids.has(uuid)) {
+                    this.selectedTaskUuids.delete(uuid);
+                } else {
+                    this.selectedTaskUuids.add(uuid);
+                }
+                // Force reactivity update
+                this.selectedTaskUuids = new Set(this.selectedTaskUuids);
+            },
+
+            isTaskSelected(taskUuid) {
+                return this.selectedTaskUuids.has(String(taskUuid || '').trim());
+            },
+
+            selectAllTasks() {
+                const newSet = new Set();
+                // Only select pending tasks (non-completed, non-deleted)
+                for (const task of this.tasks) {
+                    if (task?.uuid && task.status === 'pending') {
+                        newSet.add(String(task.uuid));
+                    }
+                }
+                this.selectedTaskUuids = newSet;
+            },
+
+            deselectAllTasks() {
+                this.selectedTaskUuids = new Set();
+            },
+
+            cancelMultiSelect() {
+                this.multiSelectMode = false;
+                this.selectedTaskUuids = new Set();
+            },
+
+            async rescheduleManyTasks() {
+                if (this.selectedTaskUuids.size === 0) {
+                    this.showToast('No tasks selected', 'error');
+                    return;
+                }
+
+                // Open the bulk reschedule UI. Important: do NOT set taskUuid,
+                // otherwise a single-task popover might also open.
+                this.reschedule = {
+                    open: true,
+                    taskUuid: null,
+                    custom: '',
+                    fields: this.rescheduleFieldNames(),
+                    showFieldPicker: false,
+                    multiSelect: true,
+                };
+            },
+
+            async applyMultiReschedulePreset(preset) {
+                const uuids = Array.from(this.selectedTaskUuids);
+                if (uuids.length === 0) return;
+
+                const key = String(preset || '').trim();
+                let value = '';
+                if (key === 'today') value = 'today';
+                else if (key === 'tomorrow') value = 'tomorrow';
+                else if (key === 'sonw') value = 'sonw';
+                else return;
+
+                await this.rescheduleMultipleTasks(uuids, value);
+            },
+
+            async applyMultiRescheduleCustom() {
+                const uuids = Array.from(this.selectedTaskUuids);
+                const value = String(this.reschedule.custom || '').trim();
+                if (!value || uuids.length === 0) return;
+
+                await this.rescheduleMultipleTasks(uuids, value);
+            },
+
+            async clearMultiRescheduleField() {
+                const uuids = Array.from(this.selectedTaskUuids);
+                if (uuids.length === 0) return;
+
+                const fieldsRaw = Array.isArray(this.reschedule?.fields) ? this.reschedule.fields : [];
+                const fields = fieldsRaw.map((f) => String(f).trim()).filter(Boolean);
+                const modifications = fields.length > 0
+                    ? fields.map((f) => `${f}:`)
+                    : ['due:'];
+
+                const { successCount, firstError } = await this.modifyTasksIndividually(uuids, modifications);
+
+                const label = fields.length > 0
+                    ? fields.map((field) => `${field[0].toUpperCase()}${field.slice(1)}`).join('/')
+                    : 'Due';
+                this.showBulkResultToast(`Cleared ${label} for ${successCount}/${uuids.length} tasks`, successCount, uuids.length, firstError);
+                this.closeReschedule();
+                await this.refreshCurrentPanel();
+            },
+
+            async onMultiRescheduleCalendarChange(event) {
+                const uuids = Array.from(this.selectedTaskUuids);
+                const value = String(event?.target?.value || '').trim();
+                if (!value || uuids.length === 0) return;
+
+                // Clear the date input so choosing the same date again still triggers change.
+                try {
+                    event.target.value = '';
+                } catch {
+                    // ignore
+                }
+
+                await this.rescheduleMultipleTasks(uuids, value);
+            },
+
+            async rescheduleMultipleTasks(uuids, dateValue) {
+                const value = String(dateValue || '').trim();
+                if (!value) return;
+
+                const fieldsRaw = Array.isArray(this.reschedule?.fields) ? this.reschedule.fields : [];
+                const fields = fieldsRaw.map((f) => String(f).trim()).filter(Boolean);
+                const modifications = fields.length > 0
+                    ? fields.map((f) => `${f}:${value}`)
+                    : [`due:${value}`];
+
+                const { successCount, firstError } = await this.modifyTasksIndividually(uuids, modifications);
+
+                this.showBulkResultToast(`Rescheduled ${successCount}/${uuids.length} tasks`, successCount, uuids.length, firstError);
+                this.closeReschedule();
+                await this.refreshCurrentPanel();
+            },
+
+            async modifyTasksIndividually(uuids, modifications) {
+                let successCount = 0;
+                let firstError = '';
+                for (const uuid of uuids) {
+                    const result = await commandService.modifyTask(uuid, ...modifications);
+                    if (result?.success) successCount++;
+                    else if (!firstError) firstError = String(result?.error || 'Unknown error').trim();
+                }
+                return { successCount, firstError };
+            },
+
+            showBulkResultToast(message, successCount, total, firstError) {
+                if (successCount === total) {
+                    this.showToast(message, 'success');
+                    return;
+                }
+                this.showToast(firstError ? `${message}: ${firstError}` : message, 'error', 5000);
+            },
+
+            editManyTasks() {
+                if (this.selectedTaskUuids.size === 0) {
+                    this.showToast('No tasks selected', 'error');
+                    return;
+                }
+
+                this.modal = {
+                    open: true,
+                    type: 'edit-multi',
+                    taskIds: Array.from(this.selectedTaskUuids),
+                    value: '',
+                    project: '',
+                    tags: '',
+                    priority: '',
+                    due: '',
+                    activeAttributeDropdown: null,
+                    attributeInputValue: '',
+                };
+                this.resetCompletion();
+
+                this.$nextTick(() => {
+                    const input = this.$refs.modalInput;
+                    if (input && typeof input.focus === 'function') input.focus();
+                });
+            },
+
+            async submitMultiEdit() {
+                const uuids = Array.isArray(this.modal.taskIds) ? this.modal.taskIds : [];
+                if (uuids.length === 0) return;
+
+                const input = String(this.modal.value || '').trim();
+                const structured = [];
+                const project = String(this.modal.project || '').trim();
+                const tags = String(this.modal.tags || '').split(',').map((tag) => tag.trim()).filter(Boolean);
+                const priority = String(this.modal.priority || '').trim();
+                const due = String(this.modal.due || '').trim();
+
+                if (project) structured.push(`project:${project}`);
+                tags.forEach((tag) => structured.push(`+${tag}`));
+                if (priority) structured.push(`priority:${priority}`);
+                if (due) structured.push(`${this.rescheduleFieldName()}:${due}`);
+
+                if (!input && structured.length === 0) {
+                    this.showToast('No modifications specified', 'error');
+                    return;
+                }
+
+                const modifications = input
+                    ? [input, ...structured.map((value) => sanitizeTaskCommandArg(value))].filter(Boolean).join(' ')
+                    : structured;
+
+                const result = await commandService.modifyTasks(uuids, modifications);
+                if (result.success) {
+                    this.showToast(`Modified ${uuids.length} tasks`, 'success');
+                    this.closeModal();
+                    await this.refreshCurrentPanel();
+                } else {
+                    this.showToast(result.error || 'Failed to modify tasks', 'error');
+                }
+            },
+
+            isAnySelectedTaskBusy() {
+                const uuids = Array.from(this.selectedTaskUuids || []);
+                return uuids.some((uuid) => Boolean(this.busyTaskUuids?.[uuid]));
+            },
+
+            async completeSelectedTasks() {
+                const uuids = Array.from(this.selectedTaskUuids || []);
+                if (uuids.length === 0) {
+                    this.showToast('No tasks selected', 'error');
+                    return;
+                }
+
+                let successCount = 0;
+                for (const uuid of uuids) {
+                    await this.withBusyTask(uuid, async () => {
+                        const result = await commandService.completeTask(uuid);
+                        if (result.success) successCount++;
+                    });
+                }
+
+                this.showToast(`Completed ${successCount}/${uuids.length} tasks`, successCount ? 'success' : 'error');
+                this.selectedTaskUuids = new Set();
+                await this.refreshCurrentPanel();
+            },
+
+            async deleteSelectedTasks() {
+                const uuids = Array.from(this.selectedTaskUuids || []);
+                if (uuids.length === 0) {
+                    this.showToast('No tasks selected', 'error');
+                    return;
+                }
+
+                if (!confirm(`Delete ${uuids.length} tasks?`)) return;
+
+                let successCount = 0;
+                for (const uuid of uuids) {
+                    await this.withBusyTask(uuid, async () => {
+                        const result = await commandService.deleteTask(uuid);
+                        if (result.success) successCount++;
+                    });
+                }
+
+                this.showToast(`Deleted ${successCount}/${uuids.length} tasks`, successCount ? 'success' : 'error');
+                this.selectedTaskUuids = new Set();
+                await this.refreshCurrentPanel();
+            },
+        },
+    };
+}

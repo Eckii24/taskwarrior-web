@@ -3,9 +3,6 @@ const fs = require('fs');
 const path = require('path');
 const { createMockBackend } = require('./mockBackend.js');
 
-// Load TaskColors module
-global.TaskColors = require('../../public/task-colors.js');
-
 function loadIndexHtml() {
     const htmlPath = path.join(__dirname, '..', '..', 'public', 'index.html');
     return fs.readFileSync(htmlPath, 'utf8');
@@ -27,7 +24,7 @@ async function flushPromises(vm, ticks = 1) {
 }
 
 function mountWithBackend(backend) {
-    const TaskwarriorWeb = require('../../public/app.js');
+    const TaskwarriorWeb = require('../../public/js/index.js');
     const { vm } = TaskwarriorWeb.mountTaskwarriorApp({ element: '#app', fetchImpl: backend.fetchImpl });
     return { vm, TaskwarriorWeb };
 }
@@ -1737,7 +1734,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
     test('TaskQueryService does not cache failed report/config lookups', async () => {
         const backend = createMockBackend();
         backend.state.taskConfig['uda.team.values'] = 'B,A';
-        const TaskwarriorWeb = require('../../public/app.js');
+        const TaskwarriorWeb = require('../../public/js/index.js');
         const apiClient = new TaskwarriorWeb.TaskApiClient('/api', backend.fetchImpl);
         const queryService = new TaskwarriorWeb.TaskQueryService(apiClient);
 
@@ -1757,7 +1754,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
     });
 
     test('sorts by Taskwarrior report.X.sort specs', () => {
-        const { sortTasksByReportSort } = require('../../public/app.js');
+        const { sortTasksByReportSort } = require('../../public/js/index.js');
         const tasks = [
             { description: 'a', urgency: 1, due: '20250102T000000Z', project: 'B' },
             { description: 'b', urgency: 5 },
@@ -1776,7 +1773,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
     });
 
     test('derives add-task defaults only from unambiguous filter terms', () => {
-        const { getAddTaskDefaultsFromQuery } = require('../../public/app.js');
+        const { getAddTaskDefaultsFromQuery } = require('../../public/js/index.js');
         const empty = { project: '', tags: '', priority: '', due: '' };
 
         expect(getAddTaskDefaultsFromQuery("status:pending '(due.before:tomorrow or scheduled.before:tomorrow)'", 'due')).toEqual(empty);
@@ -1788,14 +1785,14 @@ describe('Taskwarrior Web UI (component-style)', () => {
     });
 
     test('completion token ignores apostrophes inside words', () => {
-        const { getTokenAtCursor } = require('../../public/app.js');
+        const { getTokenAtCursor } = require('../../public/js/index.js');
         expect(getTokenAtCursor("Call Bob's pro", 14)).toEqual({ token: 'pro', start: 11, end: 14 });
         expect(getTokenAtCursor("note 'abc' +wo", 14)).toEqual({ token: '+wo', start: 11, end: 14 });
         expect(getTokenAtCursor('Say "it\'s pro', 13).token).toBe('');
     });
 
     test('splits CLI task input and escapes command args safely', () => {
-        const { splitTaskArgs, sanitizeTaskCommandArg } = require('../../public/app.js');
+        const { splitTaskArgs, sanitizeTaskCommandArg } = require('../../public/js/index.js');
         expect(splitTaskArgs('Buy "milk and eggs" C:\\tmp Bob\'s project:x')).toEqual(['Buy', 'milk and eggs', 'C:\\tmp', "Bob's", 'project:x']);
         expect(splitTaskArgs('Buy 12" monitor +tech')).toEqual(['Buy', '12"', 'monitor', '+tech']);
         expect(sanitizeTaskCommandArg("a\\b'c")).toBe("'a\\\\b\\'c'");

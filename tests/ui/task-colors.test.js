@@ -1,6 +1,6 @@
 const { describe, expect, test } = require('bun:test');
 const { jest } = require('bun:test');
-const TaskColors = require('../../public/task-colors.js');
+const TaskColors = require('../../public/js/lib/task-colors.js');
 
 describe('TaskColors', () => {
     describe('parseColorToken', () => {

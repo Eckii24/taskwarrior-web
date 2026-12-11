@@ -1,0 +1,124 @@
+// Root Vue app: composes the feature option fragments into one root component.
+// Vue is the global build loaded by index.html (`globalThis.Vue`).
+
+import { TaskApiClient } from './api/task-api-client.js';
+import { plannerTaskCard } from './components/planner-task-card.js';
+import { taskRescheduleControl } from './components/task-reschedule-control.js';
+import { createAnnotationsFeature } from './features/annotations.js';
+import { createCompletionFeature } from './features/completion.js';
+import { createFiltersFeature } from './features/filters.js';
+import { createFormattingFeature } from './features/formatting.js';
+import { createGesturesFeature } from './features/gestures.js';
+import { createModalAttributesFeature } from './features/modal-attributes.js';
+import { createModalFeature } from './features/modal.js';
+import { createMultiSelectFeature } from './features/multi-select.js';
+import { createPlannerFeature } from './features/planner.js';
+import { createRescheduleFeature } from './features/reschedule.js';
+import { createSettingsFeature } from './features/settings.js';
+import { createSyncFeature } from './features/sync.js';
+import { createTaskActionsFeature } from './features/task-actions.js';
+import { createTaskListFeature } from './features/task-list.js';
+import { createUiShellFeature } from './features/ui-shell.js';
+import { createViewsFeature } from './features/views.js';
+import { composeFeatures } from './lib/compose-features.js';
+import { TaskCommandService } from './services/task-command-service.js';
+import { TaskQueryService } from './services/task-query-service.js';
+
+// Each factory receives { apiClient, fetchFn, queryService, commandService }
+// and returns a { data, computed, watch, methods } fragment.
+const FEATURES = [
+    createUiShellFeature,
+    createGesturesFeature,
+    createFormattingFeature,
+    createSyncFeature,
+    createViewsFeature,
+    createTaskListFeature,
+    createTaskActionsFeature,
+    createModalFeature,
+    createModalAttributesFeature,
+    createAnnotationsFeature,
+    createCompletionFeature,
+    createRescheduleFeature,
+    createMultiSelectFeature,
+    createPlannerFeature,
+    createFiltersFeature,
+    createSettingsFeature,
+];
+
+export function createTaskwarriorApp({
+    baseUrl = '/api',
+    fetchImpl,
+} = {}) {
+    const apiClient = new TaskApiClient(baseUrl, fetchImpl);
+    const fetchFn = apiClient.fetchImpl;
+    const queryService = new TaskQueryService(apiClient);
+    const commandService = new TaskCommandService(apiClient);
+
+    // Prime report cache early so initial loads/restores can use it.
+    queryService.getReportNamesCached().catch(() => {});
+
+    const { createApp } = globalThis.Vue;
+    const services = { apiClient, fetchFn, queryService, commandService };
+
+    const app = createApp({
+        ...composeFeatures(FEATURES.map((createFeature) => createFeature(services))),
+
+        async mounted() {
+            window.addEventListener('keydown', this.onGlobalKeydown);
+            window.addEventListener('click', this.onGlobalClick);
+
+            this.installGestureListeners();
+
+            const restoredView = this.readPersistedSelectedView();
+
+            await this.refreshBuiltinFilters();
+            await this.refreshFilters();
+            await this.refreshAppSettings();
+            this.applyRestoredSelectedView(restoredView);
+
+            // Load taskrc early so task color rules can be applied.
+            // Do not block initial task load; when the rules arrive, Vue will re-render.
+            this.ensureTaskrcLoaded();
+
+            // Note: do not override any pre-set URL view params here.
+
+            await this.loadTasksForSelection();
+        },
+
+        beforeUnmount() {
+            window.removeEventListener('keydown', this.onGlobalKeydown);
+            window.removeEventListener('click', this.onGlobalClick);
+
+            this.removeGestureListeners();
+            if (this.toastTimeoutId) clearTimeout(this.toastTimeoutId);
+            if (this.modalEscHintTimeoutId) clearTimeout(this.modalEscHintTimeoutId);
+        },
+    });
+
+    app.component('task-reschedule-control', taskRescheduleControl);
+    app.component('planner-task-card', plannerTaskCard);
+
+    return {
+        app,
+        apiClient,
+        queryService,
+        commandService,
+    };
+}
+
+export function mountTaskwarriorApp({
+    element = '#app',
+    baseUrl = '/api',
+    fetchImpl,
+} = {}) {
+    const { app, apiClient, queryService, commandService } = createTaskwarriorApp({ baseUrl, fetchImpl });
+    const vm = app.mount(element);
+
+    return {
+        app,
+        vm,
+        apiClient,
+        queryService,
+        commandService,
+    };
+}

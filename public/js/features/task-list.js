@@ -1,0 +1,211 @@
+// Task list loading and grouping for the selected view.
+
+export function createTaskListFeature({ apiClient, queryService }) {
+    return {
+        data() {
+            return {
+                tasks: [],
+                taskGroups: [],
+                emptyMessage: 'Loading…',
+                currentGroupBy: null,
+                taskLoadRequestId: 0,
+                groupDropdownOpen: false,
+                groupOptions: [
+                    { value: null, label: 'None' },
+                    { value: 'project', label: 'Project' },
+                    { value: 'priority', label: 'Priority' },
+                    { value: 'tags', label: 'Tags' },
+                    { value: 'status', label: 'Status' },
+                ],
+            };
+        },
+        methods: {
+            beginTaskLoad() {
+                this.taskLoadRequestId += 1;
+                return this.taskLoadRequestId;
+            },
+
+            isCurrentTaskLoad(requestId) {
+                return requestId === this.taskLoadRequestId;
+            },
+
+            // Keep bulk actions limited to tasks that are currently loaded/visible.
+            pruneSelectedTasks() {
+                if (this.selectedTaskUuids.size === 0) return;
+                const loaded = new Set(this.tasks.map((task) => String(task?.uuid || '')));
+                const next = new Set(Array.from(this.selectedTaskUuids).filter((uuid) => loaded.has(uuid)));
+                if (next.size !== this.selectedTaskUuids.size) this.selectedTaskUuids = next;
+            },
+
+            async loadTasksForSelection() {
+                const requestId = this.beginTaskLoad();
+                const selectedView = { ...this.selectedView };
+                this.emptyMessage = 'Loading…';
+                this.tasks = [];
+                this.taskGroups = [];
+                this.mainMode = 'tasks';
+                this.mainOutput = '';
+                this.ensureTaskrcLoaded();
+
+                try {
+                    if (selectedView.type === 'planner') {
+                        await this.loadPlanner();
+                        return;
+                    }
+
+                    if (selectedView.type === 'search') {
+                        if (!this.isCurrentTaskLoad(requestId)) return;
+                        this.tasks = [];
+                        this.taskGroups = [];
+                        this.emptyMessage = 'Use Search to load tasks.';
+                        return;
+                    }
+
+                    if (selectedView.type === 'builtin') {
+                        const key = String(selectedView.key || '').trim();
+                        const builtin = this.builtinFilters[key];
+                        const query = builtin ? builtin.filter : key;
+                        const groupBy = builtin?.group_by || null;
+                        const result = await queryService.getTasks(query, groupBy);
+                        if (!this.isCurrentTaskLoad(requestId)) return;
+                        this.currentGroupBy = groupBy;
+                        this.tasks = result.tasks;
+                        this.taskGroups = result.groups;
+                        this.emptyMessage = this.tasks.length === 0 ? 'No tasks found.' : '';
+                        return;
+                    }
+
+                    if (selectedView.type === 'filter') {
+                        const selectedId = Number(selectedView.id);
+                        const filter = this.filters.find((entry) => Number(entry.id) === selectedId);
+                        if (!filter) {
+                            if (!this.isCurrentTaskLoad(requestId)) return;
+                            this.tasks = [];
+                            this.taskGroups = [];
+                            this.emptyMessage = 'Filter not found.';
+                            return;
+                        }
+
+                        const groupBy = filter?.group_by || null;
+                        const result = await queryService.getTasks(filter.filter, groupBy);
+                        if (!this.isCurrentTaskLoad(requestId)) return;
+                        this.currentGroupBy = groupBy;
+                        this.tasks = result.tasks;
+                        this.taskGroups = result.groups;
+                        this.emptyMessage = this.tasks.length === 0 ? 'No tasks found.' : '';
+                    }
+                } catch (error) {
+                    if (!this.isCurrentTaskLoad(requestId)) return;
+                    this.tasks = [];
+                    this.taskGroups = [];
+                    this.emptyMessage = 'Error loading tasks.';
+                    this.showToast(String(error?.message || error), 'error');
+                } finally {
+                    // Planner loads prune themselves (and take a newer request id).
+                    if (this.isCurrentTaskLoad(requestId)) this.pruneSelectedTasks();
+                }
+            },
+
+            async refreshCurrentPanel() {
+                if (this.showTaskrc) return;
+                this.ensureTaskrcLoaded();
+
+                if (this.selectedView.type === 'planner') {
+                    await this.loadPlanner();
+                    return;
+                }
+
+                if (this.selectedView.type !== 'search') {
+                    await this.loadTasksForSelection();
+                    return;
+                }
+
+                const term = String(this.lastSearch.term || '').trim();
+                const requestId = this.beginTaskLoad();
+                if (!term) {
+                    this.tasks = [];
+                    this.taskGroups = [];
+                    this.emptyMessage = 'Use Search to load tasks.';
+                    this.pruneSelectedTasks();
+                    return;
+                }
+
+                const prefix = this.lastSearch.pendingOnly ? 'status:pending ' : '';
+                this.tasks = [];
+                this.taskGroups = [];
+                this.emptyMessage = 'Loading…';
+                this.mainMode = 'tasks';
+                try {
+                    const result = await queryService.getTasks(`${prefix}${term}`, this.currentGroupBy);
+                    if (!this.isCurrentTaskLoad(requestId)) return;
+                    this.tasks = result.tasks;
+                    this.taskGroups = result.groups;
+                    this.emptyMessage = this.tasks.length === 0 ? 'No tasks found.' : '';
+                } catch (error) {
+                    if (!this.isCurrentTaskLoad(requestId)) return;
+                    this.tasks = [];
+                    this.taskGroups = [];
+                    this.emptyMessage = 'Error loading tasks.';
+                    this.showToast(String(error?.message || error), 'error');
+                } finally {
+                    if (this.isCurrentTaskLoad(requestId)) this.pruneSelectedTasks();
+                }
+            },
+
+            toggleGroupDropdown() {
+                this.groupDropdownOpen = !this.groupDropdownOpen;
+            },
+
+            selectGroupOption(value) {
+                this.groupDropdownOpen = false;
+                this.updateGroupBy(value);
+            },
+
+            getGroupByLabel(value) {
+                const option = this.groupOptions.find(opt => opt.value === value);
+                return option ? option.label : 'Group by';
+            },
+
+            async updateGroupBy(groupBy) {
+                this.currentGroupBy = groupBy || null;
+                await this.saveGroupSettings();
+                await this.refreshCurrentPanel();
+            },
+
+            async resetGroupSettings() {
+                this.currentGroupBy = null;
+                this.groupDropdownOpen = false;
+                await this.saveGroupSettings();
+                await this.refreshCurrentPanel();
+            },
+
+            async saveGroupSettings() {
+                try {
+                    if (this.selectedView.type === 'builtin') {
+                        const key = String(this.selectedView.key || '').trim();
+                        const result = await apiClient.updateBuiltinFilter(key, {
+                            group_by: this.currentGroupBy || '',
+                        });
+                        if (!result?.success) throw new Error(result?.error || 'Failed to save grouping');
+                        await this.refreshBuiltinFilters();
+                    } else if (this.selectedView.type === 'filter') {
+                        const selectedId = Number(this.selectedView.id);
+                        const filter = this.filters.find((f) => Number(f.id) === selectedId);
+                        if (filter) {
+                            const result = await apiClient.updateFilter(filter.id, {
+                                group_by: this.currentGroupBy || '',
+                            });
+                            if (!result?.success) throw new Error(result?.error || 'Failed to save grouping');
+                            await this.refreshFilters();
+                        }
+                    }
+                } catch (error) {
+                    this.showToast(String(error?.message || error), 'error');
+                    // Resync with the persisted state; the following reload restores currentGroupBy.
+                    if (this.selectedView.type === 'builtin') await this.refreshBuiltinFilters();
+                    if (this.selectedView.type === 'filter') await this.refreshFilters();
+                }
+            },
+        },
+    };
+}

@@ -19,7 +19,6 @@
 
     <link rel="stylesheet" href="styles.css">
     <script src="vue.js"></script>
-    <script src="task-colors.js"></script>
 </head>
 <body>
     <div id="app" class="app-shell">
@@ -1796,7 +1795,7 @@
         <div v-if="toast.text" class="toast" :class="[toast.type, { 'toast-over-modal': modal.open }]" role="status" aria-live="polite">{{ toast.text }}</div>
     </div>
 
-    <script src="app.js"></script>
+    <script type="module" src="js/main.js"></script>
 </body>
 </html>
 
