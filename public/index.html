@@ -1029,7 +1029,7 @@
 
         <!-- Command modal (Add/Show/Execute/Search) -->
         <div class="modal-backdrop" v-if="modal.open" @click="tryCloseModal"></div>
-        <section class="modal" v-if="modal.open" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <section ref="modalDialog" class="modal" v-if="modal.open" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
             <div class="modal-header">
                 <div id="modal-title" class="modal-title">{{ modalTitle }}</div>
                 <button class="icon-btn" :class="{ danger: modalEscHintVisible }" type="button" aria-label="Close" @click="tryCloseModal">

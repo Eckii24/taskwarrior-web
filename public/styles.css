@@ -1065,6 +1065,11 @@ a:hover {
     overflow: auto;
 }
 
+/* Focused programmatically (tabindex=-1) only to anchor keyboard focus. */
+.modal:focus {
+    outline: none;
+}
+
 .modal-header {
     display: flex;
     align-items: center;

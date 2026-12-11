@@ -1014,6 +1014,25 @@ function createTaskwarriorApp({
              return list;
          },
     },
+    watch: {
+        // Return focus to the opener on close; focus the dialog itself when it has no autofocused input.
+        'modal.open'(open) {
+            if (open) {
+                const active = document.activeElement;
+                this._modalReturnFocus = active && active !== document.body ? active : null;
+                this.$nextTick(() => {
+                    const dialog = this.$refs.modalDialog;
+                    if (dialog && !dialog.contains(document.activeElement)) dialog.focus();
+                });
+                return;
+            }
+            const target = this._modalReturnFocus;
+            this._modalReturnFocus = null;
+            this.$nextTick(() => {
+                if (target?.isConnected && typeof target.focus === 'function') target.focus();
+            });
+        },
+    },
          async mounted() {
          window.addEventListener('keydown', this.onGlobalKeydown);
          window.addEventListener('click', this.onGlobalClick);

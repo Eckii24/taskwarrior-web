@@ -1068,6 +1068,35 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(card.querySelector('.meta-priority').getAttribute('aria-label')).toBe('Priority H');
     });
 
+    test('modal restores focus to its opener and focuses an input-less dialog', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push({ uuid: 'uuid-1', description: 'Focus me', status: 'pending', urgency: 1 });
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+
+        const card = document.querySelector('.task-card[role="button"]');
+        card.focus();
+        card.click();
+        await flushPromises(vm, 6);
+        expect(vm.modal.open).toBe(true);
+        expect(document.activeElement).not.toBe(card);
+
+        vm.closeModal();
+        await flushPromises(vm, 2);
+        expect(document.activeElement).toBe(card);
+
+        await vm.showTask('uuid-1');
+        await flushPromises(vm, 4);
+        expect(vm.modal.type).toBe('show');
+        const dialog = document.querySelector('.modal[role="dialog"]');
+        expect(dialog.getAttribute('tabindex')).toBe('-1');
+        expect(document.activeElement).toBe(dialog);
+
+        vm.closeModal();
+        await flushPromises(vm, 2);
+        expect(document.activeElement).toBe(card);
+    });
+
     test('attribute clear controls are standalone labelled buttons', async () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);
