@@ -1221,9 +1221,9 @@
                                 v-for="(suggestion, idx) in completion.suggestions"
                                 :key="idx"
                                 class="completion-item"
-                                :class="{ active: idx === completion.selectedIndex }"
+                                :class="{ active: completion.navigated && idx === completion.selectedIndex }"
                                 role="option"
-                                :aria-selected="idx === completion.selectedIndex"
+                                :aria-selected="completion.navigated && idx === completion.selectedIndex"
                                 @mousedown.prevent="selectAttributeSuggestion(suggestion)"
                             >
                                 {{ suggestion }}
@@ -1378,9 +1378,9 @@
                                 v-for="(suggestion, idx) in completion.suggestions"
                                 :key="idx"
                                 class="completion-item"
-                                :class="{ active: idx === completion.selectedIndex }"
+                                :class="{ active: completion.navigated && idx === completion.selectedIndex }"
                                 role="option"
-                                :aria-selected="idx === completion.selectedIndex"
+                                :aria-selected="completion.navigated && idx === completion.selectedIndex"
                                 @mousedown.prevent="selectAttributeSuggestion(suggestion)"
                             >
                                 {{ suggestion }}
@@ -1635,9 +1635,9 @@
                                 v-for="(suggestion, idx) in completion.suggestions"
                                 :key="idx"
                                 class="completion-item"
-                                :class="{ active: idx === completion.selectedIndex }"
+                                :class="{ active: completion.navigated && idx === completion.selectedIndex }"
                                 role="option"
-                                :aria-selected="idx === completion.selectedIndex"
+                                :aria-selected="completion.navigated && idx === completion.selectedIndex"
                                 @mousedown.prevent="selectAttributeSuggestion(suggestion)"
                             >
                                 {{ suggestion }}

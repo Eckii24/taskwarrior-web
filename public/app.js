@@ -3302,10 +3302,13 @@ function createTaskwarriorApp({
             if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault();
                 this.completion.visible = true;
-                this.completion.navigated = true;
                 const delta = event.key === 'ArrowDown' ? 1 : -1;
                 const count = this.completion.suggestions.length;
-                this.completion.selectedIndex = (this.completion.selectedIndex + delta + count) % count;
+                // The first arrow press highlights the first/last entry instead of skipping it.
+                this.completion.selectedIndex = this.completion.navigated
+                    ? (this.completion.selectedIndex + delta + count) % count
+                    : (delta > 0 ? 0 : count - 1);
+                this.completion.navigated = true;
                 return;
             }
 
