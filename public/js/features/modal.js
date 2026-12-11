@@ -1,7 +1,7 @@
 // Command modal: add/edit/show/exec/search/filter dialogs and their submit logic.
 
 import { getAddTaskDefaultsFromQuery } from '../lib/add-task-defaults.js';
-import { resolveTaskFieldName } from '../lib/attributes.js';
+import { EDIT_DATE_FIELDS } from '../lib/attributes.js';
 import { splitTaskArgs } from '../lib/task-args.js';
 
 export function createModalFeature({ apiClient, commandService }) {
@@ -22,7 +22,6 @@ export function createModalFeature({ apiClient, commandService }) {
                     project: '',
                     tags: '',
                     priority: '',
-                    due: '',
                     initialAnnotation: '', // For adding tasks with an initial annotation
                     showTaskDetails: false,
                     taskDetailsOutput: '',
@@ -37,7 +36,6 @@ export function createModalFeature({ apiClient, commandService }) {
                     originalProject: '',
                     originalTags: '',
                     originalPriority: '',
-                    originalDue: '',
                     // Original values for filter editing
                     originalFilterName: '',
                     originalFilterValue: '',
@@ -90,6 +88,7 @@ export function createModalFeature({ apiClient, commandService }) {
                 if (!this.modal?.open) return true;
 
                 const type = String(this.modal.type || '').trim();
+                const datesUnchanged = EDIT_DATE_FIELDS.every((field) => this.modal[field] === this.modal.originalDates?.[field]);
 
                 if (type === 'show') return true;
 
@@ -99,7 +98,7 @@ export function createModalFeature({ apiClient, commandService }) {
                     const attributesUnchanged = this.modal.project === this.modal.originalProject
                         && this.modal.tags === this.modal.originalTags
                         && this.modal.priority === this.modal.originalPriority
-                        && this.modal.due === this.modal.originalDue;
+                        && datesUnchanged;
                     const noAttributeDropdown = !this.modal.activeAttributeDropdown;
                     const attributeValueEmpty = !String(this.modal.attributeInputValue || '').trim();
 
@@ -125,7 +124,7 @@ export function createModalFeature({ apiClient, commandService }) {
                         String(this.modal.project || '') === String(this.modal.originalProject || '') &&
                         String(this.modal.tags || '') === String(this.modal.originalTags || '') &&
                         String(this.modal.priority || '') === String(this.modal.originalPriority || '') &&
-                        String(this.modal.due || '') === String(this.modal.originalDue || '');
+                        datesUnchanged;
 
                     const annotationsClean =
                         !String(this.modal.annotationDraft || '').trim() &&
@@ -195,21 +194,21 @@ export function createModalFeature({ apiClient, commandService }) {
             getAddTaskDefaults() {
                 if (this.selectedView.type === 'search') {
                     const pendingPrefix = this.lastSearch.pendingOnly ? 'status:pending ' : '';
-                    return getAddTaskDefaultsFromQuery(`${pendingPrefix}${this.lastSearch.term || ''}`, this.rescheduleFieldName());
+                    return getAddTaskDefaultsFromQuery(`${pendingPrefix}${this.lastSearch.term || ''}`);
                 }
 
                 if (this.selectedView.type === 'builtin') {
                     const builtin = this.builtinFilters[String(this.selectedView.key || '').trim()];
-                    return getAddTaskDefaultsFromQuery(builtin?.filter, this.rescheduleFieldName());
+                    return getAddTaskDefaultsFromQuery(builtin?.filter);
                 }
 
                 if (this.selectedView.type === 'filter') {
                     const selectedId = Number(this.selectedView.id);
                     const filter = this.filters.find((entry) => Number(entry.id) === selectedId);
-                    return getAddTaskDefaultsFromQuery(filter?.filter, this.rescheduleFieldName());
+                    return getAddTaskDefaultsFromQuery(filter?.filter);
                 }
 
-                return getAddTaskDefaultsFromQuery('', this.rescheduleFieldName());
+                return getAddTaskDefaultsFromQuery('');
             },
 
             openAddTask() {
@@ -223,16 +222,13 @@ export function createModalFeature({ apiClient, commandService }) {
                 if (type === 'add') {
                     const defaults = this.getAddTaskDefaults();
                     baseModal.description = '';
-                    baseModal.project = defaults.project;
-                    baseModal.tags = defaults.tags;
-                    baseModal.priority = defaults.priority;
-                    baseModal.due = defaults.due;
+                    Object.assign(baseModal, defaults);
+                    baseModal.originalDates = Object.fromEntries(EDIT_DATE_FIELDS.map((field) => [field, defaults[field]]));
                     baseModal.initialAnnotation = '';
                     baseModal.originalDescription = '';
                     baseModal.originalProject = defaults.project;
                     baseModal.originalTags = defaults.tags;
                     baseModal.originalPriority = defaults.priority;
-                    baseModal.originalDue = defaults.due;
                     baseModal.activeAttributeDropdown = null;
                     baseModal.attributeInputValue = '';
                 }
@@ -261,7 +257,8 @@ export function createModalFeature({ apiClient, commandService }) {
                 this.modal.project = '';
                 this.modal.tags = '';
                 this.modal.priority = '';
-                this.modal.due = '';
+                for (const field of EDIT_DATE_FIELDS) this.modal[field] = '';
+                this.modal.datePickerOpen = false;
                 this.modal.initialAnnotation = '';
                 this.modal.showTaskDetails = false;
                 this.modal.taskDetailsOutput = '';
@@ -274,7 +271,7 @@ export function createModalFeature({ apiClient, commandService }) {
                 this.modal.originalProject = '';
                 this.modal.originalTags = '';
                 this.modal.originalPriority = '';
-                this.modal.originalDue = '';
+                this.modal.originalDates = null;
                 this.modal.originalFilterName = '';
                 this.modal.originalFilterValue = '';
                 this.modal.originalFilterIcon = '';
@@ -299,12 +296,14 @@ export function createModalFeature({ apiClient, commandService }) {
                     const project = String(this.modal.project || '').trim();
                     const tags = String(this.modal.tags || '').split(',').map((tag) => tag.trim()).filter(Boolean);
                     const priority = String(this.modal.priority || '').trim();
-                    const due = String(this.modal.due || '').trim();
 
                     if (project) taskParts.push(`project:${project}`);
                     tags.forEach((tag) => taskParts.push(`+${tag}`));
                     if (priority) taskParts.push(`priority:${priority}`);
-                    if (due) taskParts.push(`${this.rescheduleFieldName()}:${due}`);
+                    for (const field of EDIT_DATE_FIELDS) {
+                        const date = String(this.modal[field] || '').trim();
+                        if (date) taskParts.push(`${field}:${date}`);
+                    }
 
                     const annotation = String(this.modal.initialAnnotation || '').trim() || undefined;
                     const result = await commandService.addTask(taskParts, annotation);
@@ -365,13 +364,9 @@ export function createModalFeature({ apiClient, commandService }) {
                         }
                     }
 
-                    if (this.modal.due !== this.modal.originalDue) {
-                        const scheduleField = this.rescheduleFieldName();
-                        if (this.modal.due) {
-                            parts.push(`${scheduleField}:${this.modal.due}`);
-                        } else {
-                            parts.push(`${scheduleField}:`);
-                        }
+                    for (const field of EDIT_DATE_FIELDS) {
+                        const date = String(this.modal[field] || '').trim();
+                        if (date !== this.modal.originalDates[field]) parts.push(`${field}:${date}`);
                     }
 
                     if (this.modal.tags !== this.modal.originalTags) {
@@ -495,35 +490,32 @@ export function createModalFeature({ apiClient, commandService }) {
                 // Only the most recent edit request may open the modal.
                 const requestId = ++this.editTaskRequestId;
 
-                const task = this.tasks.find((t) => String(t.uuid) === uuid);
-                const currentDescription = task?.description ? String(task.description) : '';
-                const currentProject = task?.project ? String(task.project) : '';
-                const currentTags = Array.isArray(task?.tags) ? task.tags.join(', ') : '';
-                const currentPriority = task?.priority ? String(task.priority) : '';
-
-                const scheduleFieldRaw = this.rescheduleFieldName();
-
-                let currentDue = '';
-                const resolvedFromList = resolveTaskFieldName(task, scheduleFieldRaw);
-                if (resolvedFromList) {
-                    currentDue = task[resolvedFromList] ? String(task[resolvedFromList]) : '';
-                } else {
+                let task = this.tasks.find((t) => String(t.uuid) === uuid);
+                if (!task || !Object.hasOwn(task, this.modalRescheduleField)) {
                     try {
                         const exportResult = await commandService.exportTask(uuid);
                         if (exportResult.success) {
                             const payload = String(exportResult.output || '').trim();
                             const parsed = payload ? JSON.parse(payload) : [];
-                            const exportedTask = Array.isArray(parsed) ? parsed[0] : parsed;
-
-                            const resolvedFromExport = resolveTaskFieldName(exportedTask, scheduleFieldRaw);
-                            if (resolvedFromExport) {
-                                currentDue = exportedTask[resolvedFromExport] ? String(exportedTask[resolvedFromExport]) : '';
-                            }
+                            const exportedTask = Array.isArray(parsed) ? parsed.find((entry) => entry?.uuid === uuid) : parsed;
+                            if (exportedTask?.uuid === uuid) task = { ...task, ...exportedTask };
                         }
                     } catch {
-                        // ignore
+                        // Keep the loaded task when its full export failed.
                     }
                 }
+
+                if (requestId !== this.editTaskRequestId) return;
+                if (!task) {
+                    this.showToast('Task not found', 'error');
+                    return;
+                }
+
+                const currentDescription = String(task.description || '');
+                const currentProject = String(task.project || '');
+                const currentTags = Array.isArray(task.tags) ? task.tags.join(', ') : '';
+                const currentPriority = String(task.priority || '');
+                const dates = Object.fromEntries(EDIT_DATE_FIELDS.map((field) => [field, String(task[field] || '')]));
 
                 // Fetch full task details for the collapsible section
                 let taskDetailsOutput = '';
@@ -556,7 +548,7 @@ export function createModalFeature({ apiClient, commandService }) {
                     project: currentProject,
                     tags: currentTags,
                     priority: currentPriority,
-                    due: currentDue,
+                    ...dates,
                     showAnnotations: false,
                     annotationDraft: '',
                     annotations,
@@ -569,7 +561,7 @@ export function createModalFeature({ apiClient, commandService }) {
                     originalProject: currentProject,
                     originalTags: currentTags,
                     originalPriority: currentPriority,
-                    originalDue: currentDue,
+                    originalDates: dates,
                 };
 
                 this.resetCompletion();

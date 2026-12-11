@@ -469,12 +469,12 @@ function createMockBackend() {
                 suggestions = projects
                     .filter((p) => String(p).toLowerCase().startsWith(String(prefix).toLowerCase()))
                     .map((p) => `project:${p}`);
-            } else if (normalized.startsWith('due:')) {
-                const prefix = token.slice('due:'.length);
-                const dueKeywords = ['today', 'tomorrow', 'eom', 'eow', 'eoy', 'sonw'];
-                suggestions = dueKeywords
-                    .filter((k) => k.toLowerCase().startsWith(String(prefix).toLowerCase()))
-                    .map((k) => `due:${k}`);
+            } else if (/^(due|scheduled|wait|until):/.test(normalized)) {
+                const [field, prefix] = normalized.split(':', 2);
+                const dateKeywords = ['today', 'tomorrow', 'eom', 'eow', 'eoy', 'sonw'];
+                suggestions = dateKeywords
+                    .filter((k) => k.startsWith(prefix))
+                    .map((k) => `${field}:${k}`);
             } else if (normalized.startsWith('status:')) {
                 const prefix = token.slice('status:'.length);
                 const statuses = ['pending', 'completed', 'deleted', 'waiting'];

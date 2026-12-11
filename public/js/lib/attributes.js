@@ -2,7 +2,8 @@
 
 export const DEFAULT_ATTR_ABBREV_MIN = 2;
 
-export const DATE_VALUE_ATTRS = ['due', 'wait', 'until', 'scheduled', 'start', 'end'];
+export const EDIT_DATE_FIELDS = ['due', 'scheduled', 'wait', 'until'];
+export const DATE_VALUE_ATTRS = [...EDIT_DATE_FIELDS, 'start', 'end'];
 
 export function resolveAbbreviatedAttr(typedAttr, candidates = DATE_VALUE_ATTRS, minLen = DEFAULT_ATTR_ABBREV_MIN) {
     const typed = String(typedAttr || '').trim();

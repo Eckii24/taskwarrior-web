@@ -1,13 +1,14 @@
 // Derives add-task form defaults from the active filter query.
 
-export function getAddTaskDefaultsFromQuery(query, scheduleField) {
+import { EDIT_DATE_FIELDS } from './attributes.js';
+
+export function getAddTaskDefaultsFromQuery(query) {
     const defaults = {
         project: '',
         tags: '',
         priority: '',
-        due: '',
+        ...Object.fromEntries(EDIT_DATE_FIELDS.map((field) => [field, ''])),
     };
-    const scheduleAttribute = String(scheduleField || 'due').trim().toLowerCase() || 'due';
     const tags = [];
     const tokens = String(query || '').trim().split(/\s+/).filter(Boolean);
 
@@ -42,7 +43,7 @@ export function getAddTaskDefaultsFromQuery(query, scheduleField) {
 
         if (attribute === 'project') defaults.project = value;
         if (attribute === 'priority') defaults.priority = value;
-        if (attribute === scheduleAttribute) defaults.due = value;
+        if (EDIT_DATE_FIELDS.includes(attribute)) defaults[attribute] = value;
     }
 
     defaults.tags = tags.join(', ');

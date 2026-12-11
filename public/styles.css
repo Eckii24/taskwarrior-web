@@ -1336,6 +1336,8 @@ a:hover {
 }
 
 .task-name-input {
+    field-sizing: content;
+    resize: none;
     font-size: 1.1rem;
     font-weight: 500;
     border: none;
@@ -1381,6 +1383,35 @@ a:hover {
     background: var(--panel-2);
     border-color: var(--accent);
     color: var(--text);
+}
+
+.date-attribute.date-due { --date-color: var(--muted); }
+.date-attribute.date-scheduled { --date-color: var(--ctp-yellow); }
+.date-attribute.date-wait { --date-color: var(--ctp-blue); }
+.date-attribute.date-until { --date-color: var(--ctp-peach); }
+
+.date-attribute,
+.date-attribute.has-value {
+    color: var(--date-color);
+}
+
+.date-attribute.has-value {
+    border-color: var(--date-color);
+}
+
+.date-picker {
+    position: relative;
+    display: inline-flex;
+}
+
+.attribute-dropdown.date-picker-options {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 3;
+    margin-top: 4px;
+    min-width: max-content;
+    padding: 4px;
 }
 
 .attribute-icon {

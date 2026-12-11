@@ -1,15 +1,77 @@
-// Attribute chips (project/tags/priority/due) in the add/edit modal.
+// Attribute chips in the add/edit modal.
 
+import { EDIT_DATE_FIELDS, resolveAbbreviatedAttr } from '../lib/attributes.js';
 import { replaceRange } from '../lib/task-args.js';
+
+const DATE_LABELS = { due: 'Due', scheduled: 'Scheduled', wait: 'Wait', until: 'Until' };
+const DATE_ICONS = {
+    due: 'M7 11h2v2H7v-2zm14-7v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h1V0h2v2h8V0h2v2h1a2 2 0 0 1 2 2zm-2 6H5v10h14V10z',
+    scheduled: 'M19 3h-1V1h-2v2H8V1H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 16H5V9h14zm-8-2 5-5-1.4-1.4L11 14.2l-1.6-1.6L8 14z',
+    wait: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2a8 8 0 1 1 0 16 8 8 0 0 1 0-16zm1 2h-2v7l5 3 1-1.7-4-2.3z',
+    until: 'M6 2h12v2h-1v4l-4 4 4 4v4h1v2H6v-2h1v-4l4-4-4-4V4H6zm3 2v3.2l3 3 3-3V4zm3 9.8-3 3V20h6v-3.2z',
+};
 
 export function createModalAttributesFeature() {
     return {
+        computed: {
+            modalRescheduleField() {
+                return resolveAbbreviatedAttr(this.rescheduleFieldName(), EDIT_DATE_FIELDS) || 'due';
+            },
+
+            modalDateChips() {
+                return EDIT_DATE_FIELDS
+                    .filter((field) => this.modal[field] || field === this.modalRescheduleField || field === this.modal.activeAttributeDropdown)
+                    .map((field) => ({ field, label: DATE_LABELS[field], icon: DATE_ICONS[field] }));
+            },
+
+            modalUnsetDateFields() {
+                return EDIT_DATE_FIELDS.filter((field) => !this.modal[field] && field !== this.modalRescheduleField)
+                    .map((field) => ({ field, label: DATE_LABELS[field] }));
+            },
+        },
         methods: {
+            toggleModalDatePicker() {
+                if (this.modal.datePickerOpen) {
+                    this.modal.datePickerOpen = false;
+                    return;
+                }
+                this.commitAttributeInput();
+                this.modal.datePickerOpen = true;
+                this.$nextTick(() => this.$refs.datePickerOptions?.querySelector('button')?.focus());
+            },
+
+            closeModalDatePicker(restoreFocus = false) {
+                this.modal.datePickerOpen = false;
+                if (restoreFocus) this.$refs.datePickerTrigger?.focus();
+            },
+
+            handleModalDatePickerFocusout(event) {
+                if (!event.currentTarget.contains(event.relatedTarget)) this.closeModalDatePicker();
+            },
+
+            displayModalDate(value) {
+                return this.formatTaskDateInput(value).replace(/^(\d{2}\.\d{2}\.)\d{4}/, '$1');
+            },
+
+            attributeLabel(attribute) {
+                if (this.modal.type === 'edit-multi' && attribute === 'due') return `${this.rescheduleFieldLabel()} date`;
+                if (EDIT_DATE_FIELDS.includes(attribute)) return `${DATE_LABELS[attribute]} date`;
+                return { priority: 'Priority', project: 'Project', tags: 'Tags' }[attribute];
+            },
+
+            restoreDateAttributeFocus(attribute) {
+                if (!EDIT_DATE_FIELDS.includes(attribute) || this.modal.type === 'edit-multi') return;
+                this.$nextTick(() => {
+                    const chip = this.$refs.modalDialog?.querySelector(`[data-date-field="${attribute}"]`);
+                    (chip || this.$refs.datePickerTrigger)?.focus();
+                });
+            },
             // Apply the pending attribute input to its field and close the dropdown.
             commitAttributeInput() {
                 const attribute = this.modal.activeAttributeDropdown;
                 if (!attribute) return;
-                this.modal[attribute] = String(this.modal.attributeInputValue ?? '');
+                const value = String(this.modal.attributeInputValue ?? '');
+                this.modal[attribute] = EDIT_DATE_FIELDS.includes(attribute) ? value.trim() : value;
                 this.modal.activeAttributeDropdown = null;
                 this.modal.attributeInputValue = '';
                 this.resetCompletion();
@@ -35,6 +97,7 @@ export function createModalAttributesFeature() {
                 const wasOpen = this.modal.activeAttributeDropdown === attributeName;
                 // Keep what was typed into the previously open attribute.
                 this.commitAttributeInput();
+                this.closeModalDatePicker();
                 if (!wasOpen) {
                     this.modal.activeAttributeDropdown = attributeName;
                     this.modal.attributeInputValue = this.modal[attributeName] || '';
@@ -61,10 +124,9 @@ export function createModalAttributesFeature() {
             },
 
             getAttributePlaceholder(attributeName) {
-                const scheduleField = this.rescheduleFieldName();
+                if (EDIT_DATE_FIELDS.includes(attributeName)) return 'e.g., tomorrow, eom, 2026-12-31';
 
                 const placeholders = {
-                    due: `e.g., tomorrow, eom, 2024-12-31 (sets ${scheduleField})`,
                     priority: 'H, M, L',
                     project: 'Select or type project name',
                     tags: 'Add tags (comma separated)',
@@ -76,11 +138,14 @@ export function createModalAttributesFeature() {
                 const inputEl = event.target;
                 if (!inputEl) return;
 
+                const attribute = this.modal.activeAttributeDropdown;
                 if (event.key === 'Escape') {
                     event.preventDefault();
+                    event.stopPropagation();
                     this.modal.activeAttributeDropdown = null;
                     this.modal.attributeInputValue = '';
                     this.resetCompletion();
+                    this.restoreDateAttributeFocus(attribute);
                     return;
                 }
 
@@ -92,6 +157,7 @@ export function createModalAttributesFeature() {
                         : null;
                     if (suggestion) this.selectAttributeSuggestion(suggestion);
                     else this.commitAttributeInput();
+                    this.restoreDateAttributeFocus(attribute);
                     return;
                 }
 
@@ -129,6 +195,7 @@ export function createModalAttributesFeature() {
                     event.preventDefault();
                     if (this.completion.suggestions.length === 1) {
                         this.selectAttributeSuggestion(this.completion.suggestions[0]);
+                        this.restoreDateAttributeFocus(attribute);
                     } else {
                         this.completion.visible = true;
                         this.completion.navigated = true;
@@ -178,10 +245,9 @@ export function createModalAttributesFeature() {
                     project: 'modal.project',
                     tags: 'modal.tags',
                     priority: 'modal.priority',
-                    due: 'modal.due',
                 };
 
-                const mappedField = fieldByAttr[String(attributeName || '')];
+                const mappedField = EDIT_DATE_FIELDS.includes(attributeName) ? `modal.${attributeName}` : fieldByAttr[attributeName];
                 if (!mappedField) {
                     if (requestId === this.completionRequestId) this.resetCompletion();
                     return [];

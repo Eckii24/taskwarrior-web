@@ -1944,14 +1944,14 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
     test('derives add-task defaults only from unambiguous filter terms', () => {
         const { getAddTaskDefaultsFromQuery } = require('../../public/js/index.js');
-        const empty = { project: '', tags: '', priority: '', due: '' };
+        const empty = { project: '', tags: '', priority: '', due: '', scheduled: '', wait: '', until: '' };
 
-        expect(getAddTaskDefaultsFromQuery("status:pending '(due.before:tomorrow or scheduled.before:tomorrow)'", 'due')).toEqual(empty);
-        expect(getAddTaskDefaultsFromQuery('status:pending (due:today or due:tomorrow)', 'due')).toEqual(empty);
-        expect(getAddTaskDefaultsFromQuery('project:Work +OVERDUE +home due.before:eow priority:H', 'due'))
-            .toEqual({ project: 'Work', tags: 'home', priority: 'H', due: '' });
-        expect(getAddTaskDefaultsFromQuery("not project:Work project:'Home Office' scheduled:today", 'scheduled'))
-            .toEqual({ ...empty, due: 'today' });
+        expect(getAddTaskDefaultsFromQuery("status:pending '(due.before:tomorrow or scheduled.before:tomorrow)'")).toEqual(empty);
+        expect(getAddTaskDefaultsFromQuery('status:pending (due:today or due:tomorrow)')).toEqual(empty);
+        expect(getAddTaskDefaultsFromQuery('project:Work +OVERDUE +home due.before:eow priority:H'))
+            .toEqual({ ...empty, project: 'Work', tags: 'home', priority: 'H' });
+        expect(getAddTaskDefaultsFromQuery("not project:Work project:'Home Office' scheduled:today"))
+            .toEqual({ ...empty, scheduled: 'today' });
     });
 
     test('completion token ignores apostrophes inside words', () => {
@@ -2525,37 +2525,93 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(backend.state.tasks[0].wait).toBeUndefined();
     });
 
-    test('add/edit modal uses configured scheduling field', async () => {
+    test('add/edit modal independently adds, changes, and clears dates through chips', async () => {
         const backend = createMockBackend();
-        backend.state.settings.reschedule_field = 'wait';
-
+        backend.state.settings.reschedule_field = 'scheduled';
         const { vm } = mountWithBackend(backend);
         await flushPromises(vm, 6);
-
         vm.openAddTask();
         await flushPromises(vm, 2);
 
-        vm.modal.description = 'Test';
-        vm.modal.due = 'tomorrow';
+        const chip = (field) => document.querySelector(`[data-date-field="${field}"]`);
+        const addDate = () => document.querySelector('.date-picker button');
+        expect(chip('scheduled').textContent.trim()).toBe('Scheduled date');
+        expect(chip('due')).toBeNull();
+
+        addDate().click();
+        await flushPromises(vm, 2);
+        expect(document.activeElement.textContent.trim()).toBe('Due');
+        expect([...document.querySelectorAll('.date-picker-options button')].map((btn) => btn.textContent.trim()))
+            .toEqual(['Due', 'Wait', 'Until']);
+        document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await flushPromises(vm, 2);
+        expect(document.activeElement === addDate()).toBe(true);
+
+        const typeDate = async (label, text) => {
+            addDate().click();
+            await flushPromises(vm, 2);
+            [...document.querySelectorAll('.date-picker-options button')].find((btn) => btn.textContent.trim() === label).click();
+            await flushPromises(vm, 2);
+            const input = document.activeElement;
+            expect(input.getAttribute('aria-label')).toBe(`${label} date`);
+            input.value = text;
+            input.dispatchEvent(new Event('input'));
+            await flushPromises(vm, 2);
+            return input;
+        };
+
+        vm.modal.description = 'Dated task';
+        (await typeDate('Due', '2026-12-11')).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        await flushPromises(vm, 2);
+        expect(chip('due').textContent.trim()).toBe('Due 11.12.');
+        const wait = await typeDate('Wait', 'to');
+        expect(vm.completion.suggestions).toEqual(['today', 'tomorrow']);
+        wait.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+        wait.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
         await vm.submitModal();
-        await flushPromises(vm, 5);
 
-        const created = backend.state.tasks.find((t) => t.description === 'Test');
-        expect(created).toBeTruthy();
-        expect(created.wait).toBe('tomorrow');
-        expect(created.due).toBeUndefined();
+        const created = backend.state.tasks.find((t) => t.description === 'Dated task');
+        expect(created).toMatchObject({ due: '2026-12-11', wait: 'today' });
+        expect(created.scheduled).toBeUndefined();
 
-        // Now edit the same task and clear the field.
-        vm.tasks = backend.state.tasks.slice();
         await vm.editTask(created.uuid);
-        await flushPromises(vm, 3);
-
-        vm.modal.due = '';
+        await flushPromises(vm, 2);
+        expect(vm.isModalUnchangedOrEmpty()).toBe(true);
+        const clear = document.querySelector('button.clear-btn[aria-label="Clear Due"]');
+        expect(clear.previousElementSibling === chip('due')).toBe(true);
+        clear.click();
+        await typeDate('Until', 'eom');
+        expect(vm.isModalUnchangedOrEmpty()).toBe(false);
         await vm.submitModal();
-        await flushPromises(vm, 5);
 
         const updated = backend.state.tasks.find((t) => t.uuid === created.uuid);
-        expect(updated.wait).toBeUndefined();
+        expect(updated).toMatchObject({ until: 'eom', wait: 'today' });
+        expect(updated.due).toBeUndefined();
+    });
+
+    test('task description textarea flattens pasted newlines and keeps completion and Enter submit', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push({ uuid: 'uuid-99', description: 'Existing task', status: 'pending', project: 'Home' });
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+        vm.openAddTask();
+        await flushPromises(vm, 2);
+
+        const input = vm.$refs.modalInput;
+        expect(input.tagName).toBe('TEXTAREA');
+        expect(input.rows).toBe(1);
+        input.value = 'Long\ndescription project:Ho';
+        input.dispatchEvent(new Event('input'));
+        await flushPromises(vm, 3);
+        expect(input.value).toBe('Long description project:Ho');
+        expect(vm.completion.suggestions).toEqual(['project:Home']);
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        await flushPromises(vm, 3);
+        expect(input.value).toBe('Long description project:Home');
+        expect(vm.modal.open).toBe(true);
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        await flushPromises(vm, 5);
+        expect(backend.state.tasks).toContainEqual(expect.objectContaining({ description: 'Long description', project: 'Home' }));
     });
 
     test('marks a task done from the edit modal', async () => {
@@ -2616,7 +2672,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         expect(vm.modal.open).toBe(true);
         expect(vm.modal.type).toBe('edit');
-        expect(vm.modal.due).toBe('tomorrow');
+        expect(vm.modal.scheduled).toBe('tomorrow');
     });
 
     test('edit modal resolves abbreviated schedule field (schedule -> scheduled)', async () => {
@@ -2654,7 +2710,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         expect(vm.modal.open).toBe(true);
         expect(vm.modal.type).toBe('edit');
-        expect(vm.modal.due).toBe('tomorrow');
+        expect(vm.modal.scheduled).toBe('tomorrow');
     });
 
     test('completion panel keyboard flow applies suggestion', async () => {

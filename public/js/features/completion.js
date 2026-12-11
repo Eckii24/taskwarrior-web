@@ -1,6 +1,6 @@
 // Taskwarrior-aware autocompletion for command and filter inputs.
 
-import { resolveAbbreviatedAttr } from '../lib/attributes.js';
+import { EDIT_DATE_FIELDS, resolveAbbreviatedAttr } from '../lib/attributes.js';
 import { escapeRegExp, getTokenAtCursor, replaceRange } from '../lib/task-args.js';
 
 export function createCompletionFeature({ apiClient }) {
@@ -86,8 +86,9 @@ export function createCompletionFeature({ apiClient }) {
                 if (field === 'modal.tags') {
                     return { type: 'api', requestPrefix: '+', stripPrefix: /^\+/ };
                 }
-                if (field === 'modal.due') {
-                    const scheduleField = this.rescheduleFieldName();
+                const dateField = field.startsWith('modal.') ? field.slice(6) : '';
+                if (EDIT_DATE_FIELDS.includes(dateField)) {
+                    const scheduleField = this.modal.type === 'edit-multi' ? this.rescheduleFieldName() : dateField;
                     const canonical = resolveAbbreviatedAttr(scheduleField) || scheduleField;
                     return {
                         type: 'api',
@@ -207,11 +208,13 @@ export function createCompletionFeature({ apiClient }) {
 
             async handleCompletionKeydown(event, field, actionName) {
                 const inputEl = event.target;
-                if (!inputEl || typeof inputEl.selectionStart !== 'number') return;
+                if (!inputEl || typeof inputEl.selectionStart !== 'number' || event.isComposing) return;
+                if (field === 'modal.description' && event.key === 'Enter') event.preventDefault();
 
                 // Prevent the browser from moving focus on Tab.
                 // This must be synchronous (before any await).
                 if (event.key === 'Tab') {
+                    if (field === 'modal.description' && (!this.completion.visible || event.shiftKey)) return;
                     event.preventDefault();
                     event.stopPropagation();
                 }
@@ -291,8 +294,15 @@ export function createCompletionFeature({ apiClient }) {
                     return;
                 }
 
-                const text = String(this.getFieldValue(field) || '');
+                let text = String(this.getFieldValue(field) || '');
                 const cursor = inputEl.selectionStart;
+                if (field === 'modal.description' && text.includes('\n')) {
+                    const end = inputEl.selectionEnd;
+                    text = text.replace(/\n/g, ' ');
+                    this.setFieldValue(field, text);
+                    inputEl.value = text;
+                    inputEl.setSelectionRange(cursor, end);
+                }
                 const tokenInfo = getTokenAtCursor(text, cursor);
 
                 // Auto-trigger completion when token has meaningful length (>= 2 chars)
