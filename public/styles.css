@@ -814,6 +814,10 @@ a:hover {
     color: var(--ctp-blue);
 }
 
+.meta-recurring .meta-icon { color: var(--ctp-teal); }
+.meta-blocked .meta-icon { color: var(--ctp-peach); }
+.meta-blocking .meta-icon { color: var(--ctp-blue); }
+
 .priority-icon {
     font-size: 0.95rem;
     line-height: 1;
@@ -1555,6 +1559,41 @@ a:hover {
      border-top: 1px solid var(--line);
      background: rgba(17, 17, 27, 0.35);
  }
+
+.modal-recurrence,
+.dependencies {
+    display: grid;
+    gap: 8px;
+}
+
+.modal-recurrence {
+    color: var(--muted);
+}
+
+.dependency-list {
+    display: grid;
+    gap: 6px;
+    list-style: none;
+    margin-top: 6px;
+}
+
+.dependency-list li {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.dependency-status {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.related-task {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-align: left;
+}
 
  .annotations {
      display: flex;

@@ -249,6 +249,8 @@ export function createModalFeature({ apiClient, commandService }) {
                 this.modal.value = '';
                 this.modal.output = '';
                 this.modal.taskId = null;
+                this.modal.editTaskData = null;
+                this.modal.dependencies = null;
                 this.modal.filterId = null;
                 this.modal.filterName = '';
                 this.modal.filterValue = '';
@@ -540,6 +542,7 @@ export function createModalFeature({ apiClient, commandService }) {
                     value: currentDescription,
                     output: '',
                     taskId: uuid,
+                    editTaskData: task,
                     filterId: null,
                     filterName: '',
                     filterValue: '',

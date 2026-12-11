@@ -3,6 +3,7 @@
 
 import { TaskApiClient } from './api/task-api-client.js';
 import { plannerTaskCard } from './components/planner-task-card.js';
+import { taskRelationBadges } from './components/task-relation-badges.js';
 import { taskRescheduleControl } from './components/task-reschedule-control.js';
 import { createAnnotationsFeature } from './features/annotations.js';
 import { createCompletionFeature } from './features/completion.js';
@@ -18,6 +19,7 @@ import { createSettingsFeature } from './features/settings.js';
 import { createSyncFeature } from './features/sync.js';
 import { createTaskActionsFeature } from './features/task-actions.js';
 import { createTaskListFeature } from './features/task-list.js';
+import { createTaskRelationsFeature } from './features/task-relations.js';
 import { createUiShellFeature } from './features/ui-shell.js';
 import { createUndoFeature } from './features/undo.js';
 import { createViewsFeature } from './features/views.js';
@@ -36,6 +38,7 @@ const FEATURES = [
     createViewsFeature,
     createTaskListFeature,
     createTaskActionsFeature,
+    createTaskRelationsFeature,
     createModalFeature,
     createModalAttributesFeature,
     createAnnotationsFeature,
@@ -101,6 +104,7 @@ export function createTaskwarriorApp({
 
     app.component('task-reschedule-control', taskRescheduleControl);
     app.component('planner-task-card', plannerTaskCard);
+    app.component('task-relation-badges', taskRelationBadges);
 
     return {
         app,

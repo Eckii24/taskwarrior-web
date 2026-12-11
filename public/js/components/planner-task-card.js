@@ -35,6 +35,7 @@ export const plannerTaskCard = {
             <div class="task-main">
                 <div class="task-desc">
                     <span class="task-desc-text planner-card-description" :style="root.getTaskTextStyle(task)">{{ root.plannerTaskDescription(task.description) }}</span>
+                    <task-relation-badges :task="task"></task-relation-badges>
                     <span v-if="task.project" class="meta meta-project"><span class="meta-text">{{ task.project }}</span></span>
                     <span v-if="Array.isArray(task.tags) && task.tags.length" class="meta meta-tags"><span class="tag-pill" v-for="tag in task.tags" :key="tag">{{ tag }}</span></span>
                     <span v-if="task.priority" class="meta meta-priority" :class="'priority-' + String(task.priority).toLowerCase()" role="img" :aria-label="'Priority ' + task.priority" :title="'Priority ' + task.priority"><span class="priority-icon" aria-hidden="true">{{ task.priority === 'H' ? '!!!' : task.priority === 'M' ? '!!' : '!' }}</span></span>

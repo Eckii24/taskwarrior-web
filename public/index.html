@@ -848,6 +848,7 @@
                                 <div class="task-main">
                                     <div class="task-desc">
                                         <span class="task-desc-text" :style="getTaskTextStyle(task)">{{ task.description }}</span>
+                                        <task-relation-badges :task="task"></task-relation-badges>
 
                                         <span v-if="task.project" class="meta meta-project">
                                             <svg class="meta-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -950,7 +951,7 @@
                             <div class="task-main">
                                 <div class="task-desc">
                                     <span class="task-desc-text" :style="getTaskTextStyle(task)">{{ task.description }}</span>
-
+                                    <task-relation-badges :task="task"></task-relation-badges>
 
                                     <span v-if="task.project" class="meta meta-project">
                                         <svg class="meta-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -1257,112 +1258,164 @@
                         ></textarea>
                     </div>
                     <template v-else>
-                    <div class="collapsible-section">
-                        <button
-                            type="button"
-                            class="collapsible-header"
-                            @click="modal.showAnnotations = !modal.showAnnotations"
-                            :aria-expanded="modal.showAnnotations"
-                        >
-                            <svg class="collapsible-icon" :class="{ expanded: modal.showAnnotations }" viewBox="0 0 24 24" aria-hidden="true">
-                                <path fill="currentColor" d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
-                            </svg>
-                            <span>
-                                Annotations
-                                <span v-if="modalSortedAnnotations.length"> [{{ modalSortedAnnotations.length }}]</span>
+                        <div v-if="modal.editTaskData.recur || modal.editTaskData.parent" class="modal-recurrence">
+                            <strong>Recurrence</strong>
+                            <span v-if="modal.editTaskData.recur">Recurs {{ modal.editTaskData.recur }}</span>
+                            <span v-if="modal.editTaskData.until">Until {{ formatTaskDateInput(modal.editTaskData.until) }}</span>
+                            <span v-if="modal.editTaskData.parent">
+                                Parent template:
+                                <button type="button" class="btn small related-task" @click="openRelatedTask(modal.editTaskData.parent)">
+                                    {{ loadedTaskRelations.byUuid.get(modal.editTaskData.parent)?.description || modal.editTaskData.parent }}
+                                </button>
                             </span>
-                        </button>
-                        <div v-if="modal.showAnnotations" class="collapsible-content">
-                            <div class="annotations">
-                                <div class="annotations-new">
-                                    <textarea
-                                        aria-label="New annotation"
-                                        v-model="modal.annotationDraft"
-                                        class="text-input"
-                                        placeholder="Add annotation"
-                                        rows="3"
-                                        autocomplete="off"
-                                    ></textarea>
-                                    <button
-                                        class="btn small primary"
-                                        type="button"
-                                        @click="addAnnotation"
-                                        :disabled="!modal.annotationDraft || busyTaskUuids[modal.taskId]"
-                                    >
-                                        Add
-                                    </button>
-                                </div>
+                        </div>
 
-                                <div v-if="modalSortedAnnotations.length === 0" class="annotations-empty">
-                                    No annotations yet.
+                        <div class="collapsible-section">
+                            <button type="button" class="collapsible-header" :aria-expanded="Boolean(modal.dependencies?.open)"
+                                :aria-controls="modal.dependencies?.open ? 'modal-dependencies' : undefined" @click="toggleModalDependencies">
+                                <svg class="collapsible-icon" :class="{ expanded: modal.dependencies?.open }" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
+                                </svg>
+                                Dependencies
+                            </button>
+                            <div v-if="modal.dependencies?.open" id="modal-dependencies" class="collapsible-content dependencies">
+                                <div v-for="group in modalDependencyGroups" :key="group.label">
+                                    <strong>{{ group.label }}</strong>
+                                    <div v-if="!group.tasks.length" class="dependency-status">{{ modal.dependencies.loading ? 'Loading…' : (modal.dependencies.error ? 'Unavailable' : 'None') }}</div>
+                                    <ul v-else class="dependency-list">
+                                        <li v-for="task in group.tasks" :key="task.uuid">
+                                            <button v-if="task.description" type="button" class="btn small related-task"
+                                                @click="openRelatedTask(task.uuid)">{{ task.description }}</button>
+                                            <span v-else class="related-task">{{ task.uuid }}</span>
+                                            <span class="dependency-status">{{ dependencyTaskStatus(task) }}</span>
+                                            <button v-if="group.removable" type="button" class="btn small danger"
+                                                :aria-label="`Remove dependency: ${task.description || task.uuid}`"
+                                                :disabled="busyTaskUuids[modal.taskId]" @click="changeTaskDependency(task.uuid, true)">Remove</button>
+                                        </li>
+                                    </ul>
                                 </div>
-                                <div v-else class="annotations-list">
-                                    <div class="annotation-item" v-for="annotation in modalSortedAnnotations" :key="(annotation.entry || '') + '|' + (annotation.description || '')">
-                                        <div class="annotation-meta">
-                                            <span class="annotation-date">{{ formatDateTime(annotation.entry) }}</span>
-                                            <div class="annotation-actions">
-                                                <button
-                                                    class="icon-btn small"
-                                                    type="button"
+                                <div v-if="modal.dependencies.error" role="status">{{ modal.dependencies.error }}</div>
+                                <input v-if="modal.dependencies.pending" ref="dependencySearch" type="search" class="text-input"
+                                    aria-label="Find a pending task to add as a dependency" placeholder="Find pending task…"
+                                    autocomplete="off" v-model="modal.dependencies.search"
+                                    @keydown.enter.prevent="modalDependencySuggestions.length === 1 && changeTaskDependency(modalDependencySuggestions[0].uuid)">
+                                <ul v-if="modalDependencySuggestions.length" class="dependency-list" aria-label="Suggested dependencies">
+                                    <li v-for="task in modalDependencySuggestions" :key="task.uuid">
+                                        <button type="button" class="btn small related-task"
+                                            :aria-label="`Add dependency: ${task.description}`" :disabled="busyTaskUuids[modal.taskId]"
+                                            @click="changeTaskDependency(task.uuid)">{{ task.description }}</button>
+                                    </li>
+                                </ul>
+                                <div v-else-if="modal.dependencies.pending && modal.dependencies.search.trim()" class="dependency-status" role="status">No matching pending tasks</div>
+                            </div>
+                        </div>
+
+                        <div class="collapsible-section">
+                            <button
+                                type="button"
+                                class="collapsible-header"
+                                @click="modal.showAnnotations = !modal.showAnnotations"
+                                :aria-expanded="modal.showAnnotations"
+                            >
+                                <svg class="collapsible-icon" :class="{ expanded: modal.showAnnotations }" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
+                                </svg>
+                                <span>
+                                    Annotations
+                                    <span v-if="modalSortedAnnotations.length"> [{{ modalSortedAnnotations.length }}]</span>
+                                </span>
+                            </button>
+                            <div v-if="modal.showAnnotations" class="collapsible-content">
+                                <div class="annotations">
+                                    <div class="annotations-new">
+                                        <textarea
+                                            aria-label="New annotation"
+                                            v-model="modal.annotationDraft"
+                                            class="text-input"
+                                            placeholder="Add annotation"
+                                            rows="3"
+                                            autocomplete="off"
+                                        ></textarea>
+                                        <button
+                                            class="btn small primary"
+                                            type="button"
+                                            @click="addAnnotation"
+                                            :disabled="!modal.annotationDraft || busyTaskUuids[modal.taskId]"
+                                        >
+                                            Add
+                                        </button>
+                                    </div>
+
+                                    <div v-if="modalSortedAnnotations.length === 0" class="annotations-empty">
+                                        No annotations yet.
+                                    </div>
+                                    <div v-else class="annotations-list">
+                                        <div class="annotation-item" v-for="annotation in modalSortedAnnotations" :key="(annotation.entry || '') + '|' + (annotation.description || '')">
+                                            <div class="annotation-meta">
+                                                <span class="annotation-date">{{ formatDateTime(annotation.entry) }}</span>
+                                                <div class="annotation-actions">
+                                                    <button
+                                                        class="icon-btn small"
+                                                        type="button"
+                                                        aria-label="Edit annotation"
+                                                        @click="startEditAnnotation(annotation)"
+                                                        :disabled="busyTaskUuids[modal.taskId]"
+                                                    >
+                                                        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                                            <path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm2.92 2.83H5v-.92l9.06-9.06.92.92L5.92 20.08zM20.71 7.04a1.003 1.003 0 0 0 0-1.42L18.37 3.29a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.83z"/>
+                                                        </svg>
+                                                    </button>
+                                                    <button
+                                                        class="icon-btn small danger"
+                                                        type="button"
+                                                        aria-label="Delete annotation"
+                                                        @click="deleteAnnotation(annotation)"
+                                                        :disabled="busyTaskUuids[modal.taskId]"
+                                                    >
+                                                        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                                            <path fill="currentColor" d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
+                                                        </svg>
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            <div v-if="modal.annotationEditKey === (String(annotation.entry || '').trim() + '|' + String(annotation.description || ''))" class="annotation-edit">
+                                                <textarea
                                                     aria-label="Edit annotation"
-                                                    @click="startEditAnnotation(annotation)"
-                                                    :disabled="busyTaskUuids[modal.taskId]"
-                                                >
-                                                    <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                                        <path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm2.92 2.83H5v-.92l9.06-9.06.92.92L5.92 20.08zM20.71 7.04a1.003 1.003 0 0 0 0-1.42L18.37 3.29a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.83z"/>
-                                                    </svg>
-                                                </button>
-                                                <button
-                                                    class="icon-btn small danger"
-                                                    type="button"
-                                                    aria-label="Delete annotation"
-                                                    @click="deleteAnnotation(annotation)"
-                                                    :disabled="busyTaskUuids[modal.taskId]"
-                                                >
-                                                    <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                                        <path fill="currentColor" d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
-                                                    </svg>
-                                                </button>
+                                                    v-model="modal.annotationEditDraft"
+                                                    class="text-input"
+                                                    rows="3"
+                                                    autocomplete="off"
+                                                    @keydown.esc.prevent="cancelEditAnnotation"
+                                                ></textarea>
+                                                <div class="annotation-edit-actions">
+                                                    <button class="btn small" type="button" @click="cancelEditAnnotation">Cancel</button>
+                                                    <button class="btn small primary" type="button" @click="saveEditAnnotation(annotation)" :disabled="!modal.annotationEditDraft || busyTaskUuids[modal.taskId]">Save</button>
+                                                </div>
                                             </div>
+                                            <div v-else class="annotation-text annotation-markdown" v-html="renderMarkdown(annotation.description)"></div>
                                         </div>
-
-                                        <div v-if="modal.annotationEditKey === (String(annotation.entry || '').trim() + '|' + String(annotation.description || ''))" class="annotation-edit">
-                                            <textarea
-                                                aria-label="Edit annotation"
-                                                v-model="modal.annotationEditDraft"
-                                                class="text-input"
-                                                rows="3"
-                                                autocomplete="off"
-                                                @keydown.esc.prevent="cancelEditAnnotation"
-                                            ></textarea>
-                                            <div class="annotation-edit-actions">
-                                                <button class="btn small" type="button" @click="cancelEditAnnotation">Cancel</button>
-                                                <button class="btn small primary" type="button" @click="saveEditAnnotation(annotation)" :disabled="!modal.annotationEditDraft || busyTaskUuids[modal.taskId]">Save</button>
-                                            </div>
-                                        </div>
-                                        <div v-else class="annotation-text annotation-markdown" v-html="renderMarkdown(annotation.description)"></div>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                    </div>
 
-                    <div class="collapsible-section">
-                        <button
-                            type="button"
-                            class="collapsible-header"
-                            @click="modal.showTaskDetails = !modal.showTaskDetails"
-                            :aria-expanded="modal.showTaskDetails"
-                        >
-                            <svg class="collapsible-icon" :class="{ expanded: modal.showTaskDetails }" viewBox="0 0 24 24" aria-hidden="true">
-                                <path fill="currentColor" d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
-                            </svg>
-                            <span>All Task Information</span>
-                        </button>
-                        <div v-if="modal.showTaskDetails" class="collapsible-content">
-                            <pre class="command-output">{{ modal.taskDetailsOutput }}</pre>
+                        <div class="collapsible-section">
+                            <button
+                                type="button"
+                                class="collapsible-header"
+                                @click="modal.showTaskDetails = !modal.showTaskDetails"
+                                :aria-expanded="modal.showTaskDetails"
+                            >
+                                <svg class="collapsible-icon" :class="{ expanded: modal.showTaskDetails }" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
+                                </svg>
+                                <span>All Task Information</span>
+                            </button>
+                            <div v-if="modal.showTaskDetails" class="collapsible-content">
+                                <pre class="command-output">{{ modal.taskDetailsOutput }}</pre>
+                            </div>
                         </div>
-                    </div>
                     </template>
                 </div>
 
@@ -1643,6 +1696,7 @@
                     <button
                         class="btn primary"
                         type="button"
+                        v-if="['pending', 'waiting'].includes(modal.editTaskData?.status)"
                         @click="completeTaskFromEdit(modal.taskId)"
                         :disabled="busyTaskUuids[modal.taskId]"
                     >

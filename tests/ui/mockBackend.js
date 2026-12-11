@@ -137,6 +137,14 @@ function applyTaskModifications(task, tokens) {
             continue;
         }
 
+        if (attr === 'depends') {
+            const depends = new Set(task.depends || []);
+            if (value.startsWith('-')) depends.delete(value.slice(1));
+            else depends.add(value);
+            task.depends = [...depends];
+            continue;
+        }
+
         task[attr] = value;
     }
 
@@ -583,9 +591,13 @@ function createMockBackend() {
                     }
                 }
 
-                // Filtered export (best-effort) used by UI.
+                // Dependency lookups use Taskwarrior's UUID OR list and depends.has filter.
                 const filterTokens = tokens.slice(0, -1);
-                const matching = state.tasks.filter((t) => taskMatchesTokens(t, filterTokens));
+                const uuidList = filterTokens.every((token) => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(token));
+                const target = filterTokens.length === 1 && filterTokens[0].match(/^depends\.has:(.+)$/)?.[1];
+                const matching = state.tasks.filter((t) => uuidList
+                    ? filterTokens.includes(t.uuid)
+                    : target ? t.depends?.includes(target) : taskMatchesTokens(t, filterTokens));
                 return jsonResponse({ success: true, output: JSON.stringify(matching), error: '' });
             }
 

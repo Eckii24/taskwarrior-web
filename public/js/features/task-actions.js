@@ -21,7 +21,7 @@ export function createTaskActionsFeature({ commandService }) {
 
             taskCardLabel(task) {
                 const description = String(task?.description || '').trim();
-                return `${this.multiSelectMode ? 'Select' : 'Edit'} task: ${description}`;
+                return [`${this.multiSelectMode ? 'Select' : 'Edit'} task: ${description}`, ...this.taskRelationBadges(task).map((badge) => badge.label)].join('. ');
             },
 
             async withBusyTask(taskUuid, fn) {

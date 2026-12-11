@@ -1109,6 +1109,106 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(card.querySelector('.meta-priority').getAttribute('aria-label')).toBe('Priority H');
     });
 
+    test('recurrence and loaded dependency badges appear on regular, grouped and planner cards', async () => {
+        const backend = createMockBackend();
+        const blocker = '00000000-0000-0000-0000-000000000001';
+        const completed = '00000000-0000-0000-0000-000000000002';
+        const missing = '00000000-0000-0000-0000-000000000003';
+        backend.state.tasks.push(
+            { uuid: blocker, description: 'Blocker', status: 'pending', urgency: 1 },
+            { uuid: completed, description: 'Finished', status: 'completed', urgency: 1 },
+            { uuid: 'uuid-9', description: 'Weekly', status: 'pending', urgency: 2, recur: 'weekly', parent: missing, depends: [blocker, completed, missing] },
+            { uuid: 'uuid-8', description: 'Recurring instance', status: 'pending', parent: missing },
+        );
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+
+        const checkBadges = (selector) => {
+            const badges = [...document.querySelectorAll(`${selector} .task-relation-badge`)];
+            const names = new Set(badges.map((el) => el.getAttribute('aria-label')));
+            expect(names).toEqual(new Set(['Recurs weekly', 'Blocked by 1 task', 'Blocks 1 task', 'Recurring task instance']));
+            for (const badge of badges) expect(badge.title).toBe(badge.getAttribute('aria-label'));
+        };
+
+        checkBadges('.task-list');
+        await vm.updateGroupBy('project');
+        await flushPromises(vm, 6);
+        checkBadges('.task-list-grouped');
+        vm.selectPlanner();
+        await flushPromises(vm, 6);
+        checkBadges('.planner-card');
+    });
+
+    test('edit modal resolves off-view relations and adds/removes dependencies without replacing others', async () => {
+        const backend = createMockBackend();
+        const [main, blocker, completed, waiting, candidate, reverse, parent] =
+            Array.from({ length: 7 }, (_, index) => `00000000-0000-0000-0000-00000000000${index + 1}`);
+        backend.state.filters.push({ id: 1, name: 'Visible', filter: 'project:Visible', order: 0 });
+        const commands = [];
+        backend.state.beforeFetch = ({ pathname, method, init }) => {
+            if (pathname === '/api/task' && method === 'POST') commands.push(taskArgsText(JSON.parse(init.body)));
+        };
+        backend.state.tasks.push(
+            { uuid: main, description: 'Weekly review', status: 'pending', project: 'Visible', recur: 'weekly', parent, until: '2099-12-11', depends: [blocker, completed, waiting] },
+            { uuid: blocker, description: 'File notes', status: 'pending', project: 'Visible' },
+            { uuid: completed, description: 'Old draft', status: 'completed' },
+            { uuid: waiting, description: 'Wait for draft', status: 'waiting' },
+            { uuid: candidate, description: 'Book venue', status: 'pending' },
+            { uuid: reverse, description: 'Send summary', status: 'waiting', depends: [main] },
+            { uuid: parent, description: 'Review template', status: 'recurring', recur: 'weekly' },
+        );
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+        vm.selectCustomFilter(vm.filters[0]);
+        await flushPromises(vm, 6);
+        await vm.editTask(main);
+        await flushPromises(vm, 2);
+
+        const recurrence = document.querySelector('.modal-recurrence');
+        expect(recurrence.textContent).toContain('Recurs weekly');
+        expect(recurrence.textContent).toContain('Until 11.12.2099');
+        expect(recurrence.textContent).toContain(parent);
+
+        const toggle = [...document.querySelectorAll('.collapsible-header')].find((item) => item.textContent.trim() === 'Dependencies');
+        toggle.click();
+        await flushPromises(vm, 6);
+        let panel = document.querySelector('#modal-dependencies');
+        const rows = [...panel.querySelectorAll('li')].map((row) => [
+            row.querySelector('.related-task').textContent.trim(),
+            row.querySelector('.dependency-status').textContent,
+        ]);
+        expect(rows).toEqual([
+            ['File notes', 'pending'], ['Old draft', 'completed'], ['Wait for draft', 'waiting'], ['Send summary', 'waiting'],
+        ]);
+        toggle.click();
+        await flushPromises(vm, 2);
+        toggle.click();
+        await flushPromises(vm, 2);
+        expect(commands.filter((command) => command === 'status:pending export')).toHaveLength(1);
+
+        panel = document.querySelector('#modal-dependencies');
+        const search = panel.querySelector('input[type="search"]');
+        search.value = 'VENUE';
+        search.dispatchEvent(new Event('input'));
+        await flushPromises(vm, 2);
+        expect(panel.querySelector('button[aria-label="Add dependency: Book venue"]')).not.toBeNull();
+        search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        await flushPromises(vm, 6);
+        expect(commands).toContain(`${main} modify depends:${candidate}`);
+        expect(backend.state.tasks[0].depends).toEqual([blocker, completed, waiting, candidate]);
+        expect(panel.querySelector('button[aria-label="Add dependency: Book venue"]')).toBeNull();
+
+        panel.querySelector('[aria-label="Remove dependency: Old draft"]').click();
+        await flushPromises(vm, 6);
+        expect(commands).toContain(`${main} modify depends:-${completed}`);
+        expect(backend.state.tasks[0].depends).toEqual([blocker, waiting, candidate]);
+
+        [...panel.querySelectorAll('button.related-task')].find((button) => button.textContent.trim() === 'Send summary').click();
+        await flushPromises(vm, 6);
+        expect(vm.modal.taskId).toBe(reverse);
+        expect(vm.modal.description).toBe('Send summary');
+    });
+
     test('modal restores focus to its opener and focuses an input-less dialog', async () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Focus me', status: 'pending', urgency: 1 });
