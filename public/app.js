@@ -3954,6 +3954,12 @@ function createTaskwarriorApp({
             return normalized;
         },
 
+        // Taskwarrior keeps `wait` after it expires; only a future wait is meaningful.
+        isFutureDate(dateStr) {
+            const time = Date.parse(this.normalizeTaskDate(dateStr));
+            return Number.isFinite(time) && time > Date.now();
+        },
+
         parseNormalizedDateParts(normalized) {
             const value = String(normalized || '').trim();
             if (!value) return null;

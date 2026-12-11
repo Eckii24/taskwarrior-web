@@ -448,7 +448,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
             urgency: 1.5,
             due: '2025-01-03',
             scheduled: '2025-01-04',
-            wait: '2025-01-05',
+            wait: '2099-01-05',
         });
 
         const { vm } = mountWithBackend(backend);
@@ -467,7 +467,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         const waitEl = card.querySelector('.meta.meta-wait');
         expect(waitEl).toBeTruthy();
-        expect(waitEl.textContent).toContain('05.01.2025');
+        expect(waitEl.textContent).toContain('05.01.2099');
     });
 
     test('applies taskrc colors to due/scheduled tasks', async () => {
@@ -1062,7 +1062,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const backend = createMockBackend();
         backend.state.tasks.push({
             uuid: 'uuid-1', description: 'Dated', status: 'pending', urgency: 1, priority: 'H',
-            due: '20261211T100000Z', scheduled: '20261210T100000Z', wait: '20261209T100000Z',
+            due: '20261211T100000Z', scheduled: '20261210T100000Z', wait: '20991209T100000Z',
         });
         const { vm } = mountWithBackend(backend);
         await flushPromises(vm, 6);
@@ -1685,6 +1685,11 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         // Date-only
         expect(vm.formatDate('20251224')).toBe('24.12.2025');
+
+        // Expired wait dates are hidden in task cards.
+        expect(vm.isFutureDate('20200101T000000Z')).toBe(false);
+        expect(vm.isFutureDate('29990101T000000Z')).toBe(true);
+        expect(vm.isFutureDate('')).toBe(false);
 
         // Local timestamps keep their wall-clock time.
         expect(vm.formatDate('20251224T235900')).toBe('24.12.2025');
