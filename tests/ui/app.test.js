@@ -1049,6 +1049,15 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(vm.modal.due).toBe('eom');
     });
 
+    test('every form field in the template has an accessible name', () => {
+        const unlabelled = Array.from(document.querySelectorAll('input, textarea, select'))
+            .filter((el) => el.type !== 'hidden')
+            .filter((el) => !el.closest('label'))
+            .filter((el) => !['aria-label', ':aria-label', 'aria-labelledby'].some((name) => el.hasAttribute(name)))
+            .map((el) => el.outerHTML.slice(0, 120));
+        expect(unlabelled).toEqual([]);
+    });
+
     test('task card date chips and priority expose their type', async () => {
         const backend = createMockBackend();
         backend.state.tasks.push({

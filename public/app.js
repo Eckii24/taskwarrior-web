@@ -4307,7 +4307,7 @@ function createTaskwarriorApp({
                             <button class="schedule-btn danger" type="button" title="Clear" aria-label="Clear" @click="root.clearRescheduleField(taskUuid)" :disabled="disabled"><svg class="svg-icon schedule-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18"></path><path d="M6 6l12 12"></path></svg></button>
                         </div>
                         <div class="reschedule-custom">
-                            <input type="text" class="text-input compact" v-model="root.reschedule.custom" :placeholder="root.rescheduleFieldName() + ' value (e.g. 2025-01-03, eom)'" autocomplete="off" @keydown.enter.prevent="root.applyRescheduleCustom(taskUuid)">
+                            <input type="text" class="text-input compact" v-model="root.reschedule.custom" :aria-label="root.rescheduleFieldName() + ' value'" :placeholder="root.rescheduleFieldName() + ' value (e.g. 2025-01-03, eom)'" autocomplete="off" @keydown.enter.prevent="root.applyRescheduleCustom(taskUuid)">
                             <button class="schedule-btn primary" type="button" title="Set" aria-label="Set" @click="root.applyRescheduleCustom(taskUuid)" :disabled="!root.reschedule.custom || disabled"><svg class="svg-icon schedule-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></button>
                         </div>
                     </div>

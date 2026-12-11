@@ -340,8 +340,8 @@
                                          <path fill="currentColor" d="M2.1 3.51 3.51 2.1 21.9 20.49 20.49 21.9l-3.18-3.18c-1.6.77-3.39 1.28-5.31 1.28-5 0-9.27-3.11-11-7.5 1.02-2.59 3.1-4.71 5.7-5.86L2.1 3.51zm9.9 4.19c2.49 0 4.5 2.01 4.5 4.5 0 .5-.08.98-.23 1.43l-1.67-1.67c.01-.09.02-.17.02-.26 0-1.49-1.21-2.7-2.7-2.7-.09 0-.17.01-.26.02L9.99 7.95c.45-.15.93-.23 1.43-.23zm-8.24 4.3c1.53 3.04 4.56 5 8.24 5 1.37 0 2.67-.27 3.86-.76l-1.44-1.44c-.74.26-1.55.4-2.42.4-2.49 0-4.5-2.01-4.5-4.5 0-.87.14-1.68.4-2.42L6.64 6.84c-1.3.9-2.34 2.17-2.88 3.66zM12 5.5c3.68 0 6.71 1.96 8.24 5-.57 1.14-1.4 2.13-2.41 2.92l-1.42-1.42c.47-.56.86-1.2 1.18-1.9-1.53-3.04-4.56-5-8.24-5-.7 0-1.38.07-2.03.2L5.84 3.82c1.1-.34 2.26-.52 3.46-.52z"/>
                                      </svg>
                                  </button>
-                                 <input type="text" class="text-input" :value="builtinFilters.today ? builtinFilters.today.name : 'today'" disabled>
-                                 <input type="text" class="text-input" :value="builtinFilters.today ? builtinFilters.today.filter : ''" disabled>
+                                 <input aria-label="Today filter name" type="text" class="text-input" :value="builtinFilters.today ? builtinFilters.today.name : 'today'" disabled>
+                                 <input aria-label="Today filter query" type="text" class="text-input" :value="builtinFilters.today ? builtinFilters.today.filter : ''" disabled>
                              </div>
 
                              <div class="settings-row">
@@ -358,8 +358,8 @@
                                          <path fill="currentColor" d="M2.1 3.51 3.51 2.1 21.9 20.49 20.49 21.9l-3.18-3.18c-1.6.77-3.39 1.28-5.31 1.28-5 0-9.27-3.11-11-7.5 1.02-2.59 3.1-4.71 5.7-5.86L2.1 3.51zm9.9 4.19c2.49 0 4.5 2.01 4.5 4.5 0 .5-.08.98-.23 1.43l-1.67-1.67c.01-.09.02-.17.02-.26 0-1.49-1.21-2.7-2.7-2.7-.09 0-.17.01-.26.02L9.99 7.95c.45-.15.93-.23 1.43-.23zm-8.24 4.3c1.53 3.04 4.56 5 8.24 5 1.37 0 2.67-.27 3.86-.76l-1.44-1.44c-.74.26-1.55.4-2.42.4-2.49 0-4.5-2.01-4.5-4.5 0-.87.14-1.68.4-2.42L6.64 6.84c-1.3.9-2.34 2.17-2.88 3.66zM12 5.5c3.68 0 6.71 1.96 8.24 5-.57 1.14-1.4 2.13-2.41 2.92l-1.42-1.42c.47-.56.86-1.2 1.18-1.9-1.53-3.04-4.56-5-8.24-5-.7 0-1.38.07-2.03.2L5.84 3.82c1.1-.34 2.26-.52 3.46-.52z"/>
                                      </svg>
                                  </button>
-                                 <input type="text" class="text-input" :value="builtinFilters.inbox ? builtinFilters.inbox.name : 'inbox'" disabled>
-                                 <input type="text" class="text-input" :value="builtinFilters.inbox ? builtinFilters.inbox.filter : ''" disabled>
+                                 <input aria-label="Inbox filter name" type="text" class="text-input" :value="builtinFilters.inbox ? builtinFilters.inbox.name : 'inbox'" disabled>
+                                 <input aria-label="Inbox filter query" type="text" class="text-input" :value="builtinFilters.inbox ? builtinFilters.inbox.filter : ''" disabled>
                              </div>
 
                             <div class="settings-row">
@@ -376,8 +376,8 @@
                                         <path fill="currentColor" d="M2.1 3.51 3.51 2.1 21.9 20.49 20.49 21.9l-3.18-3.18c-1.6.77-3.39 1.28-5.31 1.28-5 0-9.27-3.11-11-7.5 1.02-2.59 3.1-4.71 5.7-5.86L2.1 3.51zm9.9 4.19c2.49 0 4.5 2.01 4.5 4.5 0 .5-.08.98-.23 1.43l-1.67-1.67c.01-.09.02-.17.02-.26 0-1.49-1.21-2.7-2.7-2.7-.09 0-.17.01-.26.02L9.99 7.95c.45-.15.93-.23 1.43-.23zm-8.24 4.3c1.53 3.04 4.56 5 8.24 5 1.37 0 2.67-.27 3.86-.76l-1.44-1.44c-.74.26-1.55.4-2.42.4-2.49 0-4.5-2.01-4.5-4.5 0-.87.14-1.68.4-2.42L6.64 6.84c-1.3.9-2.34 2.17-2.88 3.66zM12 5.5c3.68 0 6.71 1.96 8.24 5-.57 1.14-1.4 2.13-2.41 2.92l-1.42-1.42c.47-.56.86-1.2 1.18-1.9-1.53-3.04-4.56-5-8.24-5-.7 0-1.38.07-2.03.2L5.84 3.82c1.1-.34 2.26-.52 3.46-.52z"/>
                                     </svg>
                                 </button>
-                                <input type="text" class="text-input" :value="builtinFilters.next ? builtinFilters.next.name : 'next'" disabled>
-                                <input type="text" class="text-input" :value="builtinFilters.next ? builtinFilters.next.filter : ''" disabled>
+                                <input aria-label="Next filter name" type="text" class="text-input" :value="builtinFilters.next ? builtinFilters.next.name : 'next'" disabled>
+                                <input aria-label="Next filter query" type="text" class="text-input" :value="builtinFilters.next ? builtinFilters.next.filter : ''" disabled>
                             </div>
 
                             <div class="settings-row">
@@ -394,8 +394,8 @@
                                         <path fill="currentColor" d="M2.1 3.51 3.51 2.1 21.9 20.49 20.49 21.9l-3.18-3.18c-1.6.77-3.39 1.28-5.31 1.28-5 0-9.27-3.11-11-7.5 1.02-2.59 3.1-4.71 5.7-5.86L2.1 3.51zm9.9 4.19c2.49 0 4.5 2.01 4.5 4.5 0 .5-.08.98-.23 1.43l-1.67-1.67c.01-.09.02-.17.02-.26 0-1.49-1.21-2.7-2.7-2.7-.09 0-.17.01-.26.02L9.99 7.95c.45-.15.93-.23 1.43-.23zm-8.24 4.3c1.53 3.04 4.56 5 8.24 5 1.37 0 2.67-.27 3.86-.76l-1.44-1.44c-.74.26-1.55.4-2.42.4-2.49 0-4.5-2.01-4.5-4.5 0-.87.14-1.68.4-2.42L6.64 6.84c-1.3.9-2.34 2.17-2.88 3.66zM12 5.5c3.68 0 6.71 1.96 8.24 5-.57 1.14-1.4 2.13-2.41 2.92l-1.42-1.42c.47-.56.86-1.2 1.18-1.9-1.53-3.04-4.56-5-8.24-5-.7 0-1.38.07-2.03.2L5.84 3.82c1.1-.34 2.26-.52 3.46-.52z"/>
                                     </svg>
                                 </button>
-                                <input type="text" class="text-input" :value="builtinFilters.all ? builtinFilters.all.name : 'all'" disabled>
-                                <input type="text" class="text-input" :value="builtinFilters.all ? builtinFilters.all.filter : ''" disabled>
+                                <input aria-label="All filter name" type="text" class="text-input" :value="builtinFilters.all ? builtinFilters.all.name : 'all'" disabled>
+                                <input aria-label="All filter query" type="text" class="text-input" :value="builtinFilters.all ? builtinFilters.all.filter : ''" disabled>
                             </div>
 
                             <div class="settings-actions">
@@ -465,7 +465,7 @@
                             </div>
                         </div>
 
-                        <textarea class="taskrc-editor" v-model="taskrcText" spellcheck="false"></textarea>
+                        <textarea aria-label="taskrc" class="taskrc-editor" v-model="taskrcText" spellcheck="false"></textarea>
                     </div>
                 </div>
 
@@ -772,6 +772,7 @@
 
                                     <div class="reschedule-custom">
                                         <input
+                                            :aria-label="`${rescheduleFieldName()} value`"
                                             type="text"
                                             class="text-input compact"
                                             v-model="reschedule.custom"
@@ -1046,6 +1047,7 @@
                 <div v-if="modal.type === 'search'" class="field">
                     <label>Search</label>
                     <input
+                        aria-label="Search"
                         ref="modalInput"
                         type="text"
                         v-model="modal.value"
@@ -1083,6 +1085,7 @@
                 <div v-else-if="modal.type === 'add'" class="modal-form">
                     <div class="field">
                         <input
+                            aria-label="Task name"
                             ref="modalInput"
                             type="text"
                             v-model="modal.description"
@@ -1193,6 +1196,7 @@
 
                     <div v-if="modal.activeAttributeDropdown" class="attribute-dropdown">
                         <input
+                            :aria-label="({ due: `${rescheduleFieldLabel()} date`, priority: 'Priority', project: 'Project', tags: 'Tags' })[modal.activeAttributeDropdown]"
                             ref="attributeInput"
                             type="text"
                             v-model="modal.attributeInputValue"
@@ -1225,6 +1229,7 @@
 
                     <div class="field" style="margin-top: 16px;">
                         <textarea
+                            aria-label="Initial annotation"
                             v-model="modal.initialAnnotation"
                             class="text-input"
                             placeholder="Initial annotation (optional)"
@@ -1237,6 +1242,7 @@
                 <div v-else-if="modal.type === 'edit'" class="modal-form">
                     <div class="field">
                         <input
+                            aria-label="Task name"
                             ref="modalInput"
                             type="text"
                             v-model="modal.description"
@@ -1347,6 +1353,7 @@
 
                     <div v-if="modal.activeAttributeDropdown" class="attribute-dropdown">
                         <input
+                            :aria-label="({ due: `${rescheduleFieldLabel()} date`, priority: 'Priority', project: 'Project', tags: 'Tags' })[modal.activeAttributeDropdown]"
                             ref="attributeInput"
                             type="text"
                             v-model="modal.attributeInputValue"
@@ -1396,6 +1403,7 @@
                             <div class="annotations">
                                 <div class="annotations-new">
                                     <textarea
+                                        aria-label="New annotation"
                                         v-model="modal.annotationDraft"
                                         class="text-input"
                                         placeholder="Add annotation"
@@ -1447,6 +1455,7 @@
 
                                         <div v-if="modal.annotationEditKey === (String(annotation.entry || '').trim() + '|' + String(annotation.description || ''))" class="annotation-edit">
                                             <textarea
+                                                aria-label="Edit annotation"
                                                 v-model="modal.annotationEditDraft"
                                                 class="text-input"
                                                 rows="3"
@@ -1490,6 +1499,7 @@
 
                     <div class="field">
                         <input
+                            aria-label="Modifications"
                             ref="modalInput"
                             type="text"
                             v-model="modal.value"
@@ -1600,6 +1610,7 @@
 
                     <div v-if="modal.activeAttributeDropdown" class="attribute-dropdown">
                         <input
+                            :aria-label="({ due: `${rescheduleFieldLabel()} date`, priority: 'Priority', project: 'Project', tags: 'Tags' })[modal.activeAttributeDropdown]"
                             ref="attributeInput"
                             type="text"
                             v-model="modal.attributeInputValue"
@@ -1639,6 +1650,7 @@
                 <div v-else-if="modal.type === 'exec'" class="field">
                     <label>Execute</label>
                     <input
+                        aria-label="Execute"
                         ref="modalInput"
                         type="text"
                         v-model="modal.value"
@@ -1671,7 +1683,7 @@
 
                 <div v-else-if="modal.type === 'filter'" class="field">
                     <label>Name</label>
-                    <input ref="modalNameInput" type="text" v-model="modal.filterName" class="text-input" placeholder="My filter">
+                    <input aria-label="Filter name" ref="modalNameInput" type="text" v-model="modal.filterName" class="text-input" placeholder="My filter">
 
                     <label>Icon</label>
                     <div class="emoji-picker">
@@ -1712,6 +1724,7 @@
 
                     <label>Filter</label>
                     <input
+                        aria-label="Filter"
                         ref="modalInput"
                         type="text"
                         v-model="modal.filterValue"
