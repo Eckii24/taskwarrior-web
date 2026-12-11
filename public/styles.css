@@ -2208,6 +2208,12 @@ textarea:disabled {
         box-shadow: var(--shadow);
     }
 
+    /* Bottom sheet: ignore the desktop anchor position set inline by JS. */
+    .reschedule-pop-teleported {
+        top: auto !important;
+        left: 12px !important;
+    }
+
     .multi-select-toolbar {
         position: sticky;
         top: 8px;
