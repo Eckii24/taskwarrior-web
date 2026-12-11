@@ -1049,6 +1049,26 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(vm.modal.due).toBe('eom');
     });
 
+    test('attribute clear controls are standalone labelled buttons', async () => {
+        const backend = createMockBackend();
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+
+        vm.openAddTask();
+        vm.modal.priority = 'H';
+        await flushPromises(vm, 2);
+
+        const clearBtn = document.querySelector('button.clear-btn[aria-label="Clear priority"]');
+        expect(clearBtn).not.toBeNull();
+        expect(clearBtn.parentElement.closest('button')).toBeNull();
+        expect(document.querySelectorAll('button button')).toHaveLength(0);
+
+        clearBtn.click();
+        await flushPromises(vm, 2);
+        expect(vm.modal.priority).toBe('');
+        expect(vm.modal.activeAttributeDropdown).toBeFalsy();
+    });
+
     test('edits a task (change and clear attributes)', async () => {
         const backend = createMockBackend();
         backend.state.tasks.push({

@@ -1351,6 +1351,43 @@ a:hover {
     fill: var(--danger);
 }
 
+/* Clear button overlays the right padding of its sibling pill (buttons can't nest). */
+.attribute-btn-wrap {
+    position: relative;
+    display: inline-flex;
+}
+
+.attribute-btn.has-clear,
+.control-btn.has-clear {
+    padding-right: 32px;
+}
+
+.clear-btn {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 32px;
+    padding: 0 0 0 6px;
+    display: inline-flex;
+    align-items: center;
+    border: 0;
+    border-radius: 0 8px 8px 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.clear-btn:hover .clear-icon,
+.clear-btn:focus-visible .clear-icon {
+    opacity: 1;
+    fill: var(--danger);
+}
+
+.clear-btn:focus-visible {
+    outline: 2px solid var(--ctp-lavender);
+    outline-offset: -2px;
+}
+
 .attribute-dropdown {
     margin-top: 8px;
     padding: 12px;

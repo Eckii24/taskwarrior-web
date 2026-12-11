@@ -526,22 +526,26 @@
                                 </svg>
                             </button>
 
-                            <button 
-                                type="button"
-                                class="control-btn"
-                                :class="{ 'has-value': currentGroupBy && currentGroupBy !== 'none' }"
-                                aria-haspopup="listbox"
-                                :aria-expanded="groupDropdownOpen"
-                                @click="toggleGroupDropdown"
-                            >
-                                <svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path fill="currentColor" d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/>
-                                </svg>
-                                <span>{{ currentGroupBy && currentGroupBy !== 'none' ? getGroupByLabel(currentGroupBy) : 'Group by' }}</span>
-                                <svg v-if="currentGroupBy && currentGroupBy !== 'none'" class="clear-icon" viewBox="0 0 24 24" @click.stop="resetGroupSettings">
-                                    <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
-                                </svg>
-                            </button>
+                            <span class="attribute-btn-wrap">
+                                <button
+                                    type="button"
+                                    class="control-btn"
+                                    :class="{ 'has-value': currentGroupBy && currentGroupBy !== 'none', 'has-clear': currentGroupBy && currentGroupBy !== 'none' }"
+                                    aria-haspopup="listbox"
+                                    :aria-expanded="groupDropdownOpen"
+                                    @click="toggleGroupDropdown"
+                                >
+                                    <svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path fill="currentColor" d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/>
+                                    </svg>
+                                    <span>{{ currentGroupBy && currentGroupBy !== 'none' ? getGroupByLabel(currentGroupBy) : 'Group by' }}</span>
+                                </button>
+                                <button v-if="currentGroupBy && currentGroupBy !== 'none'" type="button" class="clear-btn" aria-label="Clear grouping" title="Clear grouping" @click="resetGroupSettings">
+                                    <svg class="clear-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
+                                    </svg>
+                                </button>
+                            </span>
                             
                             <div v-if="groupDropdownOpen" class="attribute-dropdown group-dropdown" role="listbox" aria-label="Group tasks by">
                                 <button
@@ -1104,65 +1108,81 @@
                     </div>
 
                     <div class="task-attributes">
-                        <button
-                            type="button"
-                            class="attribute-btn"
-                            :class="{ 'has-value': modal.due }"
-                            @click="toggleAttributeDropdown('due')"
-                        >
-                            <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path fill="currentColor" d="M7 11h2v2H7v-2zm14-7v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h1V0h2v2h8V0h2v2h1a2 2 0 0 1 2 2zm-2 6H5v10h14V10z"/>
-                            </svg>
-                            <span>{{ modal.due ? formatTaskDateInput(modal.due) : `${rescheduleFieldLabel()} date` }}</span>
-                            <svg v-if="modal.due" class="clear-icon" viewBox="0 0 24 24" @click.stop="clearAttribute('due')" :aria-label="`Clear ${rescheduleFieldLabelForClear()}`">
-                                <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
-                            </svg>
-                        </button>
+                        <span class="attribute-btn-wrap">
+                            <button
+                                type="button"
+                                class="attribute-btn"
+                                :class="{ 'has-value': modal.due, 'has-clear': modal.due }"
+                                @click="toggleAttributeDropdown('due')"
+                            >
+                                <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M7 11h2v2H7v-2zm14-7v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h1V0h2v2h8V0h2v2h1a2 2 0 0 1 2 2zm-2 6H5v10h14V10z"/>
+                                </svg>
+                                <span>{{ modal.due ? formatTaskDateInput(modal.due) : `${rescheduleFieldLabel()} date` }}</span>
+                            </button>
+                            <button v-if="modal.due" type="button" class="clear-btn" :aria-label="`Clear ${rescheduleFieldLabelForClear()}`" :title="`Clear ${rescheduleFieldLabelForClear()}`" @click="clearAttribute('due')">
+                                <svg class="clear-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
+                                </svg>
+                            </button>
+                        </span>
 
-                        <button
-                            type="button"
-                            class="attribute-btn"
-                            :class="{ 'has-value': modal.priority }"
-                            @click="toggleAttributeDropdown('priority')"
-                        >
-                            <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path fill="currentColor" d="M12 2a10 10 0 1 0 10 10A10.02 10.02 0 0 0 12 2zm1 14.59L9.41 13 8 14.41 13 19.41l8-8L19.59 10z"/>
-                            </svg>
-                            <span>{{ modal.priority || 'Priority' }}</span>
-                            <svg v-if="modal.priority" class="clear-icon" viewBox="0 0 24 24" @click.stop="clearAttribute('priority')">
-                                <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
-                            </svg>
-                        </button>
+                        <span class="attribute-btn-wrap">
+                            <button
+                                type="button"
+                                class="attribute-btn"
+                                :class="{ 'has-value': modal.priority, 'has-clear': modal.priority }"
+                                @click="toggleAttributeDropdown('priority')"
+                            >
+                                <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M12 2a10 10 0 1 0 10 10A10.02 10.02 0 0 0 12 2zm1 14.59L9.41 13 8 14.41 13 19.41l8-8L19.59 10z"/>
+                                </svg>
+                                <span>{{ modal.priority || 'Priority' }}</span>
+                            </button>
+                            <button v-if="modal.priority" type="button" class="clear-btn" aria-label="Clear priority" title="Clear priority" @click="clearAttribute('priority')">
+                                <svg class="clear-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
+                                </svg>
+                            </button>
+                        </span>
 
-                        <button
-                            type="button"
-                            class="attribute-btn"
-                            :class="{ 'has-value': modal.project }"
-                            @click="toggleAttributeDropdown('project')"
-                        >
-                            <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path fill="currentColor" d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
-                            </svg>
-                            <span>{{ modal.project || 'Project' }}</span>
-                            <svg v-if="modal.project" class="clear-icon" viewBox="0 0 24 24" @click.stop="clearAttribute('project')">
-                                <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
-                            </svg>
-                        </button>
+                        <span class="attribute-btn-wrap">
+                            <button
+                                type="button"
+                                class="attribute-btn"
+                                :class="{ 'has-value': modal.project, 'has-clear': modal.project }"
+                                @click="toggleAttributeDropdown('project')"
+                            >
+                                <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
+                                </svg>
+                                <span>{{ modal.project || 'Project' }}</span>
+                            </button>
+                            <button v-if="modal.project" type="button" class="clear-btn" aria-label="Clear project" title="Clear project" @click="clearAttribute('project')">
+                                <svg class="clear-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
+                                </svg>
+                            </button>
+                        </span>
 
-                        <button
-                            type="button"
-                            class="attribute-btn"
-                            :class="{ 'has-value': modal.tags }"
-                            @click="toggleAttributeDropdown('tags')"
-                        >
-                            <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path fill="currentColor" d="M20.59 13.41 11 3.83V2h-2v2.59l9.59 9.58-6.18 6.18L3.83 11H2v2h1.83l8.58 8.59a2 2 0 0 0 2.83 0l5.35-5.35a2 2 0 0 0 0-2.82zM14.41 20.17 6.24 12l4.17-4.17 8.17 8.17-4.17 4.17z"/>
-                            </svg>
-                            <span>{{ modal.tags || 'Tags' }}</span>
-                            <svg v-if="modal.tags" class="clear-icon" viewBox="0 0 24 24" @click.stop="clearAttribute('tags')">
-                                <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
-                            </svg>
-                        </button>
+                        <span class="attribute-btn-wrap">
+                            <button
+                                type="button"
+                                class="attribute-btn"
+                                :class="{ 'has-value': modal.tags, 'has-clear': modal.tags }"
+                                @click="toggleAttributeDropdown('tags')"
+                            >
+                                <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M20.59 13.41 11 3.83V2h-2v2.59l9.59 9.58-6.18 6.18L3.83 11H2v2h1.83l8.58 8.59a2 2 0 0 0 2.83 0l5.35-5.35a2 2 0 0 0 0-2.82zM14.41 20.17 6.24 12l4.17-4.17 8.17 8.17-4.17 4.17z"/>
+                                </svg>
+                                <span>{{ modal.tags || 'Tags' }}</span>
+                            </button>
+                            <button v-if="modal.tags" type="button" class="clear-btn" aria-label="Clear tags" title="Clear tags" @click="clearAttribute('tags')">
+                                <svg class="clear-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
+                                </svg>
+                            </button>
+                        </span>
                     </div>
 
                     <div v-if="modal.activeAttributeDropdown" class="attribute-dropdown">
@@ -1242,65 +1262,81 @@
                     </div>
 
                     <div class="task-attributes">
-                        <button
-                            type="button"
-                            class="attribute-btn"
-                            :class="{ 'has-value': modal.due }"
-                            @click="toggleAttributeDropdown('due')"
-                        >
-                            <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path fill="currentColor" d="M7 11h2v2H7v-2zm14-7v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h1V0h2v2h8V0h2v2h1a2 2 0 0 1 2 2zm-2 6H5v10h14V10z"/>
-                            </svg>
-                            <span>{{ modal.due ? formatTaskDateInput(modal.due) : `${rescheduleFieldLabel()} date` }}</span>
-                            <svg v-if="modal.due" class="clear-icon" viewBox="0 0 24 24" @click.stop="clearAttribute('due')" :aria-label="`Clear ${rescheduleFieldLabelForClear()}`">
-                                <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
-                            </svg>
-                        </button>
+                        <span class="attribute-btn-wrap">
+                            <button
+                                type="button"
+                                class="attribute-btn"
+                                :class="{ 'has-value': modal.due, 'has-clear': modal.due }"
+                                @click="toggleAttributeDropdown('due')"
+                            >
+                                <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M7 11h2v2H7v-2zm14-7v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h1V0h2v2h8V0h2v2h1a2 2 0 0 1 2 2zm-2 6H5v10h14V10z"/>
+                                </svg>
+                                <span>{{ modal.due ? formatTaskDateInput(modal.due) : `${rescheduleFieldLabel()} date` }}</span>
+                            </button>
+                            <button v-if="modal.due" type="button" class="clear-btn" :aria-label="`Clear ${rescheduleFieldLabelForClear()}`" :title="`Clear ${rescheduleFieldLabelForClear()}`" @click="clearAttribute('due')">
+                                <svg class="clear-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
+                                </svg>
+                            </button>
+                        </span>
 
-                        <button
-                            type="button"
-                            class="attribute-btn"
-                            :class="{ 'has-value': modal.priority }"
-                            @click="toggleAttributeDropdown('priority')"
-                        >
-                            <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path fill="currentColor" d="M12 2a10 10 0 1 0 10 10A10.02 10.02 0 0 0 12 2zm1 14.59L9.41 13 8 14.41 13 19.41l8-8L19.59 10z"/>
-                            </svg>
-                            <span>{{ modal.priority || 'Priority' }}</span>
-                            <svg v-if="modal.priority" class="clear-icon" viewBox="0 0 24 24" @click.stop="clearAttribute('priority')">
-                                <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
-                            </svg>
-                        </button>
+                        <span class="attribute-btn-wrap">
+                            <button
+                                type="button"
+                                class="attribute-btn"
+                                :class="{ 'has-value': modal.priority, 'has-clear': modal.priority }"
+                                @click="toggleAttributeDropdown('priority')"
+                            >
+                                <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M12 2a10 10 0 1 0 10 10A10.02 10.02 0 0 0 12 2zm1 14.59L9.41 13 8 14.41 13 19.41l8-8L19.59 10z"/>
+                                </svg>
+                                <span>{{ modal.priority || 'Priority' }}</span>
+                            </button>
+                            <button v-if="modal.priority" type="button" class="clear-btn" aria-label="Clear priority" title="Clear priority" @click="clearAttribute('priority')">
+                                <svg class="clear-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
+                                </svg>
+                            </button>
+                        </span>
 
-                        <button
-                            type="button"
-                            class="attribute-btn"
-                            :class="{ 'has-value': modal.project }"
-                            @click="toggleAttributeDropdown('project')"
-                        >
-                            <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path fill="currentColor" d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
-                            </svg>
-                            <span>{{ modal.project || 'Project' }}</span>
-                            <svg v-if="modal.project" class="clear-icon" viewBox="0 0 24 24" @click.stop="clearAttribute('project')">
-                                <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
-                            </svg>
-                        </button>
+                        <span class="attribute-btn-wrap">
+                            <button
+                                type="button"
+                                class="attribute-btn"
+                                :class="{ 'has-value': modal.project, 'has-clear': modal.project }"
+                                @click="toggleAttributeDropdown('project')"
+                            >
+                                <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
+                                </svg>
+                                <span>{{ modal.project || 'Project' }}</span>
+                            </button>
+                            <button v-if="modal.project" type="button" class="clear-btn" aria-label="Clear project" title="Clear project" @click="clearAttribute('project')">
+                                <svg class="clear-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
+                                </svg>
+                            </button>
+                        </span>
 
-                        <button
-                            type="button"
-                            class="attribute-btn"
-                            :class="{ 'has-value': modal.tags }"
-                            @click="toggleAttributeDropdown('tags')"
-                        >
-                            <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path fill="currentColor" d="M20.59 13.41 11 3.83V2h-2v2.59l9.59 9.58-6.18 6.18L3.83 11H2v2h1.83l8.58 8.59a2 2 0 0 0 2.83 0l5.35-5.35a2 2 0 0 0 0-2.82zM14.41 20.17 6.24 12l4.17-4.17 8.17 8.17-4.17 4.17z"/>
-                            </svg>
-                            <span>{{ modal.tags || 'Tags' }}</span>
-                            <svg v-if="modal.tags" class="clear-icon" viewBox="0 0 24 24" @click.stop="clearAttribute('tags')">
-                                <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
-                            </svg>
-                        </button>
+                        <span class="attribute-btn-wrap">
+                            <button
+                                type="button"
+                                class="attribute-btn"
+                                :class="{ 'has-value': modal.tags, 'has-clear': modal.tags }"
+                                @click="toggleAttributeDropdown('tags')"
+                            >
+                                <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M20.59 13.41 11 3.83V2h-2v2.59l9.59 9.58-6.18 6.18L3.83 11H2v2h1.83l8.58 8.59a2 2 0 0 0 2.83 0l5.35-5.35a2 2 0 0 0 0-2.82zM14.41 20.17 6.24 12l4.17-4.17 8.17 8.17-4.17 4.17z"/>
+                                </svg>
+                                <span>{{ modal.tags || 'Tags' }}</span>
+                            </button>
+                            <button v-if="modal.tags" type="button" class="clear-btn" aria-label="Clear tags" title="Clear tags" @click="clearAttribute('tags')">
+                                <svg class="clear-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
+                                </svg>
+                            </button>
+                        </span>
                     </div>
 
                     <div v-if="modal.activeAttributeDropdown" class="attribute-dropdown">
@@ -1479,65 +1515,81 @@
                     </div>
 
                     <div class="task-attributes">
-                        <button
-                            type="button"
-                            class="attribute-btn"
-                            :class="{ 'has-value': modal.due }"
-                            @click="toggleAttributeDropdown('due')"
-                        >
-                            <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path fill="currentColor" d="M7 11h2v2H7v-2zm14-7v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h1V0h2v2h8V0h2v2h1a2 2 0 0 1 2 2zm-2 6H5v10h14V10z"/>
-                            </svg>
-                            <span>{{ modal.due ? formatTaskDateInput(modal.due) : `${rescheduleFieldLabel()} date` }}</span>
-                            <svg v-if="modal.due" class="clear-icon" viewBox="0 0 24 24" @click.stop="clearAttribute('due')" :aria-label="`Clear ${rescheduleFieldLabelForClear()}`">
-                                <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
-                            </svg>
-                        </button>
+                        <span class="attribute-btn-wrap">
+                            <button
+                                type="button"
+                                class="attribute-btn"
+                                :class="{ 'has-value': modal.due, 'has-clear': modal.due }"
+                                @click="toggleAttributeDropdown('due')"
+                            >
+                                <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M7 11h2v2H7v-2zm14-7v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h1V0h2v2h8V0h2v2h1a2 2 0 0 1 2 2zm-2 6H5v10h14V10z"/>
+                                </svg>
+                                <span>{{ modal.due ? formatTaskDateInput(modal.due) : `${rescheduleFieldLabel()} date` }}</span>
+                            </button>
+                            <button v-if="modal.due" type="button" class="clear-btn" :aria-label="`Clear ${rescheduleFieldLabelForClear()}`" :title="`Clear ${rescheduleFieldLabelForClear()}`" @click="clearAttribute('due')">
+                                <svg class="clear-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
+                                </svg>
+                            </button>
+                        </span>
 
-                        <button
-                            type="button"
-                            class="attribute-btn"
-                            :class="{ 'has-value': modal.priority }"
-                            @click="toggleAttributeDropdown('priority')"
-                        >
-                            <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path fill="currentColor" d="M12 2a10 10 0 1 0 10 10A10.02 10.02 0 0 0 12 2zm1 14.59L9.41 13 8 14.41 13 19.41l8-8L19.59 10z"/>
-                            </svg>
-                            <span>{{ modal.priority || 'Priority' }}</span>
-                            <svg v-if="modal.priority" class="clear-icon" viewBox="0 0 24 24" @click.stop="clearAttribute('priority')">
-                                <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
-                            </svg>
-                        </button>
+                        <span class="attribute-btn-wrap">
+                            <button
+                                type="button"
+                                class="attribute-btn"
+                                :class="{ 'has-value': modal.priority, 'has-clear': modal.priority }"
+                                @click="toggleAttributeDropdown('priority')"
+                            >
+                                <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M12 2a10 10 0 1 0 10 10A10.02 10.02 0 0 0 12 2zm1 14.59L9.41 13 8 14.41 13 19.41l8-8L19.59 10z"/>
+                                </svg>
+                                <span>{{ modal.priority || 'Priority' }}</span>
+                            </button>
+                            <button v-if="modal.priority" type="button" class="clear-btn" aria-label="Clear priority" title="Clear priority" @click="clearAttribute('priority')">
+                                <svg class="clear-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
+                                </svg>
+                            </button>
+                        </span>
 
-                        <button
-                            type="button"
-                            class="attribute-btn"
-                            :class="{ 'has-value': modal.project }"
-                            @click="toggleAttributeDropdown('project')"
-                        >
-                            <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path fill="currentColor" d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
-                            </svg>
-                            <span>{{ modal.project || 'Project' }}</span>
-                            <svg v-if="modal.project" class="clear-icon" viewBox="0 0 24 24" @click.stop="clearAttribute('project')">
-                                <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
-                            </svg>
-                        </button>
+                        <span class="attribute-btn-wrap">
+                            <button
+                                type="button"
+                                class="attribute-btn"
+                                :class="{ 'has-value': modal.project, 'has-clear': modal.project }"
+                                @click="toggleAttributeDropdown('project')"
+                            >
+                                <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/>
+                                </svg>
+                                <span>{{ modal.project || 'Project' }}</span>
+                            </button>
+                            <button v-if="modal.project" type="button" class="clear-btn" aria-label="Clear project" title="Clear project" @click="clearAttribute('project')">
+                                <svg class="clear-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
+                                </svg>
+                            </button>
+                        </span>
 
-                        <button
-                            type="button"
-                            class="attribute-btn"
-                            :class="{ 'has-value': modal.tags }"
-                            @click="toggleAttributeDropdown('tags')"
-                        >
-                            <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path fill="currentColor" d="M20.59 13.41 11 3.83V2h-2v2.59l9.59 9.58-6.18 6.18L3.83 11H2v2h1.83l8.58 8.59a2 2 0 0 0 2.83 0l5.35-5.35a2 2 0 0 0 0-2.82zM14.41 20.17 6.24 12l4.17-4.17 8.17 8.17-4.17 4.17z"/>
-                            </svg>
-                            <span>{{ modal.tags || 'Tags' }}</span>
-                            <svg v-if="modal.tags" class="clear-icon" viewBox="0 0 24 24" @click.stop="clearAttribute('tags')">
-                                <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
-                            </svg>
-                        </button>
+                        <span class="attribute-btn-wrap">
+                            <button
+                                type="button"
+                                class="attribute-btn"
+                                :class="{ 'has-value': modal.tags, 'has-clear': modal.tags }"
+                                @click="toggleAttributeDropdown('tags')"
+                            >
+                                <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M20.59 13.41 11 3.83V2h-2v2.59l9.59 9.58-6.18 6.18L3.83 11H2v2h1.83l8.58 8.59a2 2 0 0 0 2.83 0l5.35-5.35a2 2 0 0 0 0-2.82zM14.41 20.17 6.24 12l4.17-4.17 8.17 8.17-4.17 4.17z"/>
+                                </svg>
+                                <span>{{ modal.tags || 'Tags' }}</span>
+                            </button>
+                            <button v-if="modal.tags" type="button" class="clear-btn" aria-label="Clear tags" title="Clear tags" @click="clearAttribute('tags')">
+                                <svg class="clear-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
+                                </svg>
+                            </button>
+                        </span>
                     </div>
 
                     <div v-if="modal.activeAttributeDropdown" class="attribute-dropdown">
