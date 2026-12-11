@@ -5,10 +5,12 @@ const { createCompletion } = require('./completion.js');
 const { createRouter } = require('./router.js');
 const { createSettingsDbAccessor } = require('./settings-db.js');
 const { serveStatic } = require('./static.js');
+const { createSyncService } = require('./sync.js');
 const { createTaskExecutor } = require('./taskwarrior.js');
 const { registerCompletionRoutes } = require('./routes/complete.js');
 const { registerFilterRoutes } = require('./routes/filters.js');
 const { registerSettingsRoutes } = require('./routes/settings.js');
+const { registerSyncRoutes } = require('./routes/sync.js');
 const { registerTaskRoutes } = require('./routes/task.js');
 const { registerTaskrcRoutes } = require('./routes/taskrc.js');
 
@@ -38,6 +40,9 @@ function createApp({
     taskrcPath = TASKRC_PATH_DEFAULT,
     settingsDbPath = SETTINGS_DB_PATH_DEFAULT,
     execTaskOverride,
+    // createSyncService options: { auto, debounceMs, intervalMs, configTtlMs, timers, now }.
+    // `auto: false` disables debounced and periodic syncs (tests); call app.sync.stop() to clear timers.
+    sync: syncOptions = {},
 } = {}) {
     const app = createRouter(serveStatic);
 
@@ -49,13 +54,17 @@ function createApp({
         execTaskOverride,
     });
     const { cachedCompletionLines, getCompletionSuggestions } = createCompletion(execTask);
+    const sync = createSyncService({ ...syncOptions, execTask });
+    sync.start();
 
-    registerTaskrcRoutes(app, { taskrcPath, taskdataPath });
+    registerTaskrcRoutes(app, { taskrcPath, taskdataPath, onTaskrcSaved: sync.invalidateConfig });
     registerSettingsRoutes(app, { ensureSettingsDb });
     registerFilterRoutes(app, { ensureSettingsDb });
     registerCompletionRoutes(app, { cachedCompletionLines, getCompletionSuggestions });
-    registerTaskRoutes(app, { execTask });
+    registerTaskRoutes(app, { execTask, afterTaskCommand: sync.afterTaskCommand });
+    registerSyncRoutes(app, { sync });
 
+    app.sync = sync;
     return app;
 }
 

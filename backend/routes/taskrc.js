@@ -4,7 +4,7 @@ const path = require('path');
 
 const { ensureTaskrcExists } = require('../taskwarrior.js');
 
-function registerTaskrcRoutes(app, { taskrcPath, taskdataPath }) {
+function registerTaskrcRoutes(app, { taskrcPath, taskdataPath, onTaskrcSaved = () => {} }) {
     // Retrieve the full taskrc as plain text
     app.get('/api/taskrc', async (_req, res) => {
         try {
@@ -32,6 +32,7 @@ function registerTaskrcRoutes(app, { taskrcPath, taskdataPath }) {
                 await fs.rm(tmpPath, { force: true }).catch(() => {});
             }
 
+            onTaskrcSaved();
             res.type('text/plain').send('OK');
         } catch (error) {
             res.status(500).type('text/plain').send(error.message);

@@ -8,7 +8,8 @@ This file is guidance for agentic coding agents working in this repository.
   - `server.js`: env defaults, `createApp()` wiring, entry point.
   - `router.js` (Fetch router + req/res helpers), `static.js` (serves `public/`),
     `taskwarrior.js` (execFile, `tokenizeShellArgs`, default taskrc),
-    `settings-db.js` (SQLite open/migrate/seed), `completion.js`.
+    `settings-db.js` (SQLite open/migrate/seed), `completion.js`,
+    `sync.js` (serialized `task sync`: manual, debounced after mutations, periodic).
   - `routes/*.js`: one `registerXRoutes(app, ctx)` per API area.
 - Static Vue 3 frontend in `public/` (no bundler; native ES modules):
   - `index.html` holds the in-DOM template; loads `vue.js` (global build) and
@@ -141,6 +142,8 @@ Frontend (`public/js/`):
   - Use `request(app)` from `tests/request.js` against the Fetch router returned by `createApp({...})`.
   - Prefer injecting `execTaskOverride` to avoid depending on a real `task`
     installation.
+  - `createApp()` starts background sync timers; pass `sync: { auto: false }`
+    (or fake `sync.timers`) and call `app.sync.stop()` so tests leave no timers.
   - Temporary directories use `fs.mkdtempSync(os.tmpdir())`.
 
 - UI tests:

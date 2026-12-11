@@ -29,7 +29,6 @@ FROM oven/bun:1.3.14-debian
 
 # Taskwarrior runtime dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    cron \
     libuuid1 \
     tzdata \
     && rm -rf /var/lib/apt/lists/*

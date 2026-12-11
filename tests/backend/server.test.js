@@ -9,7 +9,10 @@ const os = require('os');
 const path = require('path');
 const { request } = require('../request.js');
 
-const { createApp } = require('../../backend/server.js');
+const { createApp: createAppWithSyncTimers } = require('../../backend/server.js');
+
+// No background sync timers here; tests/backend/sync.test.js covers them with fake timers.
+const createApp = (options = {}) => createAppWithSyncTimers({ sync: { auto: false }, ...options });
 
 function tmpPath(prefix) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), `taskwarrior-web-${prefix}-`));
@@ -33,6 +36,7 @@ describe('Backend API (Bun fetch)', () => {
 
         const app = createApp({
             execTaskOverride: async () => ({ stdout: '', stderr: '' }),
+            sync: { auto: false },
         });
 
         const getRes = await request(app).get('/api/taskrc');

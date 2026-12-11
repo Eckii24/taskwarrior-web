@@ -1,6 +1,6 @@
 const { tokenizeShellArgs } = require('../taskwarrior.js');
 
-function registerTaskRoutes(app, { execTask }) {
+function registerTaskRoutes(app, { execTask, afterTaskCommand = () => {} }) {
     // Single endpoint to execute taskwarrior commands
     app.post('/api/task', async (req, res) => {
         try {
@@ -38,6 +38,7 @@ function registerTaskRoutes(app, { execTask }) {
 
             // Execute Taskwarrior using execFile for security.
             const { stdout, stderr } = await execTask(argsArray);
+            afterTaskCommand(argsArray);
 
             // If annotation is provided and this is an 'add' command, annotate the new task.
             if (typeof annotation === 'string' && annotation.trim()) {

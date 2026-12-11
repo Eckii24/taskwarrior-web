@@ -13,6 +13,7 @@ A simple web interface that wraps the taskwarrior CLI, allowing you to manage yo
 - ✅ **Custom report commands**: Execute any taskwarrior report command (list, next, pending, all, etc.)
 - ✅ **Task management**: View, add, edit, complete, and delete tasks
 - ✅ **Execute custom commands**: Advanced users can execute any taskwarrior command directly
+- ✅ **Automatic sync**: TaskChampion sync after changes, every 15 minutes, and on demand
 
 ## Architecture
 
@@ -153,6 +154,23 @@ For advanced operations, use the "Execute Custom Command" section:
 - `2 annotate 'Important note'` - Add annotation to task 2
 - `project:work done` - Mark all work tasks as done
 
+### Sync
+
+Configure TaskChampion sync in the taskrc (Settings), e.g. `sync.server.url`,
+`sync.server.client_id` and `sync.encryption_secret` (any non-empty `sync.*`
+setting counts as configured). The server then runs `task sync` itself, no cron
+job needed:
+
+- 30 seconds after the last change (`add`, `modify`, `done`, `delete`,
+  `annotate`, `undo`, ...) made through `POST /api/task`. The delay is longer
+  than the undo button, because Taskwarrior can only undo changes that are not
+  synced yet.
+- every 15 minutes,
+- when you press the sync button in the sidebar. Its tooltip shows the last
+  sync, e.g. `Sync — last: 11.12.2026 10:03 (ok)`.
+
+Syncs never run in parallel. The last result is kept in memory (lost on restart).
+
 ## API Endpoint
 
 The backend provides this primary command endpoint:
@@ -200,6 +218,21 @@ curl -X POST http://localhost:3000/api/task \
   -H "Content-Type: application/json" \
   -d '{"args": "1 done"}'
 ```
+
+### `GET /api/sync` / `POST /api/sync`
+
+`GET` returns the sync status; `POST` runs `task sync` now.
+
+```json
+{
+  "success": true,
+  "configured": true,
+  "lastSync": { "at": "2026-12-11T09:03:00.000Z", "success": true, "error": null, "trigger": "manual" }
+}
+```
+
+`trigger` is `auto` (after a change), `periodic` or `manual`. `POST` also returns
+`output` and `error` of `task sync`; `lastSync` is `null` until the first sync.
 
 ## CQRS Architecture
 
@@ -282,7 +315,8 @@ backend/
   taskwarrior.js     execFile wrapper, tokenizeShellArgs, default taskrc
   settings-db.js     SQLite settings DB (open, migrate, seed)
   completion.js      completion suggestions + report discovery
-  routes/            taskrc, settings, filters (+ builtin), complete/reports, task
+  sync.js            sync service: debounced/periodic/manual `task sync`
+  routes/            taskrc, settings, filters (+ builtin), complete/reports, task, sync
 public/
   index.html         in-DOM Vue template
   styles.css
