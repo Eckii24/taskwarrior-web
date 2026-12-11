@@ -2140,9 +2140,10 @@ textarea:disabled {
         padding: 8px 10px;
     }
 
+    /* Actions sit top-right; the title wraps beside them. */
     .task-card {
         display: grid;
-        grid-template-columns: 24px minmax(0, 1fr);
+        grid-template-columns: 24px minmax(0, 1fr) auto;
         gap: 8px 10px;
         padding: 13px 12px;
         align-items: start;
@@ -2150,7 +2151,7 @@ textarea:disabled {
 
     .task-check {
         grid-column: 1;
-        grid-row: 1 / span 2;
+        grid-row: 1;
         padding-top: 2px;
     }
 
@@ -2161,15 +2162,16 @@ textarea:disabled {
 
     .task-main {
         grid-column: 2;
+        grid-row: 1;
     }
 
     .task-actions {
-        grid-column: 2;
-        width: 100%;
-        margin: 2px 0 0;
+        grid-column: 3;
+        grid-row: 1;
+        margin: 0;
         flex-direction: row;
         justify-content: flex-end;
-        align-items: center;
+        align-items: flex-start;
     }
 
     .task-action-buttons {
@@ -2271,13 +2273,20 @@ textarea:disabled {
     }
 
     .task-card[role="button"] {
-        grid-template-columns: minmax(0, 1fr);
         cursor: pointer;
     }
 
-    .task-card[role="button"] .task-main,
-    .task-card[role="button"] .task-actions {
+    /* No checkbox column in multi-select mode and on planner cards. */
+    .task-card:not(:has(.task-check)) {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .task-card:not(:has(.task-check)) .task-main {
         grid-column: 1;
+    }
+
+    .task-card:not(:has(.task-check)) .task-actions {
+        grid-column: 2;
     }
 
     .settings-section .icon-btn.small {
