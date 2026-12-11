@@ -19,6 +19,15 @@ function isMutatingCommand(args) {
     return MUTATING_COMMANDS.has(command);
 }
 
+// Taskwarrior echoes TASKRC/TASKDATA/rc overrides on stderr; keep only the actual messages.
+function withoutOverrideNotices(text) {
+    return String(text || '')
+        .split('\n')
+        .filter((line) => !/^(TASKRC override:|TASKDATA override:|Configuration override )/.test(line.trim()))
+        .join('\n')
+        .trim();
+}
+
 function createSyncService({
     execTask,
     auto = true,
@@ -60,9 +69,9 @@ function createSyncService({
             try {
                 const { stdout, stderr } = await execTask(['sync']);
                 lastSync = { at: new Date(now()).toISOString(), success: true, error: null, trigger };
-                return { success: true, output: stdout || '', error: stderr || '' };
+                return { success: true, output: stdout || '', error: withoutOverrideNotices(stderr) };
             } catch (error) {
-                const message = String(error?.stderr || error?.message || 'Sync failed').trim() || 'Sync failed';
+                const message = withoutOverrideNotices(error?.stderr) || String(error?.message || '').trim() || 'Sync failed';
                 lastSync = { at: new Date(now()).toISOString(), success: false, error: message, trigger };
                 return { success: false, output: error?.stdout || '', error: message };
             }

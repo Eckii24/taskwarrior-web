@@ -99,7 +99,10 @@ describe('sync service', () => {
         const { app, syncCalls } = setup({
             syncImpl: async () => {
                 if (!fail) return { stdout: 'Success!\n', stderr: '' };
-                throw Object.assign(new Error('Command failed'), { stdout: '', stderr: 'Could not connect\n' });
+                throw Object.assign(new Error('Command failed'), {
+                    stdout: '',
+                    stderr: 'TASKRC override: /x/taskrc\nConfiguration override rc.confirmation=off\nCould not connect\n',
+                });
             },
         });
         try {
