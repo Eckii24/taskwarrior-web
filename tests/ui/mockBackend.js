@@ -254,6 +254,8 @@ function createMockBackend() {
             reschedule_field: 'due',
             planner_date_field: 'due',
             planner_days: 5,
+            planner_start: 'today',
+            planner_capacity: 0,
             completed_days: 30,
             nav_planner: true,
             nav_completed: true,

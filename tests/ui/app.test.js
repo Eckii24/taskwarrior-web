@@ -82,7 +82,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
     test('Planner shows urgency only in fixed Unplanned and writes noninteractive date mutations', async () => {
         const backend = createMockBackend();
-        backend.state.settings = { reschedule_field: 'due', planner_date_field: 'scheduled', planner_days: 7 };
+        backend.state.settings = { ...backend.state.settings, reschedule_field: 'due', planner_date_field: 'scheduled', planner_days: 7 };
         const seen = [];
         backend.state.beforeFetch = ({ pathname, method, init }) => {
             if (pathname === '/api/task' && method === 'POST') seen.push(JSON.parse(String(init.body)).args);
@@ -119,7 +119,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
     test('Planner headings remain outside independently scrolling task lists', async () => {
         const backend = createMockBackend();
-        backend.state.settings = { reschedule_field: 'due', planner_date_field: 'scheduled', planner_days: 5 };
+        backend.state.settings = { ...backend.state.settings, reschedule_field: 'due', planner_date_field: 'scheduled', planner_days: 5 };
         const { vm } = mountWithBackend(backend);
         await flushPromises(vm, 6);
         const today = vm.plannerDates()[0];
@@ -152,7 +152,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
     test('Planner highlights active drop targets and uses a compact ghost for Unplanned tasks', async () => {
         const backend = createMockBackend();
-        backend.state.settings = { reschedule_field: 'due', planner_date_field: 'scheduled', planner_days: 5 };
+        backend.state.settings = { ...backend.state.settings, reschedule_field: 'due', planner_date_field: 'scheduled', planner_days: 5 };
         const { vm } = mountWithBackend(backend);
         await flushPromises(vm, 6);
         const [today, tomorrow] = vm.plannerDates();
@@ -222,7 +222,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
     test('Planner renders urgency-sorted before-today tasks only when present', async () => {
         const backend = createMockBackend();
-        backend.state.settings = { reschedule_field: 'due', planner_date_field: 'scheduled', planner_days: 5 };
+        backend.state.settings = { ...backend.state.settings, reschedule_field: 'due', planner_date_field: 'scheduled', planner_days: 5 };
         const { vm } = mountWithBackend(backend);
         await flushPromises(vm, 6);
         const dates = vm.plannerDates();
@@ -365,7 +365,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
     test('Planner cards reuse task cards and use the global reschedule UI', async () => {
         const backend = createMockBackend();
-        backend.state.settings = { reschedule_field: 'due,scheduled,wait', planner_date_field: 'due', planner_days: 5 };
+        backend.state.settings = { ...backend.state.settings, reschedule_field: 'due,scheduled,wait', planner_date_field: 'due', planner_days: 5 };
         const description = 'A deliberately long Planner task description that exceeds fifty characters for display';
         const { vm } = mountWithBackend(backend);
         await flushPromises(vm, 6);

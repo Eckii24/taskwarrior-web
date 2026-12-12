@@ -2,7 +2,8 @@
 
 import * as TaskColors from '../lib/task-colors.js';
 
-// Mirrors backend/app-settings.js (the backend validates and normalizes).
+// Defaults until the first GET /api/settings answers. The backend (app-settings.js)
+// validates, normalizes and always sends every key; only the defaults live here.
 const DEFAULT_APP_SETTINGS = {
     reschedule_field: ['due'],
     planner_date_field: 'scheduled',
@@ -15,23 +16,13 @@ const DEFAULT_APP_SETTINGS = {
     nav_projects: true,
 };
 
+// reschedule_field arrives as a comma separated string and is edited as a list.
 function normalizeAppSettings(raw = {}) {
-    const fields = String(raw.reschedule_field || 'due')
-        .split(',')
-        .map((value) => String(value).trim() === 'schedule' ? 'scheduled' : String(value).trim())
-        .filter(Boolean);
-    // Fallbacks for keys an older backend does not send keep its behavior.
-    const plannerField = String(raw.planner_date_field || fields[0] || 'due').trim();
+    const fields = String(raw.reschedule_field || '').split(',').map((value) => value.trim()).filter(Boolean);
     return {
-        reschedule_field: fields.length > 0 ? fields : ['due'],
-        planner_date_field: plannerField === 'schedule' ? 'scheduled' : plannerField,
-        planner_days: Number(raw.planner_days) === 7 ? 7 : 5,
-        planner_start: raw.planner_start === 'monday' ? 'monday' : 'today',
-        planner_capacity: [3, 4, 5, 6, 8, 10].includes(Number(raw.planner_capacity)) ? Number(raw.planner_capacity) : 0,
-        completed_days: [7, 30, 90].includes(Number(raw.completed_days)) ? Number(raw.completed_days) : 30,
-        nav_planner: raw.nav_planner !== false,
-        nav_completed: raw.nav_completed !== false,
-        nav_projects: raw.nav_projects !== false,
+        ...DEFAULT_APP_SETTINGS,
+        ...raw,
+        reschedule_field: fields.length > 0 ? fields : DEFAULT_APP_SETTINGS.reschedule_field,
     };
 }
 
