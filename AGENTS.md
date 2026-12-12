@@ -8,17 +8,36 @@ This file is guidance for agentic coding agents working in this repository.
   - `server.js`: env defaults, `createApp()` wiring, entry point.
   - `router.js` (Fetch router + req/res helpers), `static.js` (serves `public/`),
     `taskwarrior.js` (execFile, `tokenizeShellArgs`, default taskrc),
-    `settings-db.js` (SQLite open/migrate/seed), `completion.js`,
+    `settings-db.js` (SQLite open/migrate/seed), `app-settings.js` (schema for the
+    `app_settings` key/value rows), `completion.js`,
     `sync.js` (serialized `task sync`: manual, debounced after mutations, periodic).
-  - `routes/*.js`: one `registerXRoutes(app, ctx)` per API area.
+  - `routes/*.js`: one `registerXRoutes(app, ctx)` per API area (task, filters,
+    settings, projects, completion, sync, taskrc).
 - Static Vue 3 frontend in `public/` (no bundler; native ES modules):
   - `index.html` holds the in-DOM template; loads `vue.js` (global build) and
     `js/main.js` as `<script type="module">`.
   - `js/app.js` composes `js/features/*.js` (option fragments
     `createXFeature(services) -> { data, computed, watch, methods }`, merged by
     `js/lib/compose-features.js`, duplicate keys throw) and `js/components/*.js`.
+  - `js/views/view-types.js`: registry of main view types (builtin, filter, search,
+    planner, completed, project): title, query, loader, grouping, availability, URL.
   - `js/api/` (TaskApiClient), `js/services/` (query/command), `js/lib/` (pure helpers).
   - `js/index.js` re-exports the public API used by tests.
+
+## Extending
+
+- New main view: add a definition to `js/views/view-types.js` (and its URL keys to
+  `URL_KEYS`), a `selectX()` wrapper calling `selectView()`, and a nav entry. Do not
+  branch on `selectedView.type` elsewhere; ask the registry (`viewTypeOf(view)`).
+- New app setting: add it to `backend/app-settings.js` (default, parse, serialize) and
+  to `DEFAULT_APP_SETTINGS`/`normalizeAppSettings` in `js/features/settings.js`, then a
+  row in the settings page. `PUT /api/settings` accepts partial updates.
+- Single-task commands: use `runTaskCommand(uuid, { run, status, success, failure })`
+  (busy state, optimistic status, toasts, refresh) instead of hand-rolled flows.
+- List rendering: `<task-card>` (main list), `<planner-task-card>`, `<project-tree-node>`;
+  components read shared state through `$root`.
+- After any change to tasks call `refreshCurrentPanel()`; it keeps the list in place
+  and refreshes the project counts.
 - Bun tests live in `tests/`:
   - Backend: `tests/backend/*.test.js` (Bun Fetch harness).
   - UI: `tests/ui/*.test.js` (jsdom preload; `tests/setup.js` sets `globalThis.Vue`;
@@ -38,7 +57,7 @@ This file is guidance for agentic coding agents working in this repository.
 
 ### Build
 
-- No build step (static frontend, no bundler); ensure deps installed: `npm install`.
+- No build step (static frontend, no bundler); ensure deps installed: `bun install`.
 
 ### Lint
 
@@ -147,12 +166,12 @@ Frontend (`public/js/`):
   - Temporary directories use `fs.mkdtempSync(os.tmpdir())`.
 
 - UI tests:
-  - Use jsdom (`jest-environment-jsdom` by default).
+  - jsdom is set up by the `tests/setup.js` preload; fetch is faked by `tests/ui/mockBackend.js`.
   - Load `public/index.html` into `document.documentElement.innerHTML`.
   - Mount via `TaskwarriorWeb.mountTaskwarriorApp({ fetchImpl })`.
   - Use fake timers (`jest.useFakeTimers()`) and a small `flushPromises` helper.
 
 ## When Making Changes
 
-- Prefer minimal, localized changes; update/add Jest tests when changing behavior.
+- Prefer minimal, localized changes; update/add Bun tests when changing behavior.
 - Don’t add new tooling (ESLint/Prettier/build pipeline) unless explicitly asked.
