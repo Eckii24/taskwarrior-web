@@ -80,7 +80,7 @@ export const taskRescheduleControl = {
             <Teleport to="body">
                 <div v-if="isOpen" class="reschedule-pop reschedule-pop-teleported" :style="popoverStyle" @click.stop>
                     <div class="reschedule-header-row">
-                        <div class="reschedule-title">Date</div>
+                        <div class="reschedule-title">{{ root.reschedule.planner ? 'Plan' : 'Date' }}</div>
                         <button class="btn small" type="button" @click="root.reschedule.showFieldPicker = !root.reschedule.showFieldPicker">{{ root.rescheduleFieldLabelForClear() }}</button>
                     </div>
                     <div v-if="root.reschedule.showFieldPicker" class="settings-multi-chip">
@@ -88,6 +88,9 @@ export const taskRescheduleControl = {
                         <label class="settings-chip" :class="{ active: root.isRescheduleFieldSelected('scheduled', { preferReschedule: true }) }"><input type="checkbox" :checked="root.isRescheduleFieldSelected('scheduled', { preferReschedule: true })" @change="root.toggleRescheduleField('scheduled', { preferReschedule: true })"><span>scheduled</span></label>
                         <label class="settings-chip" :class="{ active: root.isRescheduleFieldSelected('wait', { preferReschedule: true }) }"><input type="checkbox" :checked="root.isRescheduleFieldSelected('wait', { preferReschedule: true })" @change="root.toggleRescheduleField('wait', { preferReschedule: true })"><span>wait</span></label>
                         <label class="settings-chip" :class="{ active: root.isRescheduleFieldSelected('until', { preferReschedule: true }) }"><input type="checkbox" :checked="root.isRescheduleFieldSelected('until', { preferReschedule: true })" @change="root.toggleRescheduleField('until', { preferReschedule: true })"><span>until</span></label>
+                    </div>
+                    <div v-if="root.reschedule.planner" class="plan-choices" role="group" aria-label="Plan for">
+                        <button v-for="choice in root.plannerPlanChoices()" :key="choice.date" type="button" class="btn small plan-choice" :disabled="disabled" @click="root.planFromPopover(taskUuid, choice.date)">{{ choice.label }}</button>
                     </div>
                     <reschedule-toolbar
                         :calendar-value="root.reschedule.custom"

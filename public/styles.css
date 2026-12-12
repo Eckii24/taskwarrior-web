@@ -2468,7 +2468,7 @@ textarea:disabled {
 .planner-plan-picker { font-size: .85rem; color: var(--muted); }
 .planner-plan-picker input { margin-left: 4px; }
 .planner-date-strip, .planner-mobile-content { display: none; }
-.planner-columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(118px, 1fr); gap: 10px; min-height: 0; overflow-x: auto; overflow-y: hidden; }
+.planner-columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); gap: 10px; min-height: 0; overflow-x: auto; overflow-y: hidden; }
 .planner-day-column, .planner-unplanned { min-height: 130px; border: 1px dashed var(--line); border-radius: var(--radius); padding: 10px; background: rgba(49, 50, 68, .35); }
 .planner-day-column, .planner-unplanned, .planner-mobile-day { display: flex; flex-direction: column; min-height: 0; transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease; }
 .planner-day-column.planner-drop-target, .planner-mobile-day.planner-drop-target, .planner-unplanned.planner-drop-target { border-color: var(--accent); background: rgba(203, 166, 247, .16); box-shadow: inset 0 0 0 1px rgba(203, 166, 247, .3); }
@@ -2481,10 +2481,14 @@ textarea:disabled {
 .planner-drag-preview .urgency { display: none; }
 /* Narrow day columns: actions wrap below the title instead of squeezing it. */
 .planner-card.task-card { align-items: stretch; flex-wrap: wrap; padding: 10px; }
-.planner-card .task-main { flex: 1 1 96px; }
+.planner-card .task-main { flex: 1 1 0; min-width: 0; }
 .planner-card .task-desc { align-items: baseline; }
 .planner-card-description { display: -webkit-box; flex: 1 0 100%; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
 .planner-card .task-actions { justify-content: flex-start; }
+/* Narrow day columns: title on its own row, checkbox and actions below it. */
+.planner-columns .planner-card .task-main { flex: 1 0 100%; }
+.planner-columns .planner-card .task-check { order: 1; align-self: center; }
+.planner-columns .planner-card .task-actions { order: 2; flex: 1 0 auto; justify-content: flex-end; }
 @media (min-width: 900px) {
     .planner-view { height: calc(100svh - var(--topbar-h) - 60px); }
 
@@ -2795,4 +2799,145 @@ button.project-toggle:hover {
 .reschedule-custom .schedule-btn {
     width: 44px;
     height: 44px;
+}
+
+/* Planner: range navigation, day states, deadlines, backlog filter */
+.planner-range {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.planner-range-label {
+    min-width: 150px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.planner-carry-over {
+    border-color: rgba(243, 139, 168, 0.45);
+    color: var(--danger);
+}
+
+.planner-day-column > header strong {
+    flex: 1 1 auto;
+}
+
+.planner-day-meta {
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.planner-day-column.planner-today {
+    border-style: solid;
+    border-color: rgba(203, 166, 247, 0.55);
+    background: rgba(203, 166, 247, 0.07);
+}
+
+.planner-day-column.planner-today > header strong {
+    color: var(--accent);
+}
+
+.planner-day-column.planner-past {
+    opacity: 0.75;
+}
+
+.planner-day-column.planner-weekend:not(.planner-today) {
+    background: rgba(49, 50, 68, 0.18);
+}
+
+.planner-overloaded .planner-day-meta,
+.planner-date-tab.overloaded .planner-tab-count {
+    color: var(--danger);
+}
+
+.planner-day-column.planner-overloaded {
+    border-color: rgba(243, 139, 168, 0.5);
+}
+
+.planner-drop-hint {
+    margin-top: 4px;
+    padding: 14px 8px;
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    color: var(--muted);
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+.planner-card-description {
+    overflow-wrap: break-word;
+}
+
+.planner-card .task-check {
+    flex: 0 0 auto;
+    margin-right: 6px;
+}
+
+.meta-deadline .meta-text,
+.meta-planned .meta-text,
+.meta-estimate .meta-text {
+    font-size: 0.8rem;
+}
+
+.meta-deadline.late .meta-text,
+.meta-deadline.late .meta-icon {
+    color: var(--danger);
+}
+
+.planner-tab-count {
+    margin-left: 4px;
+    color: var(--muted);
+    font-size: 0.78rem;
+}
+
+.planner-date-tab.today:not(.active) {
+    border-color: rgba(203, 166, 247, 0.4);
+}
+
+.planner-backlog-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 10px;
+}
+
+.planner-backlog-header h2 {
+    flex: 1 0 auto;
+    margin: 0;
+    padding: 0;
+    font-size: 1rem;
+}
+
+.planner-backlog-filter {
+    flex: 1 1 160px;
+    max-width: 280px;
+    min-width: 140px;
+    margin: 0;
+}
+
+.planner-backlog-sort {
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+}
+
+.plan-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+@media (max-width: 640px) {
+    /* Optional Earlier/Later sections around the selected day, which takes the rest. */
+    .planner-mobile-content { display: flex; flex-direction: column; }
+    .planner-mobile-day { flex: 1 1 auto; }
+    .planner-range-label { min-width: 0; }
+    .planner-mobile-later > .planner-task-list { max-height: 24vh; }
 }

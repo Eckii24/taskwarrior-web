@@ -57,7 +57,7 @@ export function createGesturesFeature() {
             // Only pending list cards swipe; controls inside the card keep their own touch behavior.
             startCardSwipe(event, point) {
                 this.cardSwipe = null;
-                if (this.mainMode !== 'tasks' || this.multiSelectMode || this.drawerOpen) return;
+                if (!['tasks', 'planner'].includes(this.mainMode) || this.multiSelectMode || this.drawerOpen) return;
                 const target = event?.target;
                 if (!target || typeof target.closest !== 'function') return;
                 if (target.closest('button, input, label, a, .reschedule')) return;

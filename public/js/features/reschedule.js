@@ -28,12 +28,15 @@ export function createRescheduleFeature({ commandService }) {
                     return;
                 }
 
+                // In the planner, dates go to the planner field and the popover offers its days.
+                const inPlanner = this.mainMode === 'planner';
                 this.reschedule = {
                     open: true,
                     taskUuid: uuid,
                     custom: '',
-                    fields: this.rescheduleFieldNames(),
+                    fields: inPlanner ? [this.plannerFieldName()] : this.rescheduleFieldNames(),
                     showFieldPicker: false,
+                    planner: inPlanner,
                 };
             },
 

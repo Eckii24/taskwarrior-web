@@ -1,4 +1,8 @@
-// Planner view: day columns, drag-and-drop planning by date field.
+// Planner view: a week (or rolling range) of day columns planned by one date field
+// (default `scheduled`; `due` then shows as a deadline), Earlier/Later buckets,
+// a filterable backlog, drag-and-drop and tap-to-plan.
+
+import { addDays, dateKey, filterBacklog, formatMinutes, isWeekend, parseDurationMinutes, plannerRange, sortBacklog } from '../lib/planner.js';
 
 export function createPlannerFeature({ queryService, commandService }) {
     return {
@@ -8,12 +12,22 @@ export function createPlannerFeature({ queryService, commandService }) {
                     tasks: [],
                     selectedDate: '',
                     beforeTodayExpanded: false,
+                    laterExpanded: false,
+                    // Pages (weeks or ranges) away from the current one.
+                    offset: 0,
+                    backlogQuery: '',
+                    backlogSort: 'urgency',
                     draggedUuid: null,
                     dragSource: null,
                     dragTarget: null,
                     loading: false,
                 },
             };
+        },
+        watch: {
+            'planner.selectedDate'() {
+                this.scrollPlannerTabIntoView();
+            },
         },
         methods: {
             selectPlanner() {
@@ -25,17 +39,36 @@ export function createPlannerFeature({ queryService, commandService }) {
                 return field === 'schedule' ? 'scheduled' : field;
             },
 
+            plannerTodayKey() {
+                return dateKey(new Date());
+            },
+
             plannerDates() {
-                const count = Number(this.settingsAppLoaded?.planner_days) === 7 ? 7 : 5;
-                const dates = [];
-                const start = new Date();
-                start.setHours(12, 0, 0, 0);
-                for (let index = 0; index < count; index++) {
-                    const date = new Date(start);
-                    date.setDate(start.getDate() + index);
-                    dates.push(this.localDateKey(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`));
-                }
-                return dates;
+                return plannerRange({
+                    start: this.settingsAppLoaded?.planner_start === 'monday' ? 'monday' : 'today',
+                    days: Number(this.settingsAppLoaded?.planner_days) === 7 ? 7 : 5,
+                    offset: this.planner.offset,
+                    today: this.plannerTodayKey(),
+                });
+            },
+
+            shiftPlannerRange(delta) {
+                this.planner.offset += delta;
+                this.planner.selectedDate = this.plannerDates()[0];
+                // On the current page, open today on mobile.
+                if (this.planner.offset === 0 && this.plannerDates().includes(this.plannerTodayKey())) this.planner.selectedDate = this.plannerTodayKey();
+            },
+
+            resetPlannerRange() {
+                this.shiftPlannerRange(-this.planner.offset);
+            },
+
+            plannerRangeLabel() {
+                const dates = this.plannerDates();
+                const format = (key, options) => new Date(`${key}T12:00:00`).toLocaleDateString(undefined, options);
+                const range = `${format(dates[0], { day: 'numeric', month: 'short' })} – ${format(dates.at(-1), { day: 'numeric', month: 'short' })}`;
+                if (this.planner.offset === 0) return this.settingsAppLoaded?.planner_start === 'monday' ? `This week · ${range}` : range;
+                return range;
             },
 
             sortPlannerTasks(tasks) {
@@ -48,23 +81,113 @@ export function createPlannerFeature({ queryService, commandService }) {
                 return `${characters.slice(0, 50).join('').trimEnd()}…`;
             },
 
+            plannerDateOf(task) {
+                return this.localDateKey(task?.[this.plannerFieldName()]);
+            },
+
+            // Before the first visible day ("Before today" when the range starts today).
             beforeTodayPlannerTasks() {
-                const field = this.plannerFieldName();
-                const today = this.plannerDates()[0] || '';
+                const first = this.plannerDates()[0] || '';
                 return this.sortPlannerTasks(this.planner.tasks.filter((task) => {
-                    const date = this.localDateKey(task?.[field]);
-                    return date && date < today;
+                    const date = this.plannerDateOf(task);
+                    return date && date < first;
                 }));
             },
 
+            earlierPlannerLabel() {
+                return this.plannerDates()[0] === this.plannerTodayKey() ? 'Before today' : 'Earlier';
+            },
+
+            // After the last visible day, soonest first.
+            laterPlannerTasks() {
+                const last = this.plannerDates().at(-1) || '';
+                return this.planner.tasks
+                    .filter((task) => this.plannerDateOf(task) > last)
+                    .sort((a, b) => this.plannerDateOf(a).localeCompare(this.plannerDateOf(b)) || this.getTaskUrgency(b) - this.getTaskUrgency(a));
+            },
+
+            // Planned before today, wherever they are shown: candidates for carrying over.
+            overduePlannerTasks() {
+                const today = this.plannerTodayKey();
+                return this.planner.tasks.filter((task) => {
+                    const date = this.plannerDateOf(task);
+                    return date && date < today;
+                });
+            },
+
+            async carryOverOverdueTasks() {
+                const uuids = this.overduePlannerTasks().map((task) => task.uuid);
+                if (uuids.length) await this.planTasksOnDate(uuids, this.plannerTodayKey());
+            },
+
             plannerTasksForDate(date) {
-                const field = this.plannerFieldName();
-                return this.sortPlannerTasks(this.planner.tasks.filter((task) => this.localDateKey(task?.[field]) === date));
+                return this.sortPlannerTasks(this.planner.tasks.filter((task) => this.plannerDateOf(task) === date));
+            },
+
+            // Count, estimate sum (UDA `estimate`) and state of one day.
+            plannerDayInfo(date) {
+                const tasks = this.plannerTasksForDate(date);
+                const minutes = tasks.reduce((sum, task) => sum + parseDurationMinutes(task?.estimate), 0);
+                const capacity = Number(this.settingsAppLoaded?.planner_capacity) || 0;
+                const today = this.plannerTodayKey();
+                return {
+                    count: tasks.length,
+                    estimate: minutes ? formatMinutes(minutes) : '',
+                    overloaded: capacity > 0 && tasks.length > capacity,
+                    isToday: date === today,
+                    isPast: date < today,
+                    isWeekend: isWeekend(date),
+                };
+            },
+
+            plannerDayLabel(date) {
+                const info = this.plannerDayInfo(date);
+                const parts = [`${info.count} ${info.count === 1 ? 'task' : 'tasks'}`];
+                if (info.estimate) parts.push(info.estimate);
+                if (info.overloaded) parts.push('over limit');
+                return parts.join(' · ');
+            },
+
+            // Deadline shown on a card when planning by another field; late when it lies
+            // before the planned day (or is already past).
+            plannerDeadline(task) {
+                if (this.plannerFieldName() === 'due' || !task?.due) return null;
+                const due = this.localDateKey(task.due);
+                const planned = this.plannerDateOf(task);
+                return {
+                    text: this.relativeDate(task.due).text,
+                    late: Boolean(due && ((planned && due < planned) || due < this.plannerTodayKey())),
+                };
             },
 
             unplannedPlannerTasks() {
                 const field = this.plannerFieldName();
-                return this.sortPlannerTasks(this.planner.tasks.filter((task) => !String(task?.[field] || '').trim()));
+                const unplanned = this.planner.tasks.filter((task) => !String(task?.[field] || '').trim());
+                return sortBacklog(filterBacklog(unplanned, this.planner.backlogQuery), this.planner.backlogSort, (task) => this.getTaskUrgency(task));
+            },
+
+            unplannedPlannerCount() {
+                const field = this.plannerFieldName();
+                return this.planner.tasks.filter((task) => !String(task?.[field] || '').trim()).length;
+            },
+
+            // Quick "plan for" choices in the reschedule popover while in the planner.
+            plannerPlanChoices() {
+                const today = this.plannerTodayKey();
+                return Array.from({ length: 7 }, (_, index) => {
+                    const date = addDays(today, index);
+                    const label = index === 0 ? 'Today' : index === 1 ? 'Tomorrow'
+                        : new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' });
+                    return { date, label };
+                });
+            },
+
+            // Keep the selected day visible in the mobile date strip.
+            scrollPlannerTabIntoView() {
+                this.$nextTick(() => {
+                    const tab = document.querySelector('.planner-date-tab.active');
+                    if (typeof tab?.scrollIntoView === 'function') tab.scrollIntoView({ block: 'nearest', inline: 'center' });
+                });
             },
 
             formatPlannerDate(date) {
@@ -85,7 +208,9 @@ export function createPlannerFeature({ queryService, commandService }) {
                     this.tasks = this.planner.tasks;
                     this.pruneSelectedTasks();
                     const dates = this.plannerDates();
-                    if (!dates.includes(this.planner.selectedDate)) this.planner.selectedDate = dates[0] || '';
+                    if (!dates.includes(this.planner.selectedDate)) {
+                        this.planner.selectedDate = dates.includes(this.plannerTodayKey()) ? this.plannerTodayKey() : dates[0] || '';
+                    }
                 } catch (error) {
                     if (!this.isCurrentTaskLoad(requestId)) return;
                     this.planner.tasks = [];
@@ -160,7 +285,7 @@ export function createPlannerFeature({ queryService, commandService }) {
                     return;
                 }
                 this.showUndoToast(`Planned ${taskIds.length} task${taskIds.length === 1 ? '' : 's'}`);
-                await this.loadPlanner();
+                await this.refreshCurrentPanel();
             },
 
             async unplanTasks(uuids) {
@@ -172,7 +297,12 @@ export function createPlannerFeature({ queryService, commandService }) {
                     return;
                 }
                 this.showUndoToast(`Unplanned ${taskIds.length} task${taskIds.length === 1 ? '' : 's'}`);
-                await this.loadPlanner();
+                await this.refreshCurrentPanel();
+            },
+
+            async planFromPopover(taskUuid, date) {
+                this.closeReschedule();
+                await this.planTasksOnDate([taskUuid], date);
             },
 
             async planSelectedOnDate(date) {

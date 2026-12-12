@@ -135,7 +135,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const unplanned = document.querySelector('.planner-unplanned');
         const mobileDay = document.querySelector('.planner-mobile-day');
         for (const section of [desktopDay, unplanned, mobileDay]) {
-            expect(section.children[0].matches('header, h2')).toBe(true);
+            expect(section.children[0].matches('header, h2, .planner-backlog-header')).toBe(true);
             expect(section.children[1].classList.contains('planner-task-list')).toBe(true);
             expect(section.children[1].querySelector('.planner-card')).toBeTruthy();
         }
@@ -257,6 +257,112 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(document.querySelector('.planner-mobile-before-today')).toBeFalsy();
     });
 
+    test('Planner shows a week from Monday with Later, carry-over, day load and deadlines', async () => {
+        const backend = createMockBackend();
+        backend.state.settings = { ...backend.state.settings, planner_date_field: 'scheduled', planner_days: 7, planner_start: 'monday', planner_capacity: 3 };
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+        const { addDays } = require('../../public/js/lib/planner.js');
+        const today = vm.plannerTodayKey();
+        const week = vm.plannerDates();
+        expect(week).toHaveLength(7);
+        expect(new Date(`${week[0]}T12:00:00`).getDay()).toBe(1);
+        expect(week).toContain(today);
+        const later = addDays(week[6], 3);
+        const overdue = addDays(today, -10);
+        backend.state.tasks.push(
+            { uuid: 'd1', description: 'One', status: 'pending', urgency: 4, scheduled: today, estimate: 'PT1H' },
+            { uuid: 'd2', description: 'Two', status: 'pending', urgency: 3, scheduled: today, estimate: 'PT30M', due: addDays(today, -1) },
+            { uuid: 'd3', description: 'Three', status: 'pending', urgency: 2, scheduled: today },
+            { uuid: 'd4', description: 'Four', status: 'pending', urgency: 1, scheduled: today, due: addDays(today, 2) },
+            { uuid: 'late', description: 'Far away', status: 'pending', urgency: 1, scheduled: later },
+            { uuid: 'old', description: 'Forgotten', status: 'pending', urgency: 1, scheduled: overdue },
+        );
+
+        await vm.selectPlanner();
+        await flushPromises(vm, 6);
+
+        // Tasks after the range are no longer invisible.
+        expect(vm.laterPlannerTasks().map((task) => task.uuid)).toEqual(['late']);
+        expect(document.querySelector('.planner-later .meta-planned')).toBeTruthy();
+        expect(vm.beforeTodayPlannerTasks().map((task) => task.uuid)).toEqual(['old']);
+
+        const todayColumn = document.querySelector('.planner-day-column.planner-today');
+        expect(todayColumn.classList.contains('planner-overloaded')).toBe(true);
+        expect(todayColumn.querySelector('.planner-day-meta').textContent).toBe('4 tasks · 1h 30m · over limit');
+        const deadline = (uuid) => todayColumn.querySelector(`[data-task-uuid="${uuid}"] .meta-deadline`);
+        expect(deadline('d2').classList.contains('late')).toBe(true);
+        expect(deadline('d4').classList.contains('late')).toBe(false);
+        expect(deadline('d1')).toBeNull();
+        expect(document.querySelector('.planner-day-column:not(.planner-today):not(.planner-before-today):not(.planner-later) .planner-drop-hint').textContent).toBe('Drop tasks here');
+
+        // Paging moves by a week and back.
+        document.querySelector('[aria-label="Next range"]').click();
+        await flushPromises(vm, 2);
+        expect(vm.plannerDates()[0]).toBe(addDays(week[0], 7));
+        expect(vm.earlierPlannerLabel()).toBe('Earlier');
+        Array.from(document.querySelectorAll('.planner-range button')).find((btn) => btn.textContent.trim() === 'Today').click();
+        await flushPromises(vm, 2);
+        expect(vm.plannerDates()).toEqual(week);
+
+        // Carry over everything planned before today.
+        const carry = document.querySelector('.planner-carry-over');
+        expect(carry.textContent.trim()).toBe(`Move ${vm.overduePlannerTasks().length} overdue to today`);
+        carry.click();
+        await flushPromises(vm, 8);
+        expect(backend.state.tasks.find((task) => task.uuid === 'old').scheduled).toBe(today);
+        expect(document.querySelector('.planner-carry-over')).toBeNull();
+    });
+
+    test('Planner plans from the popover, completes cards and filters the backlog', async () => {
+        const backend = createMockBackend();
+        backend.state.settings = { ...backend.state.settings, reschedule_field: 'due', planner_date_field: 'scheduled', planner_days: 5, planner_start: 'today' };
+        backend.state.tasks.push(
+            { uuid: 'b1', description: 'Water plants', status: 'pending', urgency: 1, project: 'Home.Garden' },
+            { uuid: 'b2', description: 'Write report', status: 'pending', urgency: 5, project: 'Work', due: '20991231T000000Z' },
+            { uuid: 'b3', description: 'Call bank', status: 'pending', urgency: 3, tags: ['phone'] },
+        );
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+        await vm.selectPlanner();
+        await flushPromises(vm, 6);
+
+        const backlog = () => Array.from(document.querySelectorAll('.planner-unplanned .task-desc-text')).map((el) => el.textContent);
+        expect(backlog()).toEqual(['Write report', 'Call bank', 'Water plants']);
+        expect(document.querySelector('.planner-backlog-header .planner-day-meta').textContent).toBe('3');
+        vm.planner.backlogQuery = '+phone';
+        await flushPromises(vm, 1);
+        expect(backlog()).toEqual(['Call bank']);
+        vm.planner.backlogQuery = 'nothing-like-this';
+        await flushPromises(vm, 1);
+        expect(document.querySelector('.planner-unplanned .empty-state').textContent).toBe('No unplanned tasks match the filter.');
+        vm.planner.backlogQuery = '';
+        vm.planner.backlogSort = 'project';
+        await flushPromises(vm, 1);
+        expect(backlog()).toEqual(['Water plants', 'Write report', 'Call bank']);
+
+        // The calendar button plans by the planner field (scheduled), not the reschedule attribute (due).
+        document.querySelector('.planner-unplanned [data-task-uuid="b1"] .reschedule button').click();
+        await flushPromises(vm, 2);
+        const choices = Array.from(document.querySelectorAll('.reschedule-pop-teleported .plan-choice'));
+        expect(choices.map((btn) => btn.textContent.trim()).slice(0, 2)).toEqual(['Today', 'Tomorrow']);
+        expect(choices).toHaveLength(7);
+        choices[1].click();
+        await flushPromises(vm, 8);
+        const { addDays } = require('../../public/js/lib/planner.js');
+        expect(backend.state.tasks.find((task) => task.uuid === 'b1')).toMatchObject({ scheduled: addDays(vm.plannerTodayKey(), 1) });
+        expect(backend.state.tasks.find((task) => task.uuid === 'b1').due).toBeUndefined();
+        expect(vm.reschedule.open).toBe(false);
+
+        // Cards in the planner can be completed directly.
+        const checkbox = document.querySelector('.planner-card[data-task-uuid="b3"] .task-check input');
+        checkbox.checked = true;
+        checkbox.dispatchEvent(new Event('change'));
+        await flushPromises(vm, 8);
+        expect(backend.state.tasks.find((task) => task.uuid === 'b3').status).toBe('completed');
+        expect(document.querySelector('.planner-card[data-task-uuid="b3"]')).toBeNull();
+    });
+
     test('Planner cards reuse task cards and use the global reschedule UI', async () => {
         const backend = createMockBackend();
         backend.state.settings = { reschedule_field: 'due,scheduled,wait', planner_date_field: 'due', planner_days: 5 };
@@ -292,13 +398,13 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const popover = document.body.querySelector('.reschedule-pop-teleported');
         expect(popover).toBeTruthy();
         expect(card.contains(popover)).toBe(false);
-        expect(popover.textContent).toContain('Due/Scheduled/Wait');
+        // In the planner the popover changes the planner field, not the reschedule attributes.
+        expect(vm.reschedule.fields).toEqual(['due']);
+        expect(popover.querySelector('.reschedule-title').textContent).toBe('Plan');
+        expect(popover.querySelector('.reschedule-header-row button').textContent.trim()).toBe('Due');
+        expect(Array.from(popover.querySelectorAll('.plan-choice')).slice(0, 2).map((chip) => chip.textContent.trim())).toEqual(['Today', 'Tomorrow']);
         expect(Array.from(popover.querySelectorAll('.reschedule-toolbar [aria-label]')).map((control) => control.getAttribute('aria-label'))).toEqual(['Today', 'Tomorrow', 'Next week', 'Calendar', 'Clear']);
         expect(popover.querySelector('[aria-label="Set"]')).toBeTruthy();
-        popover.querySelector('.reschedule-header-row button').click();
-        await flushPromises(vm, 1);
-        expect(Array.from(popover.querySelectorAll('.settings-chip')).map((chip) => chip.textContent)).toEqual(['due', 'scheduled', 'wait', 'until']);
-        expect(Array.from(popover.querySelectorAll('input[type="checkbox"]')).slice(0, 3).every((input) => input.checked)).toBe(true);
 
         trigger.click();
         card.click();

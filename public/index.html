@@ -481,37 +481,104 @@
                 <div v-else-if="mainMode === 'planner'" class="planner-view">
                     <div class="planner-heading-row">
                         <div class="tasks-heading">Planner</div>
+                        <div class="planner-range" role="group" aria-label="Planner range">
+                            <button class="icon-btn small" type="button" aria-label="Previous range" title="Previous" @click="shiftPlannerRange(-1)">
+                                <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15 6l-6 6 6 6 1.4-1.4-4.6-4.6 4.6-4.6z"/></svg>
+                            </button>
+                            <span class="planner-range-label" aria-live="polite">{{ plannerRangeLabel() }}</span>
+                            <button class="icon-btn small" type="button" aria-label="Next range" title="Next" @click="shiftPlannerRange(1)">
+                                <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 6l6 6-6 6-1.4-1.4 4.6-4.6-4.6-4.6z"/></svg>
+                            </button>
+                            <button v-if="planner.offset !== 0" class="btn small" type="button" @click="resetPlannerRange">Today</button>
+                        </div>
+                        <button v-if="overduePlannerTasks().length && !multiSelectMode" class="control-btn planner-carry-over" type="button" @click="carryOverOverdueTasks">
+                            Move {{ overduePlannerTasks().length }} overdue to today
+                        </button>
                         <button class="control-btn" type="button" @click="toggleMultiSelectMode">{{ multiSelectMode ? 'Done' : 'Select' }}</button>
                         <label v-if="multiSelectMode && selectedTaskUuids.size" class="planner-plan-picker">Plan on <input type="date" @change="planSelectedOnDate($event.target.value); $event.target.value = ''"></label>
                         <button v-if="multiSelectMode && selectedTaskUuids.size" class="control-btn danger" type="button" @click="unplanSelectedTasks">Unplan</button>
                     </div>
                     <div class="planner-date-strip" role="tablist" aria-label="Planner dates">
-                        <button v-for="date in plannerDates()" :key="date" type="button" class="planner-date-tab" :class="{ active: planner.selectedDate === date }" @click="planner.selectedDate = date">{{ formatPlannerDate(date) }}</button>
+                        <button
+                            v-for="date in plannerDates()"
+                            :key="date"
+                            type="button"
+                            class="planner-date-tab"
+                            role="tab"
+                            :aria-selected="planner.selectedDate === date"
+                            :class="{ active: planner.selectedDate === date, today: plannerDayInfo(date).isToday, overloaded: plannerDayInfo(date).overloaded }"
+                            @click="planner.selectedDate = date"
+                        >
+                            {{ formatPlannerDate(date) }}
+                            <span v-if="plannerDayInfo(date).count" class="planner-tab-count">{{ plannerDayInfo(date).count }}</span>
+                        </button>
                     </div>
                     <div class="planner-columns">
                         <section v-if="beforeTodayPlannerTasks().length" class="planner-day-column planner-before-today">
-                            <header><strong>Before today</strong></header>
-                            <div class="planner-task-list"><planner-task-card v-for="task in beforeTodayPlannerTasks()" :key="task.uuid" :task="task"></planner-task-card></div>
+                            <header><strong>{{ earlierPlannerLabel() }}</strong><span class="planner-day-meta">{{ beforeTodayPlannerTasks().length }}</span></header>
+                            <div class="planner-task-list"><planner-task-card v-for="task in beforeTodayPlannerTasks()" :key="task.uuid" :task="task" :show-date="true"></planner-task-card></div>
                         </section>
-                        <section v-for="date in plannerDates()" :key="date" class="planner-day-column" :class="{ 'planner-drop-target': planner.dragTarget === date }" @dragover.prevent="onPlannerDragOver(date)" @dragleave="onPlannerDragLeave(date, $event)" @drop.prevent="onPlannerDrop(date, $event)">
-                            <header><strong>{{ formatPlannerDate(date) }}</strong><button v-if="multiSelectMode && selectedTaskUuids.size" type="button" class="btn small" @click="planSelectedOnDate(date)">Plan selected</button></header>
-                            <div class="planner-task-list"><planner-task-card v-for="task in plannerTasksForDate(date)" :key="task.uuid" :task="task"></planner-task-card></div>
+                        <section
+                            v-for="date in plannerDates()"
+                            :key="date"
+                            class="planner-day-column"
+                            :class="{ 'planner-drop-target': planner.dragTarget === date, 'planner-today': plannerDayInfo(date).isToday, 'planner-past': plannerDayInfo(date).isPast, 'planner-weekend': plannerDayInfo(date).isWeekend, 'planner-overloaded': plannerDayInfo(date).overloaded }"
+                            :aria-label="`${formatPlannerDate(date)}: ${plannerDayLabel(date)}`"
+                            @dragover.prevent="onPlannerDragOver(date)"
+                            @dragleave="onPlannerDragLeave(date, $event)"
+                            @drop.prevent="onPlannerDrop(date, $event)"
+                        >
+                            <header>
+                                <strong>{{ formatPlannerDate(date) }}</strong>
+                                <span v-if="plannerDayInfo(date).count" class="planner-day-meta">{{ plannerDayLabel(date) }}</span>
+                                <button v-if="multiSelectMode && selectedTaskUuids.size" type="button" class="btn small" @click="planSelectedOnDate(date)">Plan selected</button>
+                            </header>
+                            <div class="planner-task-list">
+                                <planner-task-card v-for="task in plannerTasksForDate(date)" :key="task.uuid" :task="task"></planner-task-card>
+                                <div v-if="!plannerTasksForDate(date).length" class="planner-drop-hint">Drop tasks here</div>
+                            </div>
+                        </section>
+                        <section v-if="laterPlannerTasks().length" class="planner-day-column planner-later">
+                            <header><strong>Later</strong><span class="planner-day-meta">{{ laterPlannerTasks().length }}</span></header>
+                            <div class="planner-task-list"><planner-task-card v-for="task in laterPlannerTasks()" :key="task.uuid" :task="task" :show-date="true"></planner-task-card></div>
                         </section>
                     </div>
                     <div class="planner-mobile-content">
                         <section v-if="beforeTodayPlannerTasks().length" class="planner-mobile-before-today">
-                            <button type="button" :aria-expanded="planner.beforeTodayExpanded" @click="planner.beforeTodayExpanded = !planner.beforeTodayExpanded">Before today ({{ beforeTodayPlannerTasks().length }})</button>
-                            <div v-if="planner.beforeTodayExpanded" class="planner-task-list"><planner-task-card v-for="task in beforeTodayPlannerTasks()" :key="task.uuid" :task="task"></planner-task-card></div>
+                            <button type="button" :aria-expanded="planner.beforeTodayExpanded" @click="planner.beforeTodayExpanded = !planner.beforeTodayExpanded">{{ earlierPlannerLabel() }} ({{ beforeTodayPlannerTasks().length }})</button>
+                            <div v-if="planner.beforeTodayExpanded" class="planner-task-list"><planner-task-card v-for="task in beforeTodayPlannerTasks()" :key="task.uuid" :task="task" :show-date="true"></planner-task-card></div>
                         </section>
-                        <section class="planner-mobile-day" :class="{ 'planner-drop-target': planner.dragTarget === planner.selectedDate }" @dragover.prevent="onPlannerDragOver(planner.selectedDate)" @dragleave="onPlannerDragLeave(planner.selectedDate, $event)" @drop.prevent="onPlannerDrop(planner.selectedDate, $event)">
-                            <h2>{{ formatPlannerDate(planner.selectedDate) }}</h2>
-                            <div class="planner-task-list"><planner-task-card v-for="task in plannerTasksForDate(planner.selectedDate)" :key="task.uuid" :task="task"></planner-task-card></div>
+                        <section class="planner-mobile-day" :class="{ 'planner-drop-target': planner.dragTarget === planner.selectedDate, 'planner-overloaded': plannerDayInfo(planner.selectedDate).overloaded }" @dragover.prevent="onPlannerDragOver(planner.selectedDate)" @dragleave="onPlannerDragLeave(planner.selectedDate, $event)" @drop.prevent="onPlannerDrop(planner.selectedDate, $event)">
+                            <h2>{{ formatPlannerDate(planner.selectedDate) }} <span v-if="plannerDayInfo(planner.selectedDate).count" class="planner-day-meta">{{ plannerDayLabel(planner.selectedDate) }}</span></h2>
+                            <div class="planner-task-list">
+                                <planner-task-card v-for="task in plannerTasksForDate(planner.selectedDate)" :key="task.uuid" :task="task"></planner-task-card>
+                                <div v-if="!plannerTasksForDate(planner.selectedDate).length" class="planner-drop-hint">Nothing planned. Use the calendar button on a task to plan it.</div>
+                            </div>
+                        </section>
+                        <section v-if="laterPlannerTasks().length" class="planner-mobile-before-today planner-mobile-later">
+                            <button type="button" :aria-expanded="planner.laterExpanded" @click="planner.laterExpanded = !planner.laterExpanded">Later ({{ laterPlannerTasks().length }})</button>
+                            <div v-if="planner.laterExpanded" class="planner-task-list"><planner-task-card v-for="task in laterPlannerTasks()" :key="task.uuid" :task="task" :show-date="true"></planner-task-card></div>
                         </section>
                     </div>
                     <section class="planner-unplanned" :class="{ 'planner-drop-target': planner.dragTarget === '' }" @dragover.prevent="onPlannerDragOver('')" @dragleave="onPlannerDragLeave('', $event)" @drop.prevent="onPlannerDrop('', $event)">
-                        <h2>Unplanned</h2>
+                        <div class="planner-backlog-header">
+                            <h2>Unplanned <span class="planner-day-meta">{{ unplannedPlannerCount() }}</span></h2>
+                            <input
+                                type="search"
+                                class="text-input compact planner-backlog-filter"
+                                v-model="planner.backlogQuery"
+                                placeholder="Filter: words, +tag, project:Home"
+                                aria-label="Filter unplanned tasks"
+                                autocomplete="off"
+                            >
+                            <select class="text-input compact planner-backlog-sort" v-model="planner.backlogSort" aria-label="Sort unplanned tasks">
+                                <option value="urgency">Urgency</option>
+                                <option value="due">Deadline</option>
+                                <option value="project">Project</option>
+                            </select>
+                        </div>
                         <div class="planner-task-list">
-                            <div v-if="!unplannedPlannerTasks().length" class="empty-state">No unplanned tasks.</div>
+                            <div v-if="!unplannedPlannerTasks().length" class="empty-state">{{ planner.backlogQuery ? 'No unplanned tasks match the filter.' : 'No unplanned tasks.' }}</div>
                             <planner-task-card v-for="task in unplannedPlannerTasks()" :key="task.uuid" :task="task" :show-urgency="true"></planner-task-card>
                         </div>
                     </section>
