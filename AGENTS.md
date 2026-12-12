@@ -180,9 +180,14 @@ Frontend (`public/js/`):
 
 - UI tests:
   - jsdom is set up by the `tests/setup.js` preload; fetch is faked by `tests/ui/mockBackend.js`.
-  - Load `public/index.html` into `document.documentElement.innerHTML`.
-  - Mount via `TaskwarriorWeb.mountTaskwarriorApp({ fetchImpl })`.
-  - Use fake timers (`jest.useFakeTimers()`) and a small `flushPromises` helper.
+  - One file per area (`views`, `planner`, `task-actions`, `task-modal`, `filters`,
+    `settings-sync`, `shell`, `taskrc-colors`, `query-and-lib`); pure helpers get their own file.
+  - Use `tests/ui/helpers.js`: `setupUiTest()` (fresh DOM/URL, fake timers, Berlin TZ,
+    unmounts apps after each test), `mountWithBackend(backend)`, and `await settle(vm)`
+    after every action: it waits until no mock request is in flight. Do not count ticks;
+    `flushPromises(vm, n)` is only for asserting a state before a held request answers,
+    `waitFor(vm, () => condition)` for waiting on a specific state.
+  - Advance debounces and polling with `jest.advanceTimersByTime(ms)`.
 
 ## When Making Changes
 
