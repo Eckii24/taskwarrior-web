@@ -1,79 +1,18 @@
-const { afterAll, afterEach, beforeAll, beforeEach, describe, expect, jest, test } = require('bun:test');
+const { describe, expect, jest, test } = require('bun:test');
 const fs = require('fs');
 const path = require('path');
 const { createMockBackend } = require('./mockBackend.js');
-
-function loadIndexHtml() {
-    const htmlPath = path.join(__dirname, '..', '..', 'public', 'index.html');
-    return fs.readFileSync(htmlPath, 'utf8');
-}
-
-function taskArgsText(body) {
-    return Array.isArray(body?.args) ? body.args.join(' ') : String(body?.args || '');
-}
-
-async function flushPromises(vm, ticks = 1) {
-    const count = Math.max(1, Number(ticks) || 1);
-    for (let i = 0; i < count; i++) {
-        await Promise.resolve();
-        if (vm && typeof vm.$nextTick === 'function') {
-            await vm.$nextTick();
-        }
-        await Promise.resolve();
-    }
-}
-
-function mountWithBackend(backend) {
-    const TaskwarriorWeb = require('../../public/js/index.js');
-    const { vm } = TaskwarriorWeb.mountTaskwarriorApp({ element: '#app', fetchImpl: backend.fetchImpl });
-    return { vm, TaskwarriorWeb };
-}
+const { dispatchKey, flushPromises, loadIndexHtml, mountWithBackend, settle, setupUiTest, taskArgsText, waitFor } = require('./helpers.js');
 
 describe('Taskwarrior Web UI (component-style)', () => {
-    const originalTz = process.env.TZ;
-
-    beforeAll(() => {
-        // Ensure we run with a non-UTC timezone so Zulu timestamps
-        // are validated against local rendering.
-        process.env.TZ = 'Europe/Berlin';
-    });
-
-    afterAll(() => {
-        process.env.TZ = originalTz;
-    });
-
-    beforeEach(() => {
-        jest.useFakeTimers();
-        document.documentElement.innerHTML = loadIndexHtml();
-
-        // Reset URL between tests.
-        window.history.replaceState({}, '', 'http://localhost/');
-        jest.restoreAllMocks();
-    });
-
-    afterEach(() => {
-        jest.runOnlyPendingTimers();
-        jest.clearAllTimers();
-        jest.useRealTimers();
-    });
-
-    function dispatchKey(el, key, opts = {}) {
-        const event = {
-            key,
-            target: el,
-            preventDefault: jest.fn(),
-            stopPropagation: jest.fn(),
-            ...opts,
-        };
-        return event;
-    }
+    setupUiTest();
 
     test('mounts and loads initial tasks', async () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Hello', status: 'pending', urgency: 1.5 });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         expect(vm.tasks).toHaveLength(1);
         expect(Array.isArray(vm.taskGroups)).toBe(true);
@@ -89,7 +28,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
             return null;
         };
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
         const dates = vm.plannerDates();
         backend.state.tasks.push(
             { uuid: 'planned', description: 'Planned', status: 'pending', urgency: 10, scheduled: `${dates[0].replaceAll('-', '')}T120000Z` },
@@ -97,7 +36,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         );
 
         await vm.selectPlanner();
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.mainMode).toBe('planner');
         expect(vm.plannerDates()).toHaveLength(7);
         expect(vm.plannerTasksForDate(dates[0]).map((task) => task.uuid)).toEqual(['planned']);
@@ -121,7 +60,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const backend = createMockBackend();
         backend.state.settings = { ...backend.state.settings, reschedule_field: 'due', planner_date_field: 'scheduled', planner_days: 5 };
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
         const today = vm.plannerDates()[0];
         backend.state.tasks.push(
             { uuid: 'planned-list', description: 'Planned list', status: 'pending', urgency: 1, scheduled: today },
@@ -129,7 +68,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         );
 
         await vm.selectPlanner();
-        await flushPromises(vm, 4);
+        await settle(vm);
 
         const desktopDay = document.querySelector('.planner-day-column');
         const unplanned = document.querySelector('.planner-unplanned');
@@ -154,18 +93,18 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const backend = createMockBackend();
         backend.state.settings = { ...backend.state.settings, reschedule_field: 'due', planner_date_field: 'scheduled', planner_days: 5 };
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
         const [today, tomorrow] = vm.plannerDates();
         backend.state.tasks.push(
             { uuid: 'day-task', description: 'Day task', status: 'pending', scheduled: today },
             { uuid: 'unplanned-task', description: 'Unplanned task', status: 'pending', urgency: 3 },
         );
         await vm.selectPlanner();
-        await flushPromises(vm, 4);
+        await settle(vm);
 
         vm.onPlannerDragStart('day-task', { dataTransfer: { effectAllowed: '', setData: jest.fn() } });
         vm.onPlannerDragOver(tomorrow);
-        await flushPromises(vm, 1);
+        await settle(vm);
         const dayColumns = Array.from(document.querySelectorAll('.planner-day-column:not(.planner-before-today)'));
         expect(dayColumns.find((column) => column.textContent.includes(vm.formatPlannerDate(tomorrow))).classList.contains('planner-drop-target')).toBe(true);
         expect(document.querySelector('.planner-unplanned').classList.contains('planner-drop-target')).toBe(false);
@@ -179,14 +118,14 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'styles.css'), 'utf8')).toMatch(/\.planner-drag-preview \.urgency\s*\{\s*display:\s*none;/);
 
         vm.onPlannerDragOver(today);
-        await flushPromises(vm, 1);
+        await settle(vm);
         expect(dayColumns.find((column) => column.textContent.includes(vm.formatPlannerDate(today))).classList.contains('planner-drop-target')).toBe(true);
         vm.onPlannerDragOver('');
-        await flushPromises(vm, 1);
+        await settle(vm);
         expect(document.querySelector('.planner-unplanned').classList.contains('planner-drop-target')).toBe(true);
 
         vm.onPlannerDragEnd();
-        await flushPromises(vm, 1);
+        await settle(vm);
         expect(document.querySelector('.planner-drop-target')).toBeFalsy();
     });
 
@@ -199,14 +138,14 @@ describe('Taskwarrior Web UI (component-style)', () => {
             return null;
         };
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
         const today = vm.plannerDates()[0];
         backend.state.tasks.push(
             { uuid: 'same-day', description: 'Same day', status: 'pending', due: today },
             { uuid: 'same-unplanned', description: 'Same Unplanned', status: 'pending' },
         );
         await vm.selectPlanner();
-        await flushPromises(vm, 4);
+        await settle(vm);
 
         const dataTransfer = { effectAllowed: '', setData: jest.fn(), getData: jest.fn(() => 'same-day') };
         vm.onPlannerDragStart('same-day', { dataTransfer });
@@ -224,7 +163,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const backend = createMockBackend();
         backend.state.settings = { ...backend.state.settings, reschedule_field: 'due', planner_date_field: 'scheduled', planner_days: 5 };
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
         const dates = vm.plannerDates();
         const yesterday = new Date(`${dates[0]}T12:00:00`);
         yesterday.setDate(yesterday.getDate() - 1);
@@ -237,7 +176,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         );
 
         await vm.selectPlanner();
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.beforeTodayPlannerTasks().map((task) => task.uuid)).toEqual(['prior-high', 'prior-low']);
         expect(vm.plannerTasksForDate(dates[0]).map((task) => task.uuid)).toEqual(['today-high', 'today-low']);
         expect(document.querySelectorAll('.planner-columns .planner-day-column')).toHaveLength(6);
@@ -248,11 +187,11 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(mobileSection.textContent).toContain('Before today (2)');
         expect(mobileSection.querySelectorAll('.planner-card')).toHaveLength(0);
         mobileSection.querySelector('button').click();
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(Array.from(mobileSection.querySelectorAll('.planner-card .task-desc-text')).map((el) => el.textContent)).toEqual(['Prior high', 'Prior low']);
 
         vm.planner.tasks = [];
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(document.querySelector('.planner-columns .planner-before-today')).toBeFalsy();
         expect(document.querySelector('.planner-mobile-before-today')).toBeFalsy();
     });
@@ -261,7 +200,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const backend = createMockBackend();
         backend.state.settings = { ...backend.state.settings, planner_date_field: 'scheduled', planner_days: 7, planner_start: 'monday', planner_capacity: 3 };
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
         const { addDays } = require('../../public/js/lib/planner.js');
         const today = vm.plannerTodayKey();
         const week = vm.plannerDates();
@@ -280,7 +219,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         );
 
         await vm.selectPlanner();
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         // Tasks after the range are no longer invisible.
         expect(vm.laterPlannerTasks().map((task) => task.uuid)).toEqual(['late']);
@@ -298,18 +237,18 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         // Paging moves by a week and back.
         document.querySelector('[aria-label="Next range"]').click();
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.plannerDates()[0]).toBe(addDays(week[0], 7));
         expect(vm.earlierPlannerLabel()).toBe('Earlier');
         Array.from(document.querySelectorAll('.planner-range button')).find((btn) => btn.textContent.trim() === 'Today').click();
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.plannerDates()).toEqual(week);
 
         // Carry over everything planned before today.
         const carry = document.querySelector('.planner-carry-over');
         expect(carry.textContent.trim()).toBe(`Move ${vm.overduePlannerTasks().length} overdue to today`);
         carry.click();
-        await flushPromises(vm, 8);
+        await settle(vm);
         expect(backend.state.tasks.find((task) => task.uuid === 'old').scheduled).toBe(today);
         expect(document.querySelector('.planner-carry-over')).toBeNull();
     });
@@ -323,32 +262,32 @@ describe('Taskwarrior Web UI (component-style)', () => {
             { uuid: 'b3', description: 'Call bank', status: 'pending', urgency: 3, tags: ['phone'] },
         );
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
         await vm.selectPlanner();
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         const backlog = () => Array.from(document.querySelectorAll('.planner-unplanned .task-desc-text')).map((el) => el.textContent);
         expect(backlog()).toEqual(['Write report', 'Call bank', 'Water plants']);
         expect(document.querySelector('.planner-backlog-header .planner-day-meta').textContent).toBe('3');
         vm.planner.backlogQuery = '+phone';
-        await flushPromises(vm, 1);
+        await settle(vm);
         expect(backlog()).toEqual(['Call bank']);
         vm.planner.backlogQuery = 'nothing-like-this';
-        await flushPromises(vm, 1);
+        await settle(vm);
         expect(document.querySelector('.planner-unplanned .empty-state').textContent).toBe('No unplanned tasks match the filter.');
         vm.planner.backlogQuery = '';
         vm.planner.backlogSort = 'project';
-        await flushPromises(vm, 1);
+        await settle(vm);
         expect(backlog()).toEqual(['Water plants', 'Write report', 'Call bank']);
 
         // The calendar button plans by the planner field (scheduled), not the reschedule attribute (due).
         document.querySelector('.planner-unplanned [data-task-uuid="b1"] .reschedule button').click();
-        await flushPromises(vm, 2);
+        await settle(vm);
         const choices = Array.from(document.querySelectorAll('.reschedule-pop-teleported .plan-choice'));
         expect(choices.map((btn) => btn.textContent.trim()).slice(0, 2)).toEqual(['Today', 'Tomorrow']);
         expect(choices).toHaveLength(7);
         choices[1].click();
-        await flushPromises(vm, 8);
+        await settle(vm);
         const { addDays } = require('../../public/js/lib/planner.js');
         expect(backend.state.tasks.find((task) => task.uuid === 'b1')).toMatchObject({ scheduled: addDays(vm.plannerTodayKey(), 1) });
         expect(backend.state.tasks.find((task) => task.uuid === 'b1').due).toBeUndefined();
@@ -358,7 +297,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const checkbox = document.querySelector('.planner-card[data-task-uuid="b3"] .task-check input');
         checkbox.checked = true;
         checkbox.dispatchEvent(new Event('change'));
-        await flushPromises(vm, 8);
+        await settle(vm);
         expect(backend.state.tasks.find((task) => task.uuid === 'b3').status).toBe('completed');
         expect(document.querySelector('.planner-card[data-task-uuid="b3"]')).toBeNull();
     });
@@ -368,12 +307,12 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.settings = { ...backend.state.settings, reschedule_field: 'due,scheduled,wait', planner_date_field: 'due', planner_days: 5 };
         const description = 'A deliberately long Planner task description that exceeds fifty characters for display';
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
         const today = vm.plannerDates()[0];
         backend.state.tasks.push({ uuid: 'planner-card', description, status: 'pending', urgency: 4, due: today, tags: ['work'], annotations: [{ description: 'note' }] });
 
         await vm.selectPlanner();
-        await flushPromises(vm, 4);
+        await settle(vm);
 
         const card = document.querySelector('.planner-day-column .planner-card');
         expect(card.classList.contains('task-card')).toBe(true);
@@ -392,7 +331,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(card.textContent).not.toContain('Notes');
 
         trigger.click();
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.modal.open).toBe(false);
         expect(vm.reschedule.taskUuid).toBe('planner-card');
         const popover = document.body.querySelector('.reschedule-pop-teleported');
@@ -408,13 +347,13 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         trigger.click();
         card.click();
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.modal.type).toBe('edit');
         expect(vm.modal.description).toBe(description);
 
         vm.closeModal();
         vm.toggleMultiSelectMode();
-        await flushPromises(vm, 1);
+        await settle(vm);
         card.click();
         expect(vm.selectedTaskUuids.has('planner-card')).toBe(true);
     });
@@ -438,14 +377,14 @@ describe('Taskwarrior Web UI (component-style)', () => {
         };
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         // Simulate search selection (doesn't auto-load tasks).
         vm.selectedView = { type: 'search' };
         vm.lastSearch.term = 'status:pending newest';
         vm.lastSearch.pendingOnly = false;
         await vm.refreshCurrentPanel();
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         expect(seen.some((args) => args.trim() === 'status:pending export newest')).toBe(true);
     });
@@ -466,13 +405,13 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.taskConfig['report.prio.sort'] = 'priority-,description+/';
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         vm.selectedView = { type: 'search' };
         vm.lastSearch.term = 'status:pending prio';
         vm.lastSearch.pendingOnly = false;
         await vm.refreshCurrentPanel();
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         expect(vm.tasks.map((t) => t.description)).toEqual(['High', 'Medium', 'Low', 'None']);
     });
@@ -485,13 +424,13 @@ describe('Taskwarrior Web UI (component-style)', () => {
         ];
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         vm.selectedView = { type: 'search' };
         vm.lastSearch.term = 'status:pending';
         vm.lastSearch.pendingOnly = false;
         await vm.refreshCurrentPanel();
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         expect(vm.tasks.map((t) => t.description)).toEqual(['High', 'Low']);
     });
@@ -499,7 +438,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
     test('ignores stale task responses after a newer search', async () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         const taskResponse = (description) => ({
             ok: true,
@@ -530,7 +469,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         vm.selectedView = { type: 'search' };
         vm.lastSearch = { term: 'slow', pendingOnly: false };
         const slowRequest = vm.refreshCurrentPanel();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         vm.lastSearch = { term: 'fast', pendingOnly: false };
         await vm.refreshCurrentPanel();
@@ -538,7 +477,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         resolveSlow();
         await slowRequest;
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.tasks.map((task) => task.description)).toEqual(['Fast result']);
     });
 
@@ -555,7 +494,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         const card = document.querySelector('.task-card');
         expect(card).toBeTruthy();
@@ -604,7 +543,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 8);
+        await settle(vm);
 
         const cards = Array.from(document.querySelectorAll('.task-card'));
         expect(cards).toHaveLength(2);
@@ -641,7 +580,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 10);
+        await settle(vm);
 
         expect(vm.taskrcColorPrecedence).toBe('due.today,scheduled');
         const card = document.querySelector('.task-card');
@@ -651,7 +590,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         // Without a configured value Taskwarrior's default applies: scheduled before due.today.
         backend.state.taskConfig['rule.precedence.color'] = '';
         await vm.loadColorPrecedence();
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(card.querySelector('.task-desc-text').style.color).toBe('rgb(255, 255, 0)');
         expect(card.style.backgroundColor).toBe('rgb(0, 0, 255)');
     });
@@ -684,7 +623,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 10);
+        await settle(vm);
 
         const scheduledCardBefore = Array.from(document.querySelectorAll('.task-card'))
             .find((card) => card.textContent.includes('Scheduled today stays colored'));
@@ -696,7 +635,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         updated.due = '20250103T000000Z';
 
         await vm.refreshCurrentPanel();
-        await flushPromises(vm, 8);
+        await settle(vm);
 
         const becomesDueCard = Array.from(document.querySelectorAll('.task-card'))
             .find((card) => card.textContent.includes('Becomes due today'));
@@ -716,10 +655,10 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.taskrc = 'color.pending=red\n';
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         await vm.loadTaskrc();
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.taskrcColorRules.pending).toBeDefined();
 
         backend.state.beforeFetch = async ({ pathname }) => {
@@ -736,7 +675,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         };
 
         await vm.loadTaskrc();
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.taskrcColorRules.pending).toBeDefined();
         expect(vm.taskrcColorRules.pending.color).toBe('#ff0000');
         expect(vm.toast.text).toContain('disk error');
@@ -747,7 +686,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Hello', status: 'pending', urgency: 1.5 });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         const urgencyEl = document.querySelector('.task-card .urgency');
         expect(urgencyEl).toBeTruthy();
@@ -765,7 +704,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         window.ontouchstart = () => {};
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         expect(vm.drawerOpen).toBe(false);
 
@@ -781,7 +720,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         touchMove.preventDefault = jest.fn();
         main.dispatchEvent(touchMove);
 
-        await flushPromises(vm, 1);
+        await settle(vm);
         expect(vm.drawerOpen).toBe(true);
     });
 
@@ -793,7 +732,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         window.ontouchstart = () => {};
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 8);
+        await settle(vm);
 
         // Delay the actual sync request so we can observe the visual state.
         const commands = [];
@@ -828,14 +767,14 @@ describe('Taskwarrior Web UI (component-style)', () => {
         touchEnd.changedTouches = [{ clientX: 100, clientY: 120, identifier: 1 }];
         main.dispatchEvent(touchEnd);
 
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         const indicator = document.querySelector('.pull-refresh-indicator');
         expect(indicator).toBeTruthy();
         expect(indicator.classList.contains('spinning')).toBe(true);
 
         jest.advanceTimersByTime(60);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         expect(commands).toContain('sync');
         expect(commands.some((args) => args.includes('export'))).toBe(true);
@@ -846,13 +785,13 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);
 
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         const addBtn = document.querySelector('header.topbar button[aria-label="Add task"]');
         expect(addBtn).toBeTruthy();
 
         addBtn.click();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         expect(vm.modal.open).toBe(true);
         expect(vm.modal.type).toBe('add');
@@ -863,11 +802,11 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Edit me', status: 'pending', urgency: 1.5 });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         expect(document.querySelector('button[aria-label="Edit task"]')).toBeFalsy();
         document.querySelector('.task-card').click();
-        await flushPromises(vm, 4);
+        await settle(vm);
 
         expect(vm.modal.open).toBe(true);
         expect(vm.modal.type).toBe('edit');
@@ -879,7 +818,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Edit me', status: 'pending', urgency: 1.5 });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         const card = document.querySelector('.task-card');
         expect(card.getAttribute('role')).toBe('button');
@@ -898,11 +837,11 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         expect(key(trigger, 'Enter').defaultPrevented).toBe(false);
         expect(key(checkbox, ' ').defaultPrevented).toBe(false);
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.modal.open).toBe(false);
 
         expect(key(card, 'Enter').defaultPrevented).toBe(true);
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.modal.type).toBe('edit');
         expect(vm.modal.taskId).toBe('uuid-1');
     });
@@ -913,7 +852,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.tasks.push({ uuid: 'uuid-2', description: 'Second', status: 'pending', urgency: 1.2 });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 10);
+        await settle(vm);
 
         expect(vm.multiSelectMode).toBe(false);
 
@@ -921,7 +860,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(toggleBtn).toBeTruthy();
 
         toggleBtn.click();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         expect(vm.multiSelectMode).toBe(true);
 
@@ -958,7 +897,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         // Clicking a task selects it via task card styling.
         document.querySelectorAll('.task-card')[0].click();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         const deselectAllBtnAfterSelect = document.querySelector('.multi-select-actions button[aria-label="Deselect all"]');
         expect(deselectAllBtnAfterSelect).toBeTruthy();
@@ -986,7 +925,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         // Toggle off multi-select clears selections.
         toggleBtnCancel.click();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         expect(vm.multiSelectMode).toBe(false);
         expect(vm.selectedTaskUuids.size).toBe(0);
@@ -997,7 +936,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'First', status: 'pending', urgency: 2 });
         backend.state.tasks.push({ uuid: 'uuid-2', description: 'Second', status: 'pending', urgency: 1 });
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         if (bulk) {
             vm.toggleMultiSelectMode();
@@ -1006,7 +945,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         } else {
             document.querySelector('.task-card .reschedule button').click();
         }
-        await flushPromises(vm, 3);
+        await settle(vm);
 
         const popover = document.querySelector('.reschedule-pop');
         const calendar = popover.querySelector('input[type="date"]');
@@ -1015,13 +954,13 @@ describe('Taskwarrior Web UI (component-style)', () => {
         calendar.click();
         calendar.value = '2030-01-03';
         calendar.dispatchEvent(new Event('change', { bubbles: true }));
-        await flushPromises(vm, 6);
+        await settle(vm);
         expect(backend.state.tasks.map((task) => task.due)).toEqual([undefined, undefined]);
         expect(popover.querySelector('.reschedule-custom input').value).toBe('2030-01-03');
         expect(set.disabled).toBe(false);
 
         set.click();
-        await flushPromises(vm, 10);
+        await settle(vm);
         expect(backend.state.tasks.map((task) => task.due)).toEqual(['2030-01-03', bulk ? '2030-01-03' : undefined]);
     });
 
@@ -1033,18 +972,18 @@ describe('Taskwarrior Web UI (component-style)', () => {
          backend.state.settings.reschedule_field = 'due,wait';
 
          const { vm } = mountWithBackend(backend);
-         await flushPromises(vm, 10);
+         await settle(vm);
 
          document.querySelector('.tasks-controls .control-btn[aria-label="Enable multi-select mode"]').click();
-         await flushPromises(vm, 2);
+         await settle(vm);
 
          const cards = document.querySelectorAll('.task-card');
          cards[0].click();
          cards[1].click();
-         await flushPromises(vm, 2);
+         await settle(vm);
 
          document.querySelector('.multi-select-actions button[aria-label="Reschedule selected"]').click();
-         await flushPromises(vm, 2);
+         await settle(vm);
 
          expect(vm.reschedule.open).toBe(true);
          expect(vm.reschedule.multiSelect).toBe(true);
@@ -1055,7 +994,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
          vm.reschedule.fields = ['schedule'];
 
          await vm.applyMultiReschedulePreset('today');
-         await flushPromises(vm, 6);
+         await settle(vm);
 
          expect(backend.state.tasks[0].schedule).toBe('today');
          expect(backend.state.tasks[1].schedule).toBe('today');
@@ -1069,22 +1008,22 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.tasks.push({ uuid: 'uuid-2', description: 'Second', status: 'pending', urgency: 1.2 });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 10);
+        await settle(vm);
 
         document.querySelector('.tasks-controls .control-btn[aria-label="Enable multi-select mode"]').click();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         // Select both tasks.
         const cards = document.querySelectorAll('.task-card');
         cards[0].click();
         cards[1].click();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         expect(vm.selectedTaskUuids.size).toBe(2);
 
         // Open bulk edit modal.
         document.querySelector('.multi-select-actions button[aria-label="Edit selected"]').click();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         expect(vm.modal.open).toBe(true);
         expect(vm.modal.type).toBe('edit-multi');
@@ -1097,7 +1036,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         vm.modal.priority = 'H';
         vm.modal.due = 'tomorrow';
         await vm.submitModal();
-        await flushPromises(vm, 8);
+        await settle(vm);
 
         const t1 = vm.tasks.find((t) => t.uuid === 'uuid-1');
         const t2 = vm.tasks.find((t) => t.uuid === 'uuid-2');
@@ -1117,29 +1056,29 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.tasks.push({ uuid: 'uuid-2', description: 'Second', status: 'pending', urgency: 1.2 });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 10);
+        await settle(vm);
 
         // Enable multi select and select both tasks.
         document.querySelector('.tasks-controls .control-btn[aria-label="Enable multi-select mode"]').click();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         const cards = document.querySelectorAll('.task-card');
         cards[0].click();
         cards[1].click();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         const completeBtn = document.querySelector('.multi-select-actions button[aria-label="Complete selected tasks"]');
         expect(completeBtn).toBeTruthy();
 
         completeBtn.click();
-        await flushPromises(vm, 10);
+        await settle(vm);
 
         expect(backend.state.tasks.find((t) => t.uuid === 'uuid-1').status).toBe('completed');
         expect(backend.state.tasks.find((t) => t.uuid === 'uuid-2').status).toBe('completed');
 
         // Delete the same tasks (even though they might not be visible in the default view).
         vm.selectedTaskUuids = new Set(['uuid-1', 'uuid-2']);
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         global.confirm = jest.fn(() => true);
 
@@ -1147,7 +1086,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(deleteBtn).toBeTruthy();
 
         deleteBtn.click();
-        await flushPromises(vm, 10);
+        await settle(vm);
 
         expect(backend.state.tasks).toHaveLength(0);
         expect(global.confirm).toHaveBeenCalled();
@@ -1157,10 +1096,10 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);
 
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         vm.openAddTask();
-        await flushPromises(vm, 1);
+        await settle(vm);
 
         vm.modal.description = "Buy Matthias' milk";
         vm.modal.project = 'Home Office';
@@ -1169,7 +1108,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         vm.modal.due = 'tomorrow';
 
         await vm.submitModal();
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         const added = vm.tasks.find((t) => t.description === "Buy Matthias' milk");
         expect(added).toBeTruthy();
@@ -1190,7 +1129,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         vm.selectedView = { type: 'builtin', key: 'today' };
         vm.openAddTask();
@@ -1237,7 +1176,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
             due: '20261211T100000Z', scheduled: '20261210T100000Z', wait: '20991209T100000Z',
         });
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         const card = document.querySelector('.task-card');
         expect(card.querySelector('.meta-due').textContent).toMatch(/due\s+\S/);
@@ -1261,7 +1200,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
             { uuid: 'uuid-8', description: 'Recurring instance', status: 'pending', parent: missing },
         );
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         const checkBadges = (selector) => {
             const badges = [...document.querySelectorAll(`${selector} .task-relation-badge`)];
@@ -1272,10 +1211,10 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         checkBadges('.task-list');
         await vm.updateGroupBy('project');
-        await flushPromises(vm, 6);
+        await settle(vm);
         checkBadges('.task-list-grouped');
         vm.selectPlanner();
-        await flushPromises(vm, 6);
+        await settle(vm);
         checkBadges('.planner-card');
     });
 
@@ -1298,11 +1237,11 @@ describe('Taskwarrior Web UI (component-style)', () => {
             { uuid: parent, description: 'Review template', status: 'recurring', recur: 'weekly' },
         );
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
         vm.selectCustomFilter(vm.filters[0]);
-        await flushPromises(vm, 6);
+        await settle(vm);
         await vm.editTask(main);
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         const recurrence = document.querySelector('.modal-recurrence');
         expect(recurrence.textContent).toContain('Recurs weekly');
@@ -1311,7 +1250,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         const toggle = [...document.querySelectorAll('.collapsible-header')].find((item) => item.textContent.trim() === 'Dependencies');
         toggle.click();
-        await flushPromises(vm, 6);
+        await settle(vm);
         let panel = document.querySelector('#modal-dependencies');
         const rows = [...panel.querySelectorAll('li')].map((row) => [
             row.querySelector('.related-task').textContent.trim(),
@@ -1321,30 +1260,30 @@ describe('Taskwarrior Web UI (component-style)', () => {
             ['File notes', 'pending'], ['Old draft', 'completed'], ['Wait for draft', 'waiting'], ['Send summary', 'waiting'],
         ]);
         toggle.click();
-        await flushPromises(vm, 2);
+        await settle(vm);
         toggle.click();
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(commands.filter((command) => command === 'status:pending export')).toHaveLength(1);
 
         panel = document.querySelector('#modal-dependencies');
         const search = panel.querySelector('input[type="search"]');
         search.value = 'VENUE';
         search.dispatchEvent(new Event('input'));
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(panel.querySelector('button[aria-label="Add dependency: Book venue"]')).not.toBeNull();
         search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-        await flushPromises(vm, 6);
+        await settle(vm);
         expect(commands).toContain(`${main} modify depends:${candidate}`);
         expect(backend.state.tasks[0].depends).toEqual([blocker, completed, waiting, candidate]);
         expect(panel.querySelector('button[aria-label="Add dependency: Book venue"]')).toBeNull();
 
         panel.querySelector('[aria-label="Remove dependency: Old draft"]').click();
-        await flushPromises(vm, 6);
+        await settle(vm);
         expect(commands).toContain(`${main} modify depends:-${completed}`);
         expect(backend.state.tasks[0].depends).toEqual([blocker, waiting, candidate]);
 
         [...panel.querySelectorAll('button.related-task')].find((button) => button.textContent.trim() === 'Send summary').click();
-        await flushPromises(vm, 6);
+        await settle(vm);
         expect(vm.modal.taskId).toBe(reverse);
         expect(vm.modal.description).toBe('Send summary');
     });
@@ -1353,39 +1292,39 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Focus me', status: 'pending', urgency: 1 });
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         const card = document.querySelector('.task-card[role="button"]');
         card.focus();
         card.click();
-        await flushPromises(vm, 6);
+        await settle(vm);
         expect(vm.modal.open).toBe(true);
         expect(document.activeElement).not.toBe(card);
 
         vm.closeModal();
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(document.activeElement).toBe(card);
 
         await vm.showTask('uuid-1');
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.modal.type).toBe('show');
         const dialog = document.querySelector('.modal[role="dialog"]');
         expect(dialog.getAttribute('tabindex')).toBe('-1');
         expect(document.activeElement).toBe(dialog);
 
         vm.closeModal();
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(document.activeElement).toBe(card);
     });
 
     test('attribute clear controls are standalone labelled buttons', async () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         vm.openAddTask();
         vm.modal.priority = 'H';
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         const clearBtn = document.querySelector('button.clear-btn[aria-label="Clear priority"]');
         expect(clearBtn).not.toBeNull();
@@ -1393,7 +1332,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(document.querySelectorAll('button button')).toHaveLength(0);
 
         clearBtn.click();
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.modal.priority).toBe('');
         expect(vm.modal.activeAttributeDropdown).toBeFalsy();
     });
@@ -1412,10 +1351,10 @@ describe('Taskwarrior Web UI (component-style)', () => {
         });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 8);
+        await settle(vm);
 
         await vm.editTask('uuid-1');
-        await flushPromises(vm, 3);
+        await settle(vm);
 
         expect(vm.modal.type).toBe('edit');
         expect(vm.modal.taskId).toBe('uuid-1');
@@ -1428,7 +1367,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         vm.modal.due = '';
 
         await vm.submitModal();
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         const updated = vm.tasks.find((t) => t.uuid === 'uuid-1');
         expect(updated.description).toBe('Updated');
@@ -1443,20 +1382,20 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Hello', status: 'pending', urgency: 1.5 });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 8);
+        await settle(vm);
 
         const task = vm.tasks[0];
         await vm.toggleTaskDone(task, { target: { checked: true } });
-        await flushPromises(vm, 3);
+        await settle(vm);
         expect(vm.toast.text).toContain('Marked done');
 
         vm.selectBuiltin('all');
-        await flushPromises(vm, 3);
+        await settle(vm);
         const completed = vm.tasks.find((t) => t.uuid === 'uuid-1');
         expect(completed.status).toBe('completed');
 
         await vm.toggleTaskDone(completed, { target: { checked: false } });
-        await flushPromises(vm, 3);
+        await settle(vm);
         expect(vm.toast.text).toContain('Marked pending');
     });
 
@@ -1467,10 +1406,10 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const confirmSpy = jest.spyOn(global, 'confirm').mockImplementation(() => true);
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         await vm.deleteTask('uuid-1');
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         expect(confirmSpy).toHaveBeenCalled();
         expect(backend.state.tasks).toHaveLength(0);
@@ -1489,10 +1428,10 @@ describe('Taskwarrior Web UI (component-style)', () => {
         };
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 8);
+        await settle(vm);
 
         await vm.toggleTaskDone(vm.tasks[0], { target: { checked: true } });
-        await flushPromises(vm, 3);
+        await settle(vm);
         expect(vm.tasks[0].status).toBe('completed');
 
         const undoButton = document.querySelector('.toast button.toast-action');
@@ -1500,11 +1439,11 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(undoButton.getAttribute('type')).toBe('button');
 
         jest.advanceTimersByTime(7000);
-        await flushPromises(vm, 1);
+        await settle(vm);
         expect(document.querySelector('.toast button.toast-action')).toBeTruthy();
 
         undoButton.click();
-        await flushPromises(vm, 8);
+        await settle(vm);
 
         expect(commands.filter((args) => args === 'undo')).toHaveLength(1);
         expect(backend.state.tasks[0].status).toBe('pending');
@@ -1513,9 +1452,9 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(document.querySelector('.toast button.toast-action')).toBeNull();
 
         await vm.toggleTaskDone(vm.tasks[0], { target: { checked: true } });
-        await flushPromises(vm, 3);
+        await settle(vm);
         jest.advanceTimersByTime(8100);
-        await flushPromises(vm, 1);
+        await settle(vm);
         expect(document.querySelector('.toast')).toBeNull();
     });
 
@@ -1523,14 +1462,14 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Hello', status: 'pending', urgency: 1.5 });
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 8);
+        await settle(vm);
 
         await vm.toggleTaskDone(vm.tasks[0], { target: { checked: true } });
-        await flushPromises(vm, 3);
+        await settle(vm);
         backend.state.undoStack = []; // e.g. already synced
 
         await vm.undoLastChange();
-        await flushPromises(vm, 3);
+        await settle(vm);
         expect(vm.toast.type).toBe('error');
         expect(vm.toast.text).toContain('Nothing to undo');
         expect(backend.state.tasks[0].status).toBe('completed');
@@ -1541,24 +1480,24 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'First', status: 'pending', urgency: 1.5 });
         backend.state.tasks.push({ uuid: 'uuid-2', description: 'Second', status: 'pending', urgency: 1.2 });
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 8);
+        await settle(vm);
 
         vm.openAddTask();
         vm.modal.description = 'Plain';
         await vm.submitModal();
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.toast).toMatchObject({ text: 'Added task', undo: true });
 
         vm.openAddTask();
         vm.modal.description = 'With note';
         vm.modal.initialAnnotation = 'note';
         await vm.submitModal();
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.toast).toMatchObject({ text: 'Added task', undo: false });
 
         vm.selectedTaskUuids = new Set(['uuid-1', 'uuid-2']);
         await vm.completeSelectedTasks();
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.toast).toMatchObject({ text: 'Completed 2/2 tasks', undo: false });
     });
 
@@ -1566,19 +1505,19 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Hello', status: 'pending', urgency: 1.5 });
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         await vm.editTask('uuid-1');
-        await flushPromises(vm, 3);
+        await settle(vm);
         vm.modal.annotationDraft = 'note 1';
         await vm.addAnnotation();
-        await flushPromises(vm, 3);
+        await settle(vm);
         expect(vm.modal.annotations).toHaveLength(1);
         expect(document.querySelector('section.modal').classList.contains('modal-below-toast')).toBe(true);
         expect(document.querySelector('.toast').classList.contains('toast-over-modal')).toBe(true);
 
         document.querySelector('.toast button.toast-action').click();
-        await flushPromises(vm, 8);
+        await settle(vm);
         expect(vm.modal.open).toBe(true);
         expect(vm.modal.annotations).toHaveLength(0);
         expect(vm.toast.text).toBe('Undone');
@@ -1594,9 +1533,9 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Reschedule me', status: 'pending', urgency: 1.5 });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
         vm.toggleReschedule('uuid-1');
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         vm.onGlobalClick({ target: document.querySelector('.reschedule-pop') });
         expect(vm.reschedule.open).toBe(true);
@@ -1612,21 +1551,21 @@ describe('Taskwarrior Web UI (component-style)', () => {
          backend.state.settings.reschedule_field = 'due,wait';
 
          const { vm } = mountWithBackend(backend);
-         await flushPromises(vm, 6);
+         await settle(vm);
 
          vm.toggleReschedule('uuid-1');
          expect(vm.reschedule.open).toBe(true);
          expect(vm.reschedule.showFieldPicker).toBe(false);
 
          await vm.applyReschedulePreset('uuid-1', 'tomorrow');
-         await flushPromises(vm, 5);
+         await settle(vm);
          expect(vm.toast.text).toContain('Rescheduled task');
          expect(backend.state.tasks[0].due).toBe('tomorrow');
          expect(backend.state.tasks[0].wait).toBe('tomorrow');
 
          vm.toggleReschedule('uuid-1');
          await vm.clearRescheduleField('uuid-1');
-         await flushPromises(vm, 5);
+         await settle(vm);
          expect(vm.toast.text).toContain('Cleared Due/Wait');
          expect(backend.state.tasks[0].due).toBeUndefined();
          expect(backend.state.tasks[0].wait).toBeUndefined();
@@ -1639,7 +1578,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
          backend.state.settings.reschedule_field = 'due,wait';
 
          const { vm } = mountWithBackend(backend);
-         await flushPromises(vm, 6);
+         await settle(vm);
 
          vm.toggleReschedule('uuid-1');
          expect(vm.reschedule.fields).toEqual(['due', 'wait']);
@@ -1649,7 +1588,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
          vm.reschedule.fields = ['schedule'];
 
          await vm.applyReschedulePreset('uuid-1', 'tomorrow');
-         await flushPromises(vm, 5);
+         await settle(vm);
 
          expect(backend.state.tasks[0].schedule).toBe('tomorrow');
          expect(backend.state.tasks[0].due).toBeUndefined();
@@ -1662,10 +1601,10 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.tasks.push({ uuid: 'uuid-2', description: 'findme done', status: 'completed', urgency: 1.5 });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         vm.selectSearch();
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.modal.open).toBe(false);
         expect(vm.tasks).toEqual([]);
         expect(vm.emptyMessage).toBe('Type to search tasks.');
@@ -1673,18 +1612,18 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         // Typing filters the list after a short debounce.
         vm.searchQuery = 'findme';
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.tasks).toEqual([]);
         jest.advanceTimersByTime(300);
-        await flushPromises(vm, 6);
+        await settle(vm);
         expect(vm.selectedView.type).toBe('search');
         expect(vm.tasks.map((t) => t.uuid)).toEqual(['uuid-1']);
         expect(window.location.search).toContain('q=findme');
 
         vm.searchPendingOnly = false;
-        await flushPromises(vm, 1);
+        await settle(vm);
         jest.advanceTimersByTime(1);
-        await flushPromises(vm, 6);
+        await settle(vm);
         expect(vm.tasks.map((t) => t.uuid).sort()).toEqual(['uuid-1', 'uuid-2']);
         expect(window.location.search).toContain('all=1');
     });
@@ -1698,13 +1637,13 @@ describe('Taskwarrior Web UI (component-style)', () => {
             return { ok: false, status: 500, async json() { return { success: false, error: 'Mismatched parentheses' }; } };
         };
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         vm.selectSearch();
-        await flushPromises(vm, 2);
+        await settle(vm);
         vm.searchQuery = '( broken';
         await vm.runLiveSearch();
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.emptyMessage).toContain('Mismatched parentheses');
         expect(vm.toast.text || '').not.toContain('Mismatched');
     });
@@ -1714,20 +1653,20 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'findme', status: 'pending', urgency: 1.5 });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         vm.selectSearch();
-        await flushPromises(vm, 2);
+        await settle(vm);
         vm.searchQuery = 'findme';
         await vm.runLiveSearch();
-        await flushPromises(vm, 4);
+        await settle(vm);
 
         const multiSelect = document.querySelector('.tasks-controls .control-btn[aria-label="Enable multi-select mode"]');
         expect(multiSelect).toBeTruthy();
         expect(document.querySelector('.tasks-controls .control-btn[aria-haspopup="listbox"]')).toBeTruthy();
 
         multiSelect.click();
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.multiSelectMode).toBe(true);
     });
 
@@ -1738,28 +1677,28 @@ describe('Taskwarrior Web UI (component-style)', () => {
             { id: 2, name: 'Work', filter: 'project:Work', order: 1 },
         );
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         const handleFor = (name) => document.querySelector(`.filter-row .drag-handle[aria-label="Drag ${name} to reorder"]`);
         const press = (el, key, altKey) => el.dispatchEvent(new KeyboardEvent('keydown', { key, altKey, bubbles: true }));
 
         press(handleFor('Work'), 'ArrowUp', false);
-        await flushPromises(vm, 3);
+        await settle(vm);
         expect(vm.filters.map((f) => f.name)).toEqual(['Home', 'Work']);
 
         handleFor('Work').focus();
         press(handleFor('Work'), 'ArrowUp', true);
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.filters.map((f) => f.name)).toEqual(['Work', 'Home']);
         expect(backend.state.filters.slice().sort((a, b) => a.order - b.order).map((f) => f.name)).toEqual(['Work', 'Home']);
         expect(document.activeElement).toBe(handleFor('Work'));
 
         press(handleFor('Work'), 'ArrowUp', true);
-        await flushPromises(vm, 3);
+        await settle(vm);
         expect(vm.filters.map((f) => f.name)).toEqual(['Work', 'Home']);
 
         press(handleFor('Work'), 'ArrowDown', true);
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.filters.map((f) => f.name)).toEqual(['Home', 'Work']);
     });
 
@@ -1771,21 +1710,21 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const confirmSpy = jest.spyOn(global, 'confirm').mockImplementation(() => true);
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         vm.openAddFilter();
         vm.modal.filterName = 'Home';
         vm.modal.filterValue = 'project:Home status:pending';
         vm.modal.filterIcon = '🏠';
         await vm.submitModal();
-        await flushPromises(vm, 3);
+        await settle(vm);
 
         vm.openAddFilter();
         vm.modal.filterName = 'Work';
         vm.modal.filterValue = 'project:Work status:pending';
         vm.modal.filterIcon = '💼';
         await vm.submitModal();
-        await flushPromises(vm, 3);
+        await settle(vm);
 
         expect(vm.filters.map((f) => f.name)).toEqual(['Home', 'Work']);
         expect(vm.filters.map((f) => f.icon)).toEqual(['🏠', '💼']);
@@ -1810,7 +1749,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         // Reorder: drag Work above Home
         vm.onFilterDragStart({ id: workFilterId }, { dataTransfer });
         await vm.onFilterDrop({ id: homeFilterId }, { dataTransfer });
-        await flushPromises(vm, 3);
+        await settle(vm);
 
         // Ensure reorder endpoint was called
         expect(fetchSpy).toHaveBeenCalledWith(
@@ -1830,7 +1769,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         // Ensure order persists after refresh
         await vm.refreshFilters();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         expect(vm.filters.map((f) => f.id)).toEqual([workFilterId, homeFilterId]);
         expect(vm.filters.map((f) => f.name)).toEqual(['Work', 'Home']);
@@ -1850,7 +1789,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
                 getBoundingClientRect: () => ({ top: 0, height: 100 }),
             },
         });
-        await flushPromises(vm, 3);
+        await settle(vm);
         expect(vm.filters.map((f) => f.id)).toEqual([homeFilterId, workFilterId]);
 
         // Edit a non-active filter
@@ -1859,13 +1798,13 @@ describe('Taskwarrior Web UI (component-style)', () => {
         vm.modal.filterName = 'Work2';
         vm.modal.filterIcon = '🧠';
         await vm.submitModal();
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.filters.find((filter) => filter.id === workFilterId).name).toBe('Work2');
         expect(vm.filters.find((filter) => filter.id === workFilterId).icon).toBe('🧠');
 
         // Edit active filter triggers reload
         vm.selectCustomFilter(vm.filters[0]);
-        await flushPromises(vm, 3);
+        await settle(vm);
         vm.openEditFilter(vm.filters[0]);
         vm.modal.filterValue = 'project:Work status:pending';
         await vm.submitModal();
@@ -1873,7 +1812,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         // Delete active filter returns to Next
         await vm.deleteFilter(vm.filters[0]);
-        await flushPromises(vm, 3);
+        await settle(vm);
         expect(vm.selectedView).toEqual({ type: 'builtin', key: 'next' });
 
         confirmSpy.mockRestore();
@@ -1886,10 +1825,10 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const confirmSpy = jest.spyOn(global, 'confirm').mockImplementation(() => true);
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         await vm.editTask('uuid-1');
-        await flushPromises(vm, 3);
+        await settle(vm);
 
         expect(String(vm.modal.taskDetailsOutput)).toContain('UUID: uuid-1');
 
@@ -1903,7 +1842,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(markdownHost.querySelector('a').textContent).toBe('Docs');
         expect(markdownHost.querySelector('code a')).toBeNull();
         await vm.addAnnotation();
-        await flushPromises(vm, 3);
+        await settle(vm);
         expect(vm.toast.text).toContain('Added annotation');
         expect(vm.modal.annotations).toHaveLength(1);
 
@@ -1911,13 +1850,13 @@ describe('Taskwarrior Web UI (component-style)', () => {
         vm.startEditAnnotation(anno);
         vm.modal.annotationEditDraft = 'note 2';
         await vm.saveEditAnnotation(anno);
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.toast.text).toContain('Updated annotation');
         expect(vm.modal.annotations.some((a) => a.description === 'note 2')).toBe(true);
 
         const updatedAnno = vm.modal.annotations.find((a) => a.description === 'note 2');
         await vm.deleteAnnotation(updatedAnno);
-        await flushPromises(vm, 3);
+        await settle(vm);
         expect(vm.toast.text).toContain('Deleted annotation');
         expect(vm.modal.annotations).toHaveLength(0);
 
@@ -1928,12 +1867,12 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const backend = createMockBackend();
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         vm.openCommandModal('exec');
         vm.modal.value = 'rc.color=off diagnostics';
         await vm.submitModal();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         expect(vm.mainMode).toBe('output');
         expect(vm.currentTitle).toBe('Command output');
@@ -1944,10 +1883,10 @@ describe('Taskwarrior Web UI (component-style)', () => {
     test('runs sync and displays toast', async () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         await vm.runSync();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         expect(vm.toast.text).toContain('Sync OK');
         expect(vm.syncStatus.lastSync).toMatchObject({ success: true, trigger: 'manual' });
@@ -1958,7 +1897,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const backend = createMockBackend();
         backend.state.lastSync = { at: '2026-12-11T09:03:00.000Z', success: true, error: null, trigger: 'auto' };
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         const button = document.querySelector('button.sync-btn');
         expect(button.getAttribute('title')).toBe('Sync — last: 11.12.2026 10:03 (ok)');
@@ -1966,19 +1905,19 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         backend.state.lastSync = { at: '2026-12-11T09:18:00.000Z', success: false, error: 'Could not connect', trigger: 'periodic' };
         window.dispatchEvent(new Event('focus'));
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(button.getAttribute('title')).toBe('Sync — last: 11.12.2026 10:18 (failed: Could not connect)');
 
         backend.state.syncConfigured = false;
         jest.advanceTimersByTime(60 * 1000);
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(button.getAttribute('aria-label')).toBe('Sync not configured');
     });
 
     test('sidebar sync refreshes tasks when task list visible', async () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         expect(vm.mainMode).toBe('tasks');
         expect(vm.showTaskrc).toBe(false);
@@ -1997,7 +1936,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(syncButton).toBeTruthy();
 
         syncButton.click();
-        await flushPromises(vm, 3);
+        await settle(vm);
 
         expect(commands).toContain('sync');
         expect(commands.some((args) => args.includes('export'))).toBe(true);
@@ -2006,11 +1945,11 @@ describe('Taskwarrior Web UI (component-style)', () => {
     test('sidebar sync does not refresh when output visible', async () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         vm.mainMode = 'output';
         vm.mainOutput = 'Hello';
-        await flushPromises(vm, 1);
+        await settle(vm);
 
         const commands = [];
         backend.state.beforeFetch = ({ pathname, method, init }) => {
@@ -2026,7 +1965,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(syncButton).toBeTruthy();
 
         syncButton.click();
-        await flushPromises(vm, 3);
+        await settle(vm);
 
         expect(commands).toEqual(['sync']);
     });
@@ -2036,7 +1975,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Hello', status: 'pending', urgency: 1.5, project: 'Home', tags: ['groceries'] });
 
         const { vm, TaskwarriorWeb } = mountWithBackend(backend);
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         const tokenInfo = TaskwarriorWeb.getTokenAtCursor('Ho', 2);
         const projectSuggestions = await vm.updateCompletion('modal.project', tokenInfo);
@@ -2055,20 +1994,20 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         const { vm } = mountWithBackend(backend);
         vm.openSettings();
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         expect(vm.settingsAppLoaded.reschedule_field).toEqual(['wait']);
         expect(vm.settingsAppDraft.reschedule_field).toEqual(['wait']);
 
         vm.settingsAppDraft.reschedule_field = ['schedule', 'due'];
-        await flushPromises(vm, 1);
+        await settle(vm);
 
         vm.resetAppSettingsDraft();
         expect(vm.settingsAppDraft.reschedule_field).toEqual(['wait']);
 
         vm.settingsAppDraft.reschedule_field = ['schedule'];
         await vm.saveAppSettings();
-        await flushPromises(vm, 4);
+        await settle(vm);
 
         expect(backend.state.settings.reschedule_field).toBe('scheduled');
         expect(vm.settingsAppLoaded.reschedule_field).toEqual(['scheduled']);
@@ -2078,11 +2017,11 @@ describe('Taskwarrior Web UI (component-style)', () => {
     test('saves Inbox visibility with other built-in filters', async () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         vm.settingsBuiltinVisibilityDraft.inbox.visible = false;
         await vm.saveBuiltinFilters();
-        await flushPromises(vm, 4);
+        await settle(vm);
 
         expect(backend.state.builtinFilters.inbox.visible).toBe(false);
         expect(vm.builtinFilters.inbox.visible).toBe(false);
@@ -2091,7 +2030,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
     test('formatDate handles date-only, local and zulu timestamps', async () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         function pad2(value) {
             return String(value).padStart(2, '0');
@@ -2236,7 +2175,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
     test('planner and list agree on the calendar day of date placeholders', async () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         expect(vm.localDateKey('20251229T235959Z')).toBe('2025-12-29');
         expect(vm.formatDate('20251229T235959Z')).toBe('29.12.2025');
@@ -2256,14 +2195,14 @@ describe('Taskwarrior Web UI (component-style)', () => {
             return null;
         };
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         vm.openAddTask();
         vm.modal.description = 'Fix share\\docs 12" screen';
         vm.modal.project = 'Home Office';
         vm.modal.tags = 'tech';
         await vm.submitModal();
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         expect(seen).toContainEqual(['add', 'Fix', 'share\\docs', '12"', 'screen', 'project:Home Office', '+tech']);
         const added = backend.state.tasks.find((task) => task.project === 'Home Office');
@@ -2278,12 +2217,12 @@ describe('Taskwarrior Web UI (component-style)', () => {
         );
         backend.state.filters.push({ id: 1, name: 'A', filter: 'project:A', order: 0 });
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         vm.multiSelectMode = true;
         vm.selectedTaskUuids = new Set(['uuid-1', 'uuid-2']);
         vm.selectCustomFilter({ id: 1 });
-        await flushPromises(vm, 6);
+        await settle(vm);
         expect(vm.tasks.map((task) => task.uuid)).toEqual(['uuid-1']);
         expect(Array.from(vm.selectedTaskUuids)).toEqual(['uuid-1']);
 
@@ -2314,10 +2253,10 @@ describe('Taskwarrior Web UI (component-style)', () => {
             return null;
         };
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         const plannerLoad = vm.loadPlanner();
-        await flushPromises(vm, 2);
+        await settle(vm);
         vm.selectedView = { type: 'builtin', key: 'next' };
         await vm.loadTasksForSelection();
         releasePlanner();
@@ -2334,20 +2273,20 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Hello', status: 'pending', urgency: 1, project: 'foobar', tags: ['home'] });
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 5);
+        await settle(vm);
         vm.openAddTask();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         const typeInto = async (attribute, value) => {
             if (vm.modal.activeAttributeDropdown !== attribute) vm.toggleAttributeDropdown(attribute);
-            await flushPromises(vm, 4);
+            await settle(vm);
             const input = vm.$refs.attributeInput;
             vm.modal.attributeInputValue = value;
             input.value = value;
             input.selectionStart = value.length;
             input.selectionEnd = value.length;
             await vm.handleAttributeInput({ target: input });
-            await flushPromises(vm, 2);
+            await settle(vm);
             return input;
         };
 
@@ -2370,7 +2309,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         vm.modal.description = 'Pending value';
         await typeInto('project', 'Typed');
         await vm.submitModal();
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(backend.state.tasks.find((task) => task.description === 'Pending value').project).toBe('Typed');
     });
 
@@ -2378,7 +2317,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Keep me', status: 'pending', urgency: 1 });
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         await vm.editTask('uuid-1');
         vm.modal.description = '';
@@ -2396,7 +2335,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         );
         let releaseFirst = null;
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
         backend.state.beforeFetch = async ({ pathname, method, init }) => {
             if (pathname !== '/api/task' || method !== 'POST') return null;
             const args = JSON.parse(String(init.body)).args;
@@ -2407,7 +2346,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         };
 
         const first = vm.editTask('uuid-1');
-        await flushPromises(vm, 2);
+        await settle(vm);
         await vm.editTask('uuid-2');
         releaseFirst();
         await first;
@@ -2421,7 +2360,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
             { uuid: 'uuid-2', description: 'Two', status: 'pending', urgency: 1 },
         );
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
         backend.state.beforeFetch = ({ pathname, method, init }) => {
             if (pathname !== '/api/task' || method !== 'POST') return null;
             const args = JSON.parse(String(init.body)).args;
@@ -2445,7 +2384,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.builtinFilters.next.visible = false;
         backend.state.filters.push({ id: 1, name: 'Mine', filter: 'project:A', order: 0 });
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         vm.selectBuiltin('nope');
         vm.applyRestoredSelectedView({ type: 'builtin', key: 'nope' });
@@ -2460,7 +2399,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
     test('filter modal treats an icon change as unsaved', async () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 4);
+        await settle(vm);
 
         vm.openEditFilter({ id: 1, name: 'F', filter: 'project:x', icon: '' });
         expect(vm.isModalUnchangedOrEmpty()).toBe(true);
@@ -2475,7 +2414,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
     test('failed built-in visibility save resyncs settings from the server', async () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
         backend.state.beforeFetch = ({ pathname, method }) => (
             method === 'PUT' && pathname === '/api/builtin-filters/next'
                 ? { ok: false, status: 500, async json() { return { success: false, error: 'nope' }; } }
@@ -2495,7 +2434,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const task = { uuid: 'uuid-1', description: 'Annotated', status: 'pending', urgency: 1, annotations: [{ entry: '1', description: 'note' }] };
         backend.state.tasks.push(task);
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         const stale = { ...task, annotations: [] };
         vm.planner.tasks = [stale];
@@ -2510,7 +2449,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Hello', status: 'pending', urgency: 1.5 });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         vm.toggleDrawer(true);
         vm.toggleReschedule('uuid-1');
@@ -2525,7 +2464,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         // Modal safety: first Esc shows hint, second closes.
         vm.openAddTask();
-        await flushPromises(vm, 1);
+        await settle(vm);
         vm.modal.description = 'Dirty';
 
         vm.onGlobalKeydown({ key: 'Escape' });
@@ -2539,37 +2478,37 @@ describe('Taskwarrior Web UI (component-style)', () => {
     test('Modal X button respects unsaved-changes safety (double-press)', async () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         vm.openAddTask();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         const closeBtn = document.querySelector('section.modal button[aria-label="Close"]');
         expect(closeBtn).toBeTruthy();
 
         // Clean modal closes immediately.
         closeBtn.click();
-        await flushPromises(vm, 1);
+        await settle(vm);
         expect(vm.modal.open).toBe(false);
 
         // Dirty modal requires confirmation: first click shows hint.
         vm.openAddTask();
-        await flushPromises(vm, 2);
+        await settle(vm);
         vm.modal.description = 'Dirty';
-        await flushPromises(vm, 1);
+        await settle(vm);
 
         const closeBtnDirty = document.querySelector('section.modal button[aria-label="Close"]');
         expect(closeBtnDirty).toBeTruthy();
 
         closeBtnDirty.click();
-        await flushPromises(vm, 1);
+        await settle(vm);
         expect(vm.modal.open).toBe(true);
         expect(vm.modalEscHintVisible).toBe(true);
         expect(closeBtnDirty.classList.contains('danger')).toBe(true);
 
         // Second click discards changes and closes.
         closeBtnDirty.click();
-        await flushPromises(vm, 1);
+        await settle(vm);
         expect(vm.modal.open).toBe(false);
     });
 
@@ -2580,14 +2519,14 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const { vm } = mountWithBackend(backend);
 
         vm.openSettings();
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         expect(vm.currentTitle).toBe('Settings');
         expect(vm.taskrcText).toContain('data.location=/tmp');
 
         vm.taskrcText += '# comment\n';
         await vm.saveTaskrc();
-        await flushPromises(vm, 1);
+        await settle(vm);
 
         expect(backend.state.taskrc).toContain('# comment');
         expect(vm.toast.text).toContain('Saved taskrc');
@@ -2599,37 +2538,37 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.tasks.push({ uuid: 'uuid-2', description: 'Due tomorrow', status: 'pending', due: 'tomorrow', urgency: 9 });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         vm.selectBuiltin('today');
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.tasks.map((t) => t.uuid)).toEqual(['uuid-1']);
         expect(vm.currentTitle).toBe('Today');
 
         vm.openSettings();
-        await flushPromises(vm, 3);
+        await settle(vm);
 
         vm.toggleBuiltinVisibility('today');
         expect(vm.settingsBuiltinVisibilityDraft.today.visible).toBe(false);
 
         await vm.saveBuiltinFilters();
-        await flushPromises(vm, 4);
+        await settle(vm);
 
         expect(vm.builtinFilters.today.name).toBe('Today');
         expect(vm.builtinFilters.today.visible).toBe(false);
         expect(vm.settingsBuiltinVisibilityDraft.today.visible).toBe(false);
 
         vm.selectBuiltin('today');
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.selectedView).not.toEqual({ type: 'builtin', key: 'today' });
 
         vm.toggleBuiltinVisibility('today');
         expect(vm.settingsBuiltinVisibilityDraft.today.visible).toBe(true);
         await vm.saveBuiltinFilters();
-        await flushPromises(vm, 4);
+        await settle(vm);
 
         vm.selectBuiltin('today');
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.currentTitle).toBe('Today');
         expect(vm.tasks.map((t) => t.uuid)).toEqual(['uuid-1']);
     });
@@ -2641,7 +2580,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.tasks.push({ uuid: 'uuid-3', description: 'No project', status: 'pending', urgency: 8 });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         // Default view: Next
         expect(vm.selectedView).toEqual({ type: 'builtin', key: 'next' });
@@ -2649,7 +2588,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         // Set Group by Project for Next
         await vm.updateGroupBy('project');
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         expect(vm.currentGroupBy).toBe('project');
         expect(backend.state.builtinFilters.next.group_by).toBe('project');
@@ -2659,15 +2598,15 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         // Switch view, then back: grouping should restore from backend
         vm.selectBuiltin('all');
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.currentGroupBy).toBe(null);
 
         vm.selectBuiltin('next');
-        await flushPromises(vm, 5);
+        await settle(vm);
         expect(vm.currentGroupBy).toBe('project');
 
         await vm.resetGroupSettings();
-        await flushPromises(vm, 6);
+        await settle(vm);
         expect(vm.currentGroupBy).toBe(null);
         expect(backend.state.builtinFilters.next.group_by).toBe(null);
     });
@@ -2679,21 +2618,21 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const replaceSpy = jest.spyOn(window.history, 'replaceState');
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         vm.selectBuiltin('all');
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(replaceSpy).toHaveBeenCalled();
         expect(window.location.search).toContain('viewType=builtin');
         expect(window.location.search).toContain('viewKey=all');
 
         vm.selectCustomFilter(vm.filters[0]);
-        await flushPromises(vm, 3);
+        await settle(vm);
         expect(window.location.search).toContain('viewType=filter');
         expect(window.location.search).toContain('filterId=10');
 
         vm.selectSearch();
-        await flushPromises(vm, 3);
+        await settle(vm);
         expect(window.location.search).toContain('viewType=search');
     });
 
@@ -2705,7 +2644,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         window.history.replaceState({}, '', 'http://localhost/?viewType=filter&filterId=10');
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         expect(vm.selectedView).toEqual({ type: 'filter', id: 10 });
         expect(vm.currentTitle).toBe('Home');
@@ -2719,7 +2658,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const { vm } = mountWithBackend(backend);
 
         vm.openSettings();
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         const saveBtn = Array.from(document.querySelectorAll('button')).find((btn) => btn.textContent === 'Save');
         const reloadBtn = Array.from(document.querySelectorAll('button')).find((btn) => btn.textContent === 'Reload');
@@ -2730,13 +2669,13 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(saveBtn.disabled).toBe(true);
 
         vm.taskrcText += '# changed\n';
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.taskrcDirty).toBe(true);
         expect(saveBtn.disabled).toBe(false);
 
         backend.state.taskrc = 'data.location=/var\n';
         reloadBtn.click();
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.taskrcText).toContain('data.location=/var');
         expect(vm.taskrcDirty).toBe(false);
         expect(saveBtn.disabled).toBe(true);
@@ -2747,20 +2686,20 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Due', status: 'pending', urgency: 1.5, due: 'today' });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         await vm.applyReschedulePreset('uuid-1', 'today');
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(backend.state.tasks[0].due).toBe('today');
 
         await vm.applyReschedulePreset('uuid-1', 'sonw');
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(backend.state.tasks[0].due).toBe('sonw');
 
         vm.toggleReschedule('uuid-1');
         vm.reschedule.custom = 'eom';
         await vm.applyRescheduleCustom('uuid-1');
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(backend.state.tasks[0].due).toBe('eom');
     });
 
@@ -2770,22 +2709,22 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Wait', status: 'pending', urgency: 1.5, due: 'today' });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         vm.toggleReschedule('uuid-1');
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         await vm.applyReschedulePreset('uuid-1', 'tomorrow');
-        await flushPromises(vm, 4);
+        await settle(vm);
 
         expect(backend.state.tasks[0].wait).toBe('tomorrow');
         expect(backend.state.tasks[0].due).toBe('today');
 
         vm.toggleReschedule('uuid-1');
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         await vm.clearRescheduleField('uuid-1');
-        await flushPromises(vm, 4);
+        await settle(vm);
 
         expect(backend.state.tasks[0].wait).toBeUndefined();
     });
@@ -2794,9 +2733,9 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const backend = createMockBackend();
         backend.state.settings.reschedule_field = 'scheduled';
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
         vm.openAddTask();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         const chip = (field) => document.querySelector(`[data-date-field="${field}"]`);
         const addDate = () => document.querySelector('.date-picker button');
@@ -2804,30 +2743,30 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(chip('due')).toBeNull();
 
         addDate().click();
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(document.activeElement.textContent.trim()).toBe('Due');
         expect([...document.querySelectorAll('.date-picker-options button')].map((btn) => btn.textContent.trim()))
             .toEqual(['Due', 'Wait', 'Until']);
         document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(document.activeElement === addDate()).toBe(true);
 
         const typeDate = async (label, text) => {
             addDate().click();
-            await flushPromises(vm, 2);
+            await settle(vm);
             [...document.querySelectorAll('.date-picker-options button')].find((btn) => btn.textContent.trim() === label).click();
-            await flushPromises(vm, 2);
+            await settle(vm);
             const input = document.activeElement;
             expect(input.getAttribute('aria-label')).toBe(`${label} date`);
             input.value = text;
             input.dispatchEvent(new Event('input'));
-            await flushPromises(vm, 2);
+            await settle(vm);
             return input;
         };
 
         vm.modal.description = 'Dated task';
         (await typeDate('Due', '2026-12-11')).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(chip('due').textContent.trim()).toBe('Due 11.12.');
         const wait = await typeDate('Wait', 'to');
         expect(vm.completion.suggestions).toEqual(['today', 'tomorrow']);
@@ -2840,7 +2779,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(created.scheduled).toBeUndefined();
 
         await vm.editTask(created.uuid);
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.isModalUnchangedOrEmpty()).toBe(true);
         const clear = document.querySelector('button.clear-btn[aria-label="Clear Due"]');
         expect(clear.previousElementSibling === chip('due')).toBe(true);
@@ -2857,47 +2796,47 @@ describe('Taskwarrior Web UI (component-style)', () => {
     test('modal date dropdown offers the same quick picks as the list reschedule popover', async () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
         vm.openAddTask();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         const chip = (field) => document.querySelector(`[data-date-field="${field}"]`);
         const dropdown = () => document.querySelector('.modal-form .attribute-dropdown');
         chip('due').click();
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(Array.from(dropdown().querySelectorAll('.reschedule-toolbar [aria-label]')).map((control) => control.getAttribute('aria-label')))
             .toEqual(['Today', 'Tomorrow', 'Next week', 'Calendar', 'Clear']);
         expect(dropdown().querySelector('[aria-label="Set"]')).toBeTruthy();
 
         dropdown().querySelector('[aria-label="Tomorrow"]').click();
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.modal.due).toBe('tomorrow');
         expect(vm.modal.activeAttributeDropdown).toBeNull();
 
         // Calendar picks only fill the input until confirmed.
         chip('due').click();
-        await flushPromises(vm, 2);
+        await settle(vm);
         const calendar = dropdown().querySelector('input[type="date"]');
         calendar.value = '2026-12-24';
         calendar.dispatchEvent(new Event('change'));
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.modal.attributeInputValue).toBe('2026-12-24');
         expect(vm.modal.due).toBe('tomorrow');
         jest.advanceTimersByTime(300);
         expect(vm.modal.activeAttributeDropdown).toBe('due');
         dropdown().querySelector('[aria-label="Set"]').click();
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.modal.due).toBe('2026-12-24');
 
         chip('due').click();
-        await flushPromises(vm, 2);
+        await settle(vm);
         dropdown().querySelector('[aria-label="Clear"]').click();
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.modal.due).toBe('');
         expect(vm.modal.activeAttributeDropdown).toBeNull();
 
         vm.toggleAttributeDropdown('project');
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(dropdown().querySelector('.reschedule-toolbar')).toBeNull();
     });
 
@@ -2908,7 +2847,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
             { uuid: 'uuid-2', description: 'Second', status: 'pending', urgency: 1 },
         );
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 8);
+        await settle(vm);
         expect(vm.tasks).toHaveLength(2);
 
         const seen = [];
@@ -2937,28 +2876,28 @@ describe('Taskwarrior Web UI (component-style)', () => {
             return { ok: false, status: 500, async json() { return { success: false, error: 'boom' }; } };
         };
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
         vm.selectCustomFilter(vm.filters[0]);
-        await flushPromises(vm, 6);
+        await settle(vm);
         expect(vm.tasks.map((task) => task.uuid)).toEqual(['uuid-1', 'uuid-2']);
 
         const done = vm.toggleTaskDone(vm.tasks[0], { target: { checked: true } });
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.tasks.map((task) => task.uuid)).toEqual(['uuid-2']);
         expect(document.body.textContent).not.toContain('First');
         release();
         await done;
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.tasks.map((task) => task.uuid)).toEqual(['uuid-2']);
         expect(vm.optimisticTasks).toEqual({});
 
         fail = true;
         const failing = vm.toggleTaskDone(vm.tasks[0], { target: { checked: true } });
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.tasks).toEqual([]);
         release();
         await failing;
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.tasks.map((task) => task.uuid)).toEqual(['uuid-2']);
         expect(vm.toast.text).toContain('boom');
     });
@@ -2972,12 +2911,12 @@ describe('Taskwarrior Web UI (component-style)', () => {
         );
         backend.state.settings.reschedule_field = 'scheduled';
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 8);
+        await settle(vm);
 
         const banner = document.querySelector('.overdue-banner');
         expect(banner.textContent).toContain('2 overdue tasks');
         banner.querySelector('button').click();
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.multiSelectMode).toBe(true);
         expect(Array.from(vm.selectedTaskUuids).sort()).toEqual(['late-1', 'late-2']);
         expect(vm.reschedule.fields).toEqual(['due']);
@@ -2985,7 +2924,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(popover).toBeTruthy();
 
         popover.querySelector('[aria-label="Tomorrow"]').click();
-        await flushPromises(vm, 10);
+        await settle(vm);
         expect(backend.state.tasks.find((t) => t.uuid === 'late-1').due).toBe('tomorrow');
         expect(backend.state.tasks.find((t) => t.uuid === 'late-1').scheduled).toBeUndefined();
         expect(vm.multiSelectMode).toBe(false);
@@ -3013,10 +2952,10 @@ describe('Taskwarrior Web UI (component-style)', () => {
             return null;
         };
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         vm.selectCompleted();
-        await flushPromises(vm, 8);
+        await settle(vm);
         expect(seen).toContain('status:completed end.after:today-30d export');
         expect(vm.currentTitle).toBe('Completed');
         expect(window.location.search).toContain('viewType=completed');
@@ -3036,7 +2975,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         // Marking pending again works from the Completed view.
         await vm.toggleTaskDone(vm.tasks[0], { target: { checked: false } });
-        await flushPromises(vm, 6);
+        await settle(vm);
         expect(backend.state.tasks.find((t) => t.uuid === 'c1').status).toBe('pending');
         expect(vm.tasks.map((task) => task.uuid)).not.toContain('c1');
     });
@@ -3049,16 +2988,16 @@ describe('Taskwarrior Web UI (component-style)', () => {
             return null;
         };
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
         vm.openAddTask();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         const repeatChip = () => Array.from(document.querySelectorAll('.modal-form .attribute-btn')).find((btn) => btn.textContent.includes('Repeat'));
         repeatChip().click();
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.completion.suggestions).toEqual(['daily', 'weekdays', 'weekly', 'biweekly', 'monthly', 'quarterly', 'yearly']);
         vm.selectAttributeSuggestion('weekly');
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(repeatChip().textContent.trim()).toBe('Repeat weekly');
 
         vm.modal.description = 'Water plants';
@@ -3068,20 +3007,20 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         vm.modal.due = 'tomorrow';
         await vm.submitModal();
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(backend.state.tasks[0]).toMatchObject({ description: 'Water plants', due: 'tomorrow', recur: 'weekly' });
 
         // Changing the recurrence of an instance applies to the whole series.
         backend.state.tasks.push({ uuid: 'inst', description: 'Instance', status: 'pending', due: '20991231T000000Z', recur: 'weekly', parent: 'tmpl' });
         await vm.editTask('inst');
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(vm.modal.recur).toBe('weekly');
         expect(vm.isModalUnchangedOrEmpty()).toBe(true);
         vm.modal.recur = 'monthly';
         expect(vm.isModalUnchangedOrEmpty()).toBe(false);
         seen.length = 0;
         await vm.submitModal();
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(seen[0]).toEqual(['rc.recurrence.confirmation=yes', 'inst', 'mod', 'recur:monthly']);
     });
 
@@ -3092,7 +3031,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
             { uuid: 'uuid-2', description: 'Other', status: 'pending', urgency: 1 },
         );
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 8);
+        await settle(vm);
 
         const card = (uuid) => document.querySelector(`.task-card[data-task-uuid="${uuid}"]`);
         const touch = (target, x, y) => ({ target, touches: [{ clientX: x, clientY: y }], preventDefault: jest.fn() });
@@ -3102,7 +3041,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
             const move = touch(target, toX, toY);
             vm.onTouchMove(move);
             await vm.onTouchEnd();
-            await flushPromises(vm, 6);
+            await settle(vm);
             return move;
         };
 
@@ -3124,15 +3063,15 @@ describe('Taskwarrior Web UI (component-style)', () => {
     test('settings page hides navigation entries and saves everything with one button', async () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
         vm.selectCompleted();
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         const navLabels = () => Array.from(document.querySelectorAll('.sidebar-nav > .nav-item .nav-label')).map((el) => el.textContent.trim());
         expect(navLabels()).toEqual(expect.arrayContaining(['Planner', 'Completed']));
 
         vm.openSettings();
-        await flushPromises(vm, 6);
+        await settle(vm);
         const save = () => Array.from(document.querySelectorAll('.settings-save-bar button')).find((btn) => btn.textContent.includes('Save'));
         expect(vm.settingsDirty).toBe(false);
         expect(save().disabled).toBe(true);
@@ -3140,13 +3079,13 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const toggle = (label) => document.querySelector(`.settings-view button[aria-label="${label}"]`);
         toggle('Hide Completed').click();
         toggle('Hide Today filter').click();
-        await flushPromises(vm, 1);
+        await settle(vm);
         expect(vm.settingsDirty).toBe(true);
         expect(document.querySelector('.settings-dirty').textContent).toBe('Unsaved changes');
         expect(document.querySelector('[aria-label="Completed range"]')).toBeTruthy();
 
         save().click();
-        await flushPromises(vm, 10);
+        await settle(vm);
         expect(backend.state.settings.nav_completed).toBe(false);
         expect(backend.state.builtinFilters.today.visible).toBe(false);
         expect(vm.toast.text).toBe('Saved settings');
@@ -3167,19 +3106,19 @@ describe('Taskwarrior Web UI (component-style)', () => {
             { uuid: 'w1', description: 'Report', status: 'pending', urgency: 1, project: 'Work' },
         );
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 8);
+        await settle(vm);
 
         const rows = () => Array.from(document.querySelectorAll('#project-tree .project-item'))
             .map((btn) => `${btn.querySelector('.nav-label').textContent}:${btn.querySelector('.nav-count').textContent}`);
         expect(rows()).toEqual(['Home:3', 'Work:1']);
 
         document.querySelector('#project-tree button[aria-label="Expand Home"]').click();
-        await flushPromises(vm, 1);
+        await settle(vm);
         expect(rows()).toEqual(['Home:3', 'Garden:2', 'Work:1']);
         expect(JSON.parse(window.localStorage.getItem('taskwarrior-web.projects')).expanded).toEqual(['Home']);
 
         Array.from(document.querySelectorAll('#project-tree .project-item')).find((btn) => btn.title === 'Home.Garden').click();
-        await flushPromises(vm, 6);
+        await settle(vm);
         expect(vm.selectedView).toEqual({ type: 'project', project: 'Home.Garden' });
         expect(vm.currentTitle).toBe('Home.Garden');
         expect(window.location.search).toContain('viewType=project');
@@ -3195,16 +3134,16 @@ describe('Taskwarrior Web UI (component-style)', () => {
         // Completing updates the counts after the debounced refresh.
         await vm.toggleTaskDone(vm.tasks[0], { target: { checked: true } });
         jest.advanceTimersByTime(500);
-        await flushPromises(vm, 6);
+        await settle(vm);
         expect(rows()).toEqual(['Home:2', 'Garden:1', 'Work:1']);
 
         // Collapsing the section is remembered; hiding it in settings removes it.
         document.querySelector('.nav-section-toggle').click();
-        await flushPromises(vm, 1);
+        await settle(vm);
         expect(document.querySelector('#project-tree')).toBeNull();
         expect(JSON.parse(window.localStorage.getItem('taskwarrior-web.projects')).open).toBe(false);
         vm.applyAppSettings({ ...backend.state.settings, nav_projects: false });
-        await flushPromises(vm, 4);
+        await settle(vm);
         expect(document.querySelector('.nav-section-toggle')).toBeNull();
         expect(vm.selectedView.type).toBe('builtin');
     });
@@ -3217,7 +3156,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         );
         window.history.replaceState({}, '', 'http://localhost/?viewType=project&project=Work');
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 8);
+        await settle(vm);
         expect(vm.selectedView).toEqual({ type: 'project', project: 'Work' });
         expect(vm.tasks.map((task) => task.uuid)).toEqual(['w1']);
     });
@@ -3238,9 +3177,9 @@ describe('Taskwarrior Web UI (component-style)', () => {
             { uuid: 'done', description: 'Done', status: 'completed', end: stamp(0, 8), urgency: 0 },
         );
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 8);
+        await settle(vm);
         vm.selectBuiltin('all');
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         const card = (uuid) => document.querySelector(`.task-card[data-task-uuid="${uuid}"]`);
         expect(card('late').querySelector('.meta-due').classList.contains('overdue')).toBe(true);
@@ -3252,9 +3191,9 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(card('done').querySelector('.urgency')).toBeNull();
 
         await vm.editTask('today');
-        await flushPromises(vm, 4);
+        await settle(vm);
         vm.toggleAttributeDropdown('due');
-        await flushPromises(vm, 2);
+        await settle(vm);
         expect(vm.modal.attributeInputValue).toMatch(/^\d{4}-\d{2}-\d{2}T23:58$/);
         vm.commitAttributeInput();
         expect(vm.modal.due).toBe(backend.state.tasks.find((t) => t.uuid === 'today').due);
@@ -3265,24 +3204,24 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-99', description: 'Existing task', status: 'pending', project: 'Home' });
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
         vm.openAddTask();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         const input = vm.$refs.modalInput;
         expect(input.tagName).toBe('TEXTAREA');
         expect(input.rows).toBe(1);
         input.value = 'Long\ndescription project:Ho';
         input.dispatchEvent(new Event('input'));
-        await flushPromises(vm, 3);
+        await settle(vm);
         expect(input.value).toBe('Long description project:Ho');
         expect(vm.completion.suggestions).toEqual(['project:Home']);
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-        await flushPromises(vm, 3);
+        await settle(vm);
         expect(input.value).toBe('Long description project:Home');
         expect(vm.modal.open).toBe(true);
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-        await flushPromises(vm, 5);
+        await settle(vm);
         expect(backend.state.tasks).toContainEqual(expect.objectContaining({ description: 'Long description', project: 'Home' }));
     });
 
@@ -3291,16 +3230,16 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Finish me', status: 'pending', urgency: 1 });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
         await vm.editTask('uuid-1');
-        await flushPromises(vm, 4);
+        await settle(vm);
 
         const doneButton = Array.from(document.querySelectorAll('.modal-task-actions button'))
             .find((button) => button.textContent.trim() === 'Done');
         expect(doneButton).toBeTruthy();
 
         doneButton.click();
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         expect(backend.state.tasks[0].status).toBe('completed');
         expect(vm.modal.open).toBe(false);
@@ -3337,10 +3276,10 @@ describe('Taskwarrior Web UI (component-style)', () => {
         };
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         await vm.editTask('uuid-1');
-        await flushPromises(vm, 4);
+        await settle(vm);
 
         expect(vm.modal.open).toBe(true);
         expect(vm.modal.type).toBe('edit');
@@ -3375,10 +3314,10 @@ describe('Taskwarrior Web UI (component-style)', () => {
         };
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         await vm.editTask('uuid-1');
-        await flushPromises(vm, 4);
+        await settle(vm);
 
         expect(vm.modal.open).toBe(true);
         expect(vm.modal.type).toBe('edit');
@@ -3390,14 +3329,14 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Hello', status: 'pending', urgency: 1.5, project: 'Home' });
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         vm.openAddTask();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         // Open the project attribute dropdown; it will trigger initial completion.
         vm.toggleAttributeDropdown('project');
-        await flushPromises(vm, 4);
+        await settle(vm);
 
         const input = vm.$refs.attributeInput;
         expect(input).toBeTruthy();
@@ -3409,14 +3348,14 @@ describe('Taskwarrior Web UI (component-style)', () => {
         input.selectionEnd = 2;
 
         await vm.handleAttributeInput({ target: input });
-        await flushPromises(vm, 3);
+        await settle(vm);
 
         expect(vm.completion.suggestions).toEqual(['Home']);
 
         // Tab with one suggestion should apply and close dropdown.
         const event = dispatchKey(input, 'Tab');
         await vm.handleAttributeKeydown(event);
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         expect(event.preventDefault).toHaveBeenCalled();
         expect(vm.modal.project).toBe('Home');
@@ -3427,10 +3366,10 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const backend = createMockBackend();
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         vm.openCommandModal('exec');
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         const input = vm.$refs.modalInput;
         expect(input).toBeTruthy();
@@ -3442,7 +3381,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         const tabEvent = dispatchKey(input, 'Tab');
         await vm.handleCompletionKeydown(tabEvent, 'modal.value', 'submitModal');
-        await flushPromises(vm, 3);
+        await settle(vm);
 
         expect(tabEvent.preventDefault).toHaveBeenCalled();
         expect(vm.completion.visible).toBe(true);
@@ -3450,7 +3389,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         const enterEvent = dispatchKey(input, 'Enter');
         await vm.handleCompletionKeydown(enterEvent, 'modal.value', 'submitModal');
-        await flushPromises(vm, 4);
+        await settle(vm);
 
         expect(vm.modal.value).toBe('status:');
         expect(vm.completion.visible).toBe(true);
@@ -3458,13 +3397,13 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         const arrowEvent = dispatchKey(input, 'ArrowDown');
         await vm.handleCompletionKeydown(arrowEvent, 'modal.value', 'submitModal');
-        await flushPromises(vm, 1);
+        await settle(vm);
 
         expect(vm.completion.selectedIndex).toBe(1);
 
         const enterEvent2 = dispatchKey(input, 'Enter');
         await vm.handleCompletionKeydown(enterEvent2, 'modal.value', 'submitModal');
-        await flushPromises(vm, 3);
+        await settle(vm);
 
         expect(vm.modal.value).toBe('status:completed');
         expect(vm.completion.visible).toBe(false);
@@ -3475,10 +3414,10 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const backend = createMockBackend();
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         vm.openCommandModal('exec');
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         const input = vm.$refs.modalInput;
         expect(input).toBeTruthy();
@@ -3490,12 +3429,12 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         const tabEvent = dispatchKey(input, 'Tab');
         await vm.handleCompletionKeydown(tabEvent, 'modal.value', 'submitModal');
-        await flushPromises(vm, 3);
+        await settle(vm);
 
         expect(vm.completion.suggestions[0]).toBe('status:');
 
         await vm.applyModalCompletion('modal.value', 'status:');
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         expect(vm.modal.value).toBe('status:');
         expect(vm.completion.visible).toBe(true);
@@ -3542,13 +3481,13 @@ describe('Taskwarrior Web UI (component-style)', () => {
         };
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 7);
+        await settle(vm);
 
         const checkbox = document.querySelector('input[type="checkbox"]');
         expect(checkbox).toBeTruthy();
         checkbox.checked = true;
         await vm.toggleTaskDone(vm.tasks[0], { target: checkbox });
-        await flushPromises(vm, 3);
+        await settle(vm);
 
         expect(vm.toast.type).toBe('error');
         expect(checkbox.checked).toBe(false);
@@ -3556,7 +3495,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         // Reorder filters in-memory then attempt to persist -> should refresh from backend order.
         vm.draggedFilterId = 11;
         await vm.onFilterDrop({ id: 10 });
-        await flushPromises(vm, 5);
+        await settle(vm);
 
         // Backend order is unchanged (A then B).
         expect(vm.filters.map((f) => f.id)).toEqual([10, 11]);
@@ -3583,7 +3522,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const { vm } = mountWithBackend(backend);
 
         vm.openSettings();
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         expect(vm.toast.type).toBe('error');
         expect(vm.toast.text).toContain('Error loading taskrc');
@@ -3604,16 +3543,16 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         // Force-load the taskrc.
         await vm.loadTaskrc();
-        await flushPromises(vm, 3);
+        await settle(vm);
 
         expect(vm.taskrcText).toContain('data.location=/tmp');
         expect(vm.loadedTaskrcText).toContain('data.location=/tmp');
 
         vm.taskrcText += '# changed\n';
-        await flushPromises(vm, 1);
+        await settle(vm);
 
         await vm.saveTaskrc();
-        await flushPromises(vm, 2);
+        await settle(vm);
 
         expect(vm.toast.type).toBe('error');
         expect(vm.toast.text).toContain('Error saving taskrc');
@@ -3623,25 +3562,25 @@ describe('Taskwarrior Web UI (component-style)', () => {
     test('toast auto-dismisses and a new toast replaces the timer', async () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 3);
+        await settle(vm);
 
         vm.showToast('First', 'success', 1000);
         expect(vm.toast).toEqual({ text: 'First', type: 'success', undo: false });
 
         jest.advanceTimersByTime(500);
-        await flushPromises(vm, 1);
+        await settle(vm);
 
         vm.showToast('Second', 'error', 1000);
         expect(vm.toast).toEqual({ text: 'Second', type: 'error', undo: false });
 
         // Original timer would have expired at t=1000, but should be canceled.
         jest.advanceTimersByTime(600);
-        await flushPromises(vm, 1);
+        await settle(vm);
         expect(vm.toast).toEqual({ text: 'Second', type: 'error', undo: false });
 
         // Second toast expires at t=1500.
         jest.advanceTimersByTime(500);
-        await flushPromises(vm, 1);
+        await settle(vm);
         expect(vm.toast).toEqual({ text: '', type: 'success', undo: false });
     });
 
@@ -3668,10 +3607,10 @@ describe('Taskwarrior Web UI (component-style)', () => {
         };
 
         const { vm } = mountWithBackend(backend);
-        await flushPromises(vm, 6);
+        await settle(vm);
 
         await vm.deleteTask('uuid-1');
-        await flushPromises(vm, 4);
+        await settle(vm);
 
         expect(vm.toast.type).toBe('error');
         expect(backend.state.tasks).toHaveLength(1);
@@ -3696,11 +3635,11 @@ color.tag.urgent=underline red
             );
 
             const { vm } = mountWithBackend(backend);
-            await flushPromises(vm, 6);
+            await settle(vm);
 
             // Load taskrc to parse colors
             await vm.loadTaskrc();
-            await flushPromises(vm, 2);
+            await settle(vm);
 
             // Check that color rules are parsed
             expect(vm.taskrcColorRules).toBeDefined();
@@ -3740,11 +3679,11 @@ data.location=/home/user/.task
             );
 
             const { vm } = mountWithBackend(backend);
-            await flushPromises(vm, 6);
+            await settle(vm);
 
             // Load taskrc
             await vm.loadTaskrc();
-            await flushPromises(vm, 2);
+            await settle(vm);
 
             // Check that no color rules are parsed
             expect(vm.taskrcColorRules).toEqual({});
@@ -3760,17 +3699,17 @@ data.location=/home/user/.task
             backend.state.taskrc = `# No colors`;
 
             const { vm } = mountWithBackend(backend);
-            await flushPromises(vm, 6);
+            await settle(vm);
 
             // Load taskrc
             await vm.loadTaskrc();
-            await flushPromises(vm, 2);
+            await settle(vm);
             expect(vm.taskrcColorRules).toEqual({});
 
             // Update taskrc with colors
             vm.taskrcText = `color.pending=red`;
             await vm.saveTaskrc();
-            await flushPromises(vm, 2);
+            await settle(vm);
 
             // Check that colors are now parsed
             expect(vm.taskrcColorRules.pending).toBeDefined();

@@ -278,9 +278,11 @@ function createMockBackend() {
         // Optional test hooks.
         // If provided, it may return a Response-like object to short-circuit handling.
         beforeFetch: null,
+
+        inflight: 0,
     };
 
-    const fetchImpl = async (url, init = {}) => {
+    const handleFetch = async (url, init = {}) => {
         const href = typeof url === 'string' ? url : url.toString();
         const parsed = new URL(href, 'http://localhost');
         const pathname = parsed.pathname;
@@ -737,6 +739,16 @@ function createMockBackend() {
         }
 
         return jsonResponse({ success: false, error: 'not found' }, { status: 404 });
+    };
+
+    // Counts requests in flight so tests can wait until the app is idle (helpers.settle).
+    const fetchImpl = async (url, init) => {
+        state.inflight += 1;
+        try {
+            return await handleFetch(url, init);
+        } finally {
+            state.inflight -= 1;
+        }
     };
 
     return { state, fetchImpl };
