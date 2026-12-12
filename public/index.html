@@ -102,7 +102,7 @@
 
                 <button
                     class="nav-item"
-                    :class="{ active: !showTaskrc && selectedView.type === 'search' }"
+                    :class="{ active: isViewActive({ type: 'search' }) }"
                     type="button"
                     @click="selectSearch"
                 >
@@ -117,7 +117,7 @@
                 <button
                     v-if="settingsAppLoaded.nav_planner"
                     class="nav-item"
-                    :class="{ active: !showTaskrc && selectedView.type === 'planner' }"
+                    :class="{ active: isViewActive({ type: 'planner' }) }"
                     type="button"
                     @click="selectPlanner"
                 >
@@ -128,7 +128,7 @@
                 <button
                     v-if="builtinFilters.inbox && builtinFilters.inbox.visible"
                     class="nav-item"
-                    :class="{ active: !showTaskrc && selectedView.type === 'builtin' && selectedView.key === 'inbox' }"
+                    :class="{ active: isViewActive({ type: 'builtin', key: 'inbox' }) }"
                     type="button"
                     @click="selectBuiltin('inbox')"
                 >
@@ -143,7 +143,7 @@
                 <button
                     v-if="builtinFilters.today && builtinFilters.today.visible"
                     class="nav-item"
-                    :class="{ active: !showTaskrc && selectedView.type === 'builtin' && selectedView.key === 'today' }"
+                    :class="{ active: isViewActive({ type: 'builtin', key: 'today' }) }"
                     type="button"
                     @click="selectBuiltin('today')"
                 >
@@ -158,7 +158,7 @@
                 <button
                     v-if="builtinFilters.next && builtinFilters.next.visible"
                     class="nav-item"
-                    :class="{ active: !showTaskrc && selectedView.type === 'builtin' && selectedView.key === 'next' }"
+                    :class="{ active: isViewActive({ type: 'builtin', key: 'next' }) }"
                     type="button"
                     @click="selectBuiltin('next')"
                 >
@@ -173,7 +173,7 @@
                 <button
                     v-if="builtinFilters.all && builtinFilters.all.visible"
                     class="nav-item"
-                    :class="{ active: !showTaskrc && selectedView.type === 'builtin' && selectedView.key === 'all' }"
+                    :class="{ active: isViewActive({ type: 'builtin', key: 'all' }) }"
                     type="button"
                     @click="selectBuiltin('all')"
                 >
@@ -188,7 +188,7 @@
                 <button
                     v-if="settingsAppLoaded.nav_completed"
                     class="nav-item"
-                    :class="{ active: !showTaskrc && selectedView.type === 'completed' }"
+                    :class="{ active: isViewActive({ type: 'completed' }) }"
                     type="button"
                     @click="selectCompleted"
                 >
@@ -252,7 +252,7 @@
                                 </span>
                                 <button
                                     class="nav-item filter-item"
-                                    :class="{ active: !showTaskrc && selectedView.type === 'filter' && selectedView.id === filter.id }"
+                                    :class="{ active: isViewActive({ type: 'filter', id: filter.id }) }"
                                     type="button"
                                     @click="selectCustomFilter(filter)"
                                 >
@@ -602,7 +602,7 @@
                                 </svg>
                             </button>
 
-                            <span v-if="selectedView.type !== 'completed'" class="attribute-btn-wrap">
+                            <span v-if="!currentViewFixedGrouping" class="attribute-btn-wrap">
                                 <button
                                     type="button"
                                     class="control-btn"

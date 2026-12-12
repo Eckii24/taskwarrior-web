@@ -11,8 +11,13 @@
 //   toUrl(app, view)        URL search params that restore the view
 //   fromUrl(params)         view object from URL search params
 //   restore(app, view)      optional: apply extra state carried in the URL
-// Flags: mode ('tasks' | 'planner'), persistGroupBy (grouping saved with the filter),
-// fixedGrouping (no group-by control), inlineErrors (show load errors in the list).
+//   same(a, b)              optional: whether two views of this type are the same view
+//                           (default: any two views of the type are)
+//   saveGroupBy(app, view, groupBy, { apiClient })
+//                           optional: persist the grouping with the view's definition
+//                           -> API result; reloadDefinitions(app) refreshes it afterwards
+// Flags: mode ('tasks' | 'planner'), fixedGrouping (no group-by control),
+// inlineErrors (show load errors in the list).
 // To add a view type, add a definition here and a nav entry; nothing else needs to branch on it.
 
 import { completedQuery, groupByCompletionDay } from '../lib/completed-stats.js';
@@ -24,7 +29,6 @@ const filterFor = (app, view) => app.filters.find((entry) => Number(entry.id) ==
 
 export const VIEW_TYPES = {
     builtin: {
-        persistGroupBy: true,
         title: (app, view) => builtinFor(app, view)?.name || String(view.key || 'next'),
         // An unknown key is passed through as a report name.
         query: (app, view) => {
@@ -38,10 +42,12 @@ export const VIEW_TYPES = {
         },
         toUrl: (app, view) => ({ viewType: 'builtin', viewKey: String(view.key || 'next') }),
         fromUrl: (params) => ({ type: 'builtin', key: String(params.get('viewKey') || 'next') }),
+        same: (a, b) => a.key === b.key,
+        saveGroupBy: (app, view, groupBy, { apiClient }) => apiClient.updateBuiltinFilter(String(view.key || '').trim(), { group_by: groupBy }),
+        reloadDefinitions: (app) => app.refreshBuiltinFilters(),
     },
 
     filter: {
-        persistGroupBy: true,
         title: (app, view) => filterFor(app, view)?.name || 'Filter',
         query: (app, view) => String(filterFor(app, view)?.filter || ''),
         groupBy: (app, view) => filterFor(app, view)?.group_by || null,
@@ -52,6 +58,12 @@ export const VIEW_TYPES = {
             const id = Number(params.get('filterId'));
             return Number.isFinite(id) ? { type: 'filter', id } : null;
         },
+        same: (a, b) => Number(a.id) === Number(b.id),
+        saveGroupBy: (app, view, groupBy, { apiClient }) => {
+            const filter = filterFor(app, view);
+            return filter ? apiClient.updateFilter(filter.id, { group_by: groupBy }) : { success: true };
+        },
+        reloadDefinitions: (app) => app.refreshFilters(),
     },
 
     search: {
@@ -121,6 +133,7 @@ export const VIEW_TYPES = {
             const project = String(params.get('project') || '').trim();
             return project ? { type: 'project', project } : null;
         },
+        same: (a, b) => a.project === b.project,
     },
 };
 
@@ -130,10 +143,8 @@ export function viewTypeOf(view) {
 
 export function sameView(a, b) {
     if (!a || !b || a.type !== b.type) return false;
-    if (a.type === 'builtin') return a.key === b.key;
-    if (a.type === 'filter') return Number(a.id) === Number(b.id);
-    if (a.type === 'project') return a.project === b.project;
-    return true;
+    const same = viewTypeOf(a)?.same;
+    return same ? same(a, b) : true;
 }
 
 // First visible built-in (next, today, all, inbox), else the planner.

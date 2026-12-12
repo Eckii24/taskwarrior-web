@@ -26,6 +26,11 @@ export function createTaskListFeature({ apiClient, queryService }) {
             };
         },
         computed: {
+            // Views with a fixed grouping (e.g. Completed by day) hide the group-by control.
+            currentViewFixedGrouping() {
+                return Boolean(viewTypeOf(this.selectedView)?.fixedGrouping);
+            },
+
             completedStats() {
                 return completionStats(this.selectedView.type === 'completed' ? this.tasks : []);
             },
@@ -182,32 +187,19 @@ export function createTaskListFeature({ apiClient, queryService }) {
                 await this.refreshCurrentPanel();
             },
 
+            // Persist the grouping with the view's definition (built-in or custom filter).
             async saveGroupSettings() {
+                const view = this.selectedView;
+                const viewType = viewTypeOf(view);
+                if (!viewType?.saveGroupBy) return;
                 try {
-                    if (this.selectedView.type === 'builtin') {
-                        const key = String(this.selectedView.key || '').trim();
-                        const result = await apiClient.updateBuiltinFilter(key, {
-                            group_by: this.currentGroupBy || '',
-                        });
-                        if (!result?.success) throw new Error(result?.error || 'Failed to save grouping');
-                        await this.refreshBuiltinFilters();
-                    } else if (this.selectedView.type === 'filter') {
-                        const selectedId = Number(this.selectedView.id);
-                        const filter = this.filters.find((f) => Number(f.id) === selectedId);
-                        if (filter) {
-                            const result = await apiClient.updateFilter(filter.id, {
-                                group_by: this.currentGroupBy || '',
-                            });
-                            if (!result?.success) throw new Error(result?.error || 'Failed to save grouping');
-                            await this.refreshFilters();
-                        }
-                    }
+                    const result = await viewType.saveGroupBy(this, view, this.currentGroupBy || '', { apiClient });
+                    if (!result?.success) throw new Error(result?.error || 'Failed to save grouping');
                 } catch (error) {
                     this.showToast(String(error?.message || error), 'error');
-                    // Resync with the persisted state; the following reload restores currentGroupBy.
-                    if (this.selectedView.type === 'builtin') await this.refreshBuiltinFilters();
-                    if (this.selectedView.type === 'filter') await this.refreshFilters();
                 }
+                // Resync with the persisted state; after a failure the following reload restores currentGroupBy.
+                await viewType.reloadDefinitions?.(this);
             },
         },
     };
