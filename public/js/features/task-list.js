@@ -1,5 +1,7 @@
 // Task list loading and grouping for the selected view.
 
+import { COMPLETED_QUERY, completionStats, groupByCompletionDay } from '../lib/completed-stats.js';
+
 export function createTaskListFeature({ apiClient, queryService }) {
     return {
         data() {
@@ -20,6 +22,11 @@ export function createTaskListFeature({ apiClient, queryService }) {
                     { value: 'status', label: 'Status' },
                 ],
             };
+        },
+        computed: {
+            completedStats() {
+                return completionStats(this.selectedView.type === 'completed' ? this.tasks : []);
+            },
         },
         methods: {
             beginTaskLoad() {
@@ -114,9 +121,17 @@ export function createTaskListFeature({ apiClient, queryService }) {
 
                     if (selectedView.type === 'search') {
                         if (!this.isCurrentTaskLoad(requestId)) return;
-                        this.tasks = [];
-                        this.taskGroups = [];
-                        this.emptyMessage = 'Use Search to load tasks.';
+                        await this.refreshCurrentPanel();
+                        return;
+                    }
+
+                    if (selectedView.type === 'completed') {
+                        const result = await queryService.getTasks(COMPLETED_QUERY);
+                        if (!this.isCurrentTaskLoad(requestId)) return;
+                        const { tasks, groups } = groupByCompletionDay(result.tasks);
+                        this.currentGroupBy = 'completed-day';
+                        this.setLoadedTasks(tasks, groups);
+                        this.emptyMessage = this.tasks.length === 0 ? 'Nothing completed in the last 30 days.' : '';
                         return;
                     }
 
@@ -182,7 +197,7 @@ export function createTaskListFeature({ apiClient, queryService }) {
                 if (!term) {
                     this.tasks = [];
                     this.taskGroups = [];
-                    this.emptyMessage = 'Use Search to load tasks.';
+                    this.emptyMessage = 'Type to search tasks.';
                     this.pruneSelectedTasks();
                     return;
                 }
@@ -202,10 +217,10 @@ export function createTaskListFeature({ apiClient, queryService }) {
                     this.emptyMessage = this.tasks.length === 0 ? 'No tasks found.' : '';
                 } catch (error) {
                     if (!this.isCurrentTaskLoad(requestId)) return;
+                    // Live search: half-typed filters fail often, so report inline instead of a toast.
                     this.tasks = [];
                     this.taskGroups = [];
-                    this.emptyMessage = 'Error loading tasks.';
-                    this.showToast(String(error?.message || error), 'error');
+                    this.emptyMessage = `No results: ${String(error?.message || error).trim()}`;
                 } finally {
                     if (this.isCurrentTaskLoad(requestId)) this.pruneSelectedTasks();
                 }

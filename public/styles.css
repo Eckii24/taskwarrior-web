@@ -2508,6 +2508,29 @@ textarea:disabled {
     .planner-unplanned .urgency { display: inline-flex; }
 }
 
+/* Live search above the task list */
+.search-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.search-input-wrap {
+    flex: 1 1 260px;
+    min-width: 0;
+}
+
+.search-input-wrap .text-input {
+    margin-bottom: 0;
+}
+
+.search-bar .checkbox-row {
+    margin-top: 0;
+    white-space: nowrap;
+}
+
 /* Overdue hint above the task list */
 .overdue-banner {
     display: flex;
@@ -2520,6 +2543,107 @@ textarea:disabled {
     border-radius: 12px;
     background: rgba(243, 139, 168, 0.08);
     color: var(--danger);
+}
+
+/* Completed view: counts and per-day bars (single series, accent color) */
+.completed-stats {
+    margin-bottom: 16px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+}
+
+.stat-tiles {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.stat-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.stat-value {
+    font-size: 1.6rem;
+    font-weight: 650;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+}
+
+.stat-label,
+.completed-chart-title {
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.completed-chart-title {
+    margin-bottom: 6px;
+}
+
+.completed-chart {
+    display: grid;
+    grid-template-columns: repeat(14, 1fr);
+    gap: 2px;
+    height: 110px;
+}
+
+.completed-bar-col {
+    display: grid;
+    grid-template-rows: 16px 1fr 16px;
+    align-items: end;
+    justify-items: center;
+    min-width: 0;
+    border-radius: 6px;
+    outline: none;
+}
+
+.completed-bar-col:hover,
+.completed-bar-col:focus-visible {
+    background: var(--hover);
+}
+
+.completed-bar-value {
+    font-size: 0.75rem;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    opacity: 0;
+}
+
+.completed-bar-col:hover .completed-bar-value,
+.completed-bar-col:focus-visible .completed-bar-value,
+.completed-bar-col.today .completed-bar-value {
+    opacity: 1;
+}
+
+.completed-bar-track {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    border-bottom: 1px solid var(--line);
+}
+
+.completed-bar {
+    width: min(70%, 18px);
+    border-radius: 4px 4px 0 0;
+    background: var(--accent);
+}
+
+.completed-bar-label {
+    font-size: 0.7rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.completed-bar-col.today .completed-bar-label {
+    color: var(--text);
+    font-weight: 600;
 }
 
 /* Swipe on task cards (touch): right = done, left = reschedule */

@@ -1558,23 +1558,48 @@ describe('Taskwarrior Web UI (component-style)', () => {
         await flushPromises(vm, 5);
 
         vm.selectSearch();
-        await flushPromises(vm, 2);
-        vm.modal.value = 'findme';
-        vm.searchPendingOnly = true;
-        await vm.submitModal();
         await flushPromises(vm, 4);
+        expect(vm.modal.open).toBe(false);
+        expect(vm.tasks).toEqual([]);
+        expect(vm.emptyMessage).toBe('Type to search tasks.');
+        expect(document.activeElement === vm.$refs.searchInput).toBe(true);
 
+        // Typing filters the list after a short debounce.
+        vm.searchQuery = 'findme';
+        await flushPromises(vm, 2);
+        expect(vm.tasks).toEqual([]);
+        jest.advanceTimersByTime(300);
+        await flushPromises(vm, 6);
         expect(vm.selectedView.type).toBe('search');
         expect(vm.tasks.map((t) => t.uuid)).toEqual(['uuid-1']);
+        expect(window.location.search).toContain('q=findme');
+
+        vm.searchPendingOnly = false;
+        await flushPromises(vm, 1);
+        jest.advanceTimersByTime(1);
+        await flushPromises(vm, 6);
+        expect(vm.tasks.map((t) => t.uuid).sort()).toEqual(['uuid-1', 'uuid-2']);
+        expect(window.location.search).toContain('all=1');
+    });
+
+    test('live search reports a failing filter inline instead of a toast', async () => {
+        const backend = createMockBackend();
+        backend.state.beforeFetch = async ({ pathname, method, init }) => {
+            if (pathname !== '/api/task' || method !== 'POST') return null;
+            const args = taskArgsText(init.body ? JSON.parse(String(init.body)) : {});
+            if (!args.includes('broken')) return null;
+            return { ok: false, status: 500, async json() { return { success: false, error: 'Mismatched parentheses' }; } };
+        };
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 5);
 
         vm.selectSearch();
         await flushPromises(vm, 2);
-        vm.modal.value = 'findme';
-        vm.searchPendingOnly = false;
-        await vm.submitModal();
-        await flushPromises(vm, 4);
-
-        expect(vm.tasks.map((t) => t.uuid).sort()).toEqual(['uuid-1', 'uuid-2']);
+        vm.searchQuery = '( broken';
+        await vm.runLiveSearch();
+        await flushPromises(vm, 2);
+        expect(vm.emptyMessage).toContain('Mismatched parentheses');
+        expect(vm.toast.text || '').not.toContain('Mismatched');
     });
 
     test('shows grouping and multi-select controls for search results', async () => {
@@ -1586,8 +1611,8 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         vm.selectSearch();
         await flushPromises(vm, 2);
-        vm.modal.value = 'findme';
-        await vm.submitModal();
+        vm.searchQuery = 'findme';
+        await vm.runLiveSearch();
         await flushPromises(vm, 4);
 
         const multiSelect = document.querySelector('.tasks-controls .control-btn[aria-label="Enable multi-select mode"]');
@@ -2157,7 +2182,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
 
         vm.selectSearch();
         expect(vm.selectedTaskUuids.size).toBe(0);
-        expect(vm.emptyMessage).toBe('Use Search to load tasks.');
+        expect(vm.emptyMessage).toBe('Type to search tasks.');
     });
 
     test('planner includes waiting tasks for the wait field and ignores stale loads', async () => {
@@ -2860,6 +2885,55 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(document.querySelector('.overdue-banner')).toBeNull();
     });
 
+    test('completed view groups by completion day and shows counts', async () => {
+        const backend = createMockBackend();
+        const stamp = (daysAgo, hour = 10) => {
+            const date = new Date();
+            date.setDate(date.getDate() - daysAgo);
+            date.setHours(hour, 0, 0, 0);
+            return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+        };
+        backend.state.tasks.push(
+            { uuid: 'c1', description: 'Done today', status: 'completed', end: stamp(0) },
+            { uuid: 'c2', description: 'Done today too', status: 'completed', end: stamp(0, 8) },
+            { uuid: 'c3', description: 'Done yesterday', status: 'completed', end: stamp(1) },
+            { uuid: 'c4', description: 'Done long ago', status: 'completed', end: stamp(20) },
+            { uuid: 'p1', description: 'Still open', status: 'pending', urgency: 1 },
+        );
+        const seen = [];
+        backend.state.beforeFetch = async ({ pathname, method, init }) => {
+            if (pathname === '/api/task' && method === 'POST') seen.push(taskArgsText(JSON.parse(String(init.body))));
+            return null;
+        };
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+
+        vm.selectCompleted();
+        await flushPromises(vm, 8);
+        expect(seen).toContain('status:completed end.after:today-30d export');
+        expect(vm.currentTitle).toBe('Completed');
+        expect(window.location.search).toContain('viewType=completed');
+        expect(vm.tasks.map((task) => task.uuid)).toEqual(['c1', 'c2', 'c3', 'c4']);
+        expect(vm.taskGroups.map((group) => group.name).slice(0, 2)).toEqual(['Today', 'Yesterday']);
+        expect(vm.completedStats.today).toBe(2);
+        expect(vm.completedStats.total).toBe(4);
+        expect(vm.completedStats.days).toHaveLength(14);
+        expect(vm.completedStats.days.at(-1)).toMatchObject({ count: 2, isToday: true });
+
+        const tiles = Array.from(document.querySelectorAll('.stat-tile')).map((tile) => Array.from(tile.children).map((child) => child.textContent).join(' '));
+        expect(tiles[0]).toBe('2 Today');
+        expect(tiles[2]).toBe('4 Last 30 days');
+        expect(document.querySelectorAll('.completed-bar-col')).toHaveLength(14);
+        expect(document.querySelectorAll('.task-group-header')[0].textContent).toBe('Today');
+        expect(document.querySelector('.tasks-controls [aria-haspopup="listbox"]')).toBeNull();
+
+        // Marking pending again works from the Completed view.
+        await vm.toggleTaskDone(vm.tasks[0], { target: { checked: false } });
+        await flushPromises(vm, 6);
+        expect(backend.state.tasks.find((t) => t.uuid === 'c1').status).toBe('pending');
+        expect(vm.tasks.map((task) => task.uuid)).not.toContain('c1');
+    });
+
     test('add/edit modal sets, validates, and changes recurrence', async () => {
         const backend = createMockBackend();
         const seen = [];
@@ -3108,7 +3182,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const { vm } = mountWithBackend(backend);
         await flushPromises(vm, 5);
 
-        vm.openCommandModal('search');
+        vm.openCommandModal('exec');
         await flushPromises(vm, 2);
 
         const input = vm.$refs.modalInput;
@@ -3156,7 +3230,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         const { vm } = mountWithBackend(backend);
         await flushPromises(vm, 5);
 
-        vm.openCommandModal('search');
+        vm.openCommandModal('exec');
         await flushPromises(vm, 2);
 
         const input = vm.$refs.modalInput;

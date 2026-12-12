@@ -1,4 +1,4 @@
-// Command modal: add/edit/show/exec/search/filter dialogs and their submit logic.
+// Command modal: add/edit/show/exec/filter dialogs and their submit logic.
 
 import { getAddTaskDefaultsFromQuery } from '../lib/add-task-defaults.js';
 import { EDIT_DATE_FIELDS } from '../lib/attributes.js';
@@ -10,7 +10,7 @@ export function createModalFeature({ apiClient, commandService }) {
             return {
                 modal: {
                     open: false,
-                    type: null, // add/edit/show/exec/search/filter
+                    type: null, // add/edit/show/exec/filter
                     value: '',
                     output: '',
                     taskId: null,
@@ -60,7 +60,6 @@ export function createModalFeature({ apiClient, commandService }) {
                     show: 'Task',
 
                     exec: 'Execute',
-                    search: 'Search',
                     filter: this.modal.filterId ? 'Edit Filter' : 'Add Filter',
                 };
                 return map[this.modal.type] || 'Command';
@@ -158,7 +157,7 @@ export function createModalFeature({ apiClient, commandService }) {
                     return emptyNew || (nameUnchanged && filterUnchanged && iconUnchanged);
                 }
 
-                // search/exec/other single input modals
+                // exec/other single input modals
                 const value = String(this.modal.value || '').trim();
                 return !value;
             },
@@ -458,21 +457,6 @@ export function createModalFeature({ apiClient, commandService }) {
                     } else {
                         this.showToast(result.error || 'Failed to execute', 'error');
                     }
-                    return;
-                }
-
-                if (type === 'search') {
-                    const term = String(this.modal.value || '').trim();
-                    if (!term) return;
-
-                    this.lastSearch = {
-                        term,
-                        pendingOnly: Boolean(this.searchPendingOnly),
-                    };
-
-                    this.mainMode = 'tasks';
-                    this.closeModal();
-                    await this.refreshCurrentPanel();
                     return;
                 }
 

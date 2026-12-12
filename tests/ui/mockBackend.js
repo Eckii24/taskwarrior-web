@@ -193,6 +193,10 @@ function taskMatchesTokens(task, tokens) {
         if (token.startsWith('limit:')) {
             continue;
         }
+        // Attribute modifiers (end.after:..., due.before:...) are not evaluated by the mock.
+        if (/^[a-z]+\.(after|before|by|under|over|above|below):/i.test(token)) {
+            continue;
+        }
 
         // Built-in views (today/next/all) are treated as Taskwarrior reports.
         // When exported they should not affect filtering here.
