@@ -1,5 +1,7 @@
 // Built-in and custom filters: CRUD, visibility and drag/keyboard reordering.
 
+const BUILTIN_KEYS = ['today', 'inbox', 'next', 'all'];
+
 export function createFiltersFeature({ apiClient }) {
     return {
         data() {
@@ -77,8 +79,13 @@ export function createFiltersFeature({ apiClient }) {
                 }
             },
 
-            async saveBuiltinFilters() {
-                const keys = ['today', 'inbox', 'next', 'all'];
+            isBuiltinVisibilityDirty() {
+                return BUILTIN_KEYS.some((key) => this.builtinFilters[key]
+                    && Boolean(this.settingsBuiltinVisibilityDraft[key]?.visible) !== Boolean(this.builtinFilters[key].visible));
+            },
+
+            async saveBuiltinFilters({ silent = false } = {}) {
+                const keys = BUILTIN_KEYS;
 
                 try {
                     for (const key of keys) {
@@ -96,11 +103,13 @@ export function createFiltersFeature({ apiClient }) {
                     }
 
                     await this.refreshBuiltinFilters();
-                    this.showToast('Saved filter settings', 'success');
+                    if (!silent) this.showToast('Saved filter settings', 'success');
+                    return true;
                 } catch (error) {
                     this.showToast(String(error?.message || error), 'error');
                     // Earlier keys may have been saved: resync state and draft with the server.
                     await this.refreshBuiltinFilters();
+                    return false;
                 }
             },
 
@@ -111,7 +120,7 @@ export function createFiltersFeature({ apiClient }) {
             },
 
             resetBuiltinSettingsDraft() {
-                const keys = ['today', 'inbox', 'next', 'all'];
+                const keys = BUILTIN_KEYS;
                 const next = { ...this.settingsBuiltinVisibilityDraft };
                 for (const key of keys) {
                     const current = this.builtinFilters[key];

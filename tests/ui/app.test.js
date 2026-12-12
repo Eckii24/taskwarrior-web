@@ -3014,6 +3014,42 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(vm.toast.text).toContain('Marked done');
     });
 
+    test('settings page hides navigation entries and saves everything with one button', async () => {
+        const backend = createMockBackend();
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+        vm.selectCompleted();
+        await flushPromises(vm, 6);
+
+        const navLabels = () => Array.from(document.querySelectorAll('.sidebar-nav > .nav-item .nav-label')).map((el) => el.textContent.trim());
+        expect(navLabels()).toEqual(expect.arrayContaining(['Planner', 'Completed']));
+
+        vm.openSettings();
+        await flushPromises(vm, 6);
+        const save = () => Array.from(document.querySelectorAll('.settings-save-bar button')).find((btn) => btn.textContent.includes('Save'));
+        expect(vm.settingsDirty).toBe(false);
+        expect(save().disabled).toBe(true);
+
+        const toggle = (label) => document.querySelector(`.settings-view button[aria-label="${label}"]`);
+        toggle('Hide Completed').click();
+        toggle('Hide Today filter').click();
+        await flushPromises(vm, 1);
+        expect(vm.settingsDirty).toBe(true);
+        expect(document.querySelector('.settings-dirty').textContent).toBe('Unsaved changes');
+        expect(document.querySelector('[aria-label="Completed range"]')).toBeTruthy();
+
+        save().click();
+        await flushPromises(vm, 10);
+        expect(backend.state.settings.nav_completed).toBe(false);
+        expect(backend.state.builtinFilters.today.visible).toBe(false);
+        expect(vm.toast.text).toBe('Saved settings');
+        expect(vm.settingsDirty).toBe(false);
+        expect(navLabels()).not.toContain('Completed');
+        expect(navLabels()).not.toContain('Today');
+        // The hidden view is left for the default one.
+        expect(vm.selectedView).toEqual({ type: 'builtin', key: 'next' });
+    });
+
     test('task description textarea flattens pasted newlines and keeps completion and Enter submit', async () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-99', description: 'Existing task', status: 'pending', project: 'Home' });

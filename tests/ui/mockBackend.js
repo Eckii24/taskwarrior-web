@@ -254,6 +254,10 @@ function createMockBackend() {
             reschedule_field: 'due',
             planner_date_field: 'due',
             planner_days: 5,
+            completed_days: 30,
+            nav_planner: true,
+            nav_completed: true,
+            nav_projects: true,
         },
         taskrc: '# taskrc\n',
         nextTaskId: 1,
@@ -320,6 +324,10 @@ function createMockBackend() {
             state.settings.reschedule_field = Array.from(new Set(requested)).join(',');
             state.settings.planner_date_field = plannerDateField;
             state.settings.planner_days = plannerDays;
+            for (const key of ['nav_planner', 'nav_completed', 'nav_projects']) {
+                if (typeof body[key] === 'boolean') state.settings[key] = body[key];
+            }
+            if ([7, 30, 90].includes(Number(body.completed_days))) state.settings.completed_days = Number(body.completed_days);
             return jsonResponse({ success: true, settings: { ...state.settings } });
         }
 

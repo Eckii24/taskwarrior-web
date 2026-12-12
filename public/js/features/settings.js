@@ -2,6 +2,34 @@
 
 import * as TaskColors from '../lib/task-colors.js';
 
+// Mirrors backend/app-settings.js (the backend validates and normalizes).
+const DEFAULT_APP_SETTINGS = {
+    reschedule_field: ['due'],
+    planner_date_field: 'due',
+    planner_days: 5,
+    completed_days: 30,
+    nav_planner: true,
+    nav_completed: true,
+    nav_projects: true,
+};
+
+function normalizeAppSettings(raw = {}) {
+    const fields = String(raw.reschedule_field || 'due')
+        .split(',')
+        .map((value) => String(value).trim() === 'schedule' ? 'scheduled' : String(value).trim())
+        .filter(Boolean);
+    const plannerField = String(raw.planner_date_field || fields[0] || 'due').trim();
+    return {
+        reschedule_field: fields.length > 0 ? fields : ['due'],
+        planner_date_field: plannerField === 'schedule' ? 'scheduled' : plannerField,
+        planner_days: Number(raw.planner_days) === 7 ? 7 : 5,
+        completed_days: [7, 30, 90].includes(Number(raw.completed_days)) ? Number(raw.completed_days) : 30,
+        nav_planner: raw.nav_planner !== false,
+        nav_completed: raw.nav_completed !== false,
+        nav_projects: raw.nav_projects !== false,
+    };
+}
+
 export function createSettingsFeature({ apiClient, fetchFn, queryService }) {
     return {
         data() {
@@ -17,19 +45,23 @@ export function createSettingsFeature({ apiClient, fetchFn, queryService }) {
                 taskrcLoaded: false,
                 taskrcLoading: false,
                 taskrcLoadPromise: null,
-                settingsAppDraft: {
-                    reschedule_field: ['due'],
-                    planner_date_field: 'due',
-                    planner_days: 5,
-                },
-                settingsAppLoaded: {
-                    reschedule_field: ['due'],
-                    planner_date_field: 'due',
-                    planner_days: 5,
-                },
+                settingsAppDraft: { ...DEFAULT_APP_SETTINGS },
+                settingsAppLoaded: { ...DEFAULT_APP_SETTINGS },
             };
         },
         computed: {
+            navSettingEntries() {
+                return [
+                    { key: 'nav_planner', label: 'Planner', hint: 'Plan tasks on the days ahead' },
+                    { key: 'nav_completed', label: 'Completed', hint: 'Recently completed tasks and counts' },
+                    { key: 'nav_projects', label: 'Projects', hint: 'Project tree with open task counts' },
+                ];
+            },
+
+            settingsDirty() {
+                return this.isAppSettingsDirty() || this.isBuiltinVisibilityDirty();
+            },
+
             taskrcDirty() {
                 return this.taskrcText !== this.loadedTaskrcText;
             },
@@ -55,45 +87,55 @@ export function createSettingsFeature({ apiClient, fetchFn, queryService }) {
                 try {
                     const result = await apiClient.getSettings();
                     if (!result?.success) return;
-
-                    const rescheduleFieldRaw = String(result?.settings?.reschedule_field || 'due').trim() || 'due';
-                    const rescheduleFields = rescheduleFieldRaw
-                        .split(',')
-                        .map((value) => String(value).trim() === 'schedule' ? 'scheduled' : String(value).trim())
-                        .filter(Boolean);
-                    const plannerDateFieldRaw = String(result?.settings?.planner_date_field || rescheduleFields[0] || 'due').trim();
-                    const plannerDateField = plannerDateFieldRaw === 'schedule' ? 'scheduled' : plannerDateFieldRaw;
-                    const plannerDays = Number(result?.settings?.planner_days) === 7 ? 7 : 5;
-
-                    this.settingsAppLoaded = {
-                        reschedule_field: rescheduleFields.length > 0 ? rescheduleFields : ['due'],
-                        planner_date_field: plannerDateField,
-                        planner_days: plannerDays,
-                    };
-                    this.settingsAppDraft = { ...this.settingsAppLoaded };
+                    this.applyAppSettings(result.settings);
                 } catch {
                     // ignore
                 }
+            },
+
+            applyAppSettings(settings) {
+                const previous = this.settingsAppLoaded;
+                this.settingsAppLoaded = normalizeAppSettings(settings);
+                this.settingsAppDraft = { ...this.settingsAppLoaded };
+                // A view hidden in settings (or with a changed range) needs the list to follow.
+                if (!this.ensureSelectedViewAvailable() && previous.completed_days !== this.settingsAppLoaded.completed_days
+                    && this.selectedView.type === 'completed') {
+                    this.refreshCurrentPanel();
+                }
+            },
+
+            resetSettingsDraft() {
+                this.resetAppSettingsDraft();
+                this.resetBuiltinSettingsDraft();
+            },
+
+            // One save for the settings page: built-in visibility and app settings.
+            async saveSettings() {
+                const builtinOk = this.isBuiltinVisibilityDirty() ? await this.saveBuiltinFilters({ silent: true }) : true;
+                const appOk = this.isAppSettingsDirty() ? await this.saveAppSettings({ silent: true }) : true;
+                if (builtinOk && appOk) this.showToast('Saved settings', 'success');
             },
 
             resetAppSettingsDraft() {
                 this.settingsAppDraft = { ...this.settingsAppLoaded };
             },
 
-            async saveAppSettings() {
+            isAppSettingsDirty() {
+                return JSON.stringify(this.settingsAppDraft) !== JSON.stringify(this.settingsAppLoaded);
+            },
+
+            async saveAppSettings({ silent = false } = {}) {
                 try {
-                    const raw = this.settingsAppDraft?.reschedule_field;
-                    const list = Array.isArray(raw) ? raw : [raw];
-                    const cleaned = list
+                    const draft = this.settingsAppDraft || {};
+                    const fields = (Array.isArray(draft.reschedule_field) ? draft.reschedule_field : [draft.reschedule_field])
                         .map((value) => String(value).trim())
                         .filter(Boolean);
-
-                    const plannerField = String(this.settingsAppDraft?.planner_date_field || '').trim();
-                    const plannerDays = Number(this.settingsAppDraft?.planner_days);
                     const payload = {
-                        reschedule_field: cleaned.join(','),
-                        planner_date_field: plannerField,
-                        planner_days: plannerDays,
+                        ...draft,
+                        reschedule_field: fields.join(','),
+                        planner_date_field: String(draft.planner_date_field || '').trim(),
+                        planner_days: Number(draft.planner_days),
+                        completed_days: Number(draft.completed_days),
                     };
 
                     const result = await apiClient.updateSettings(payload);
@@ -101,10 +143,12 @@ export function createSettingsFeature({ apiClient, fetchFn, queryService }) {
                         throw new Error(result?.error || 'Failed to save settings');
                     }
 
-                    await this.refreshAppSettings();
-                    this.showToast('Saved app settings', 'success');
+                    this.applyAppSettings(result.settings);
+                    if (!silent) this.showToast('Saved app settings', 'success');
+                    return true;
                 } catch (error) {
                     this.showToast(String(error?.message || error), 'error');
+                    return false;
                 }
             },
 

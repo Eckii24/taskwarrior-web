@@ -2659,3 +2659,28 @@ textarea:disabled {
 .task-card.swipe-reschedule {
     box-shadow: inset -5px 0 0 var(--ctp-blue), 0 0 0 1px rgba(137, 180, 250, 0.5);
 }
+
+/* Settings: hidden navigation rows, inline hints, sticky save bar */
+.settings-row-hidden .settings-label,
+.settings-row-hidden .text-input {
+    opacity: 0.5;
+}
+
+.settings-row > .settings-hint {
+    margin: 0;
+}
+
+.settings-save-bar {
+    position: sticky;
+    bottom: 0;
+    align-items: center;
+    margin: 0 0 16px;
+    padding: 10px 0;
+    background: var(--bg);
+}
+
+.settings-dirty {
+    margin-right: auto;
+    color: var(--muted);
+    font-size: 0.9rem;
+}
