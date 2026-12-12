@@ -37,12 +37,15 @@ export function createTaskListFeature({ apiClient, queryService }) {
                 if (next.size !== this.selectedTaskUuids.size) this.selectedTaskUuids = next;
             },
 
-            async loadTasksForSelection() {
+            // keepList: refresh in place (after an action) so the list keeps its scroll position.
+            async loadTasksForSelection({ keepList = false } = {}) {
                 const requestId = this.beginTaskLoad();
                 const selectedView = { ...this.selectedView };
-                this.emptyMessage = 'Loading…';
-                this.tasks = [];
-                this.taskGroups = [];
+                if (!keepList || this.mainMode !== 'tasks') {
+                    this.emptyMessage = 'Loading…';
+                    this.tasks = [];
+                    this.taskGroups = [];
+                }
                 this.mainMode = 'tasks';
                 this.mainOutput = '';
                 this.ensureTaskrcLoaded();
@@ -116,7 +119,7 @@ export function createTaskListFeature({ apiClient, queryService }) {
                 }
 
                 if (this.selectedView.type !== 'search') {
-                    await this.loadTasksForSelection();
+                    await this.loadTasksForSelection({ keepList: true });
                     return;
                 }
 
@@ -131,9 +134,12 @@ export function createTaskListFeature({ apiClient, queryService }) {
                 }
 
                 const prefix = this.lastSearch.pendingOnly ? 'status:pending ' : '';
-                this.tasks = [];
-                this.taskGroups = [];
-                this.emptyMessage = 'Loading…';
+                // Keep the current results visible so the list does not jump back to the top.
+                if (this.mainMode !== 'tasks') {
+                    this.tasks = [];
+                    this.taskGroups = [];
+                    this.emptyMessage = 'Loading…';
+                }
                 this.mainMode = 'tasks';
                 try {
                     const result = await queryService.getTasks(`${prefix}${term}`, this.currentGroupBy);

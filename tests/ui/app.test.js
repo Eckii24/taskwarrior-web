@@ -2722,6 +2722,71 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(updated.due).toBeUndefined();
     });
 
+    test('modal date dropdown offers the same quick picks as the list reschedule popover', async () => {
+        const backend = createMockBackend();
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+        vm.openAddTask();
+        await flushPromises(vm, 2);
+
+        const chip = (field) => document.querySelector(`[data-date-field="${field}"]`);
+        const dropdown = () => document.querySelector('.modal-form .attribute-dropdown');
+        chip('due').click();
+        await flushPromises(vm, 2);
+        expect(Array.from(dropdown().querySelectorAll('.reschedule-toolbar [aria-label]')).map((control) => control.getAttribute('aria-label')))
+            .toEqual(['Today', 'Tomorrow', 'Next week', 'Calendar', 'Clear']);
+        expect(dropdown().querySelector('[aria-label="Set"]')).toBeTruthy();
+
+        dropdown().querySelector('[aria-label="Tomorrow"]').click();
+        await flushPromises(vm, 2);
+        expect(vm.modal.due).toBe('tomorrow');
+        expect(vm.modal.activeAttributeDropdown).toBeNull();
+
+        // Calendar picks only fill the input until confirmed.
+        chip('due').click();
+        await flushPromises(vm, 2);
+        const calendar = dropdown().querySelector('input[type="date"]');
+        calendar.value = '2026-12-24';
+        calendar.dispatchEvent(new Event('change'));
+        await flushPromises(vm, 2);
+        expect(vm.modal.attributeInputValue).toBe('2026-12-24');
+        expect(vm.modal.due).toBe('tomorrow');
+        jest.advanceTimersByTime(300);
+        expect(vm.modal.activeAttributeDropdown).toBe('due');
+        dropdown().querySelector('[aria-label="Set"]').click();
+        await flushPromises(vm, 2);
+        expect(vm.modal.due).toBe('2026-12-24');
+
+        chip('due').click();
+        await flushPromises(vm, 2);
+        dropdown().querySelector('[aria-label="Clear"]').click();
+        await flushPromises(vm, 2);
+        expect(vm.modal.due).toBe('');
+        expect(vm.modal.activeAttributeDropdown).toBeNull();
+
+        vm.toggleAttributeDropdown('project');
+        await flushPromises(vm, 2);
+        expect(dropdown().querySelector('.reschedule-toolbar')).toBeNull();
+    });
+
+    test('refreshing after an action keeps the list rendered so it does not scroll to the top', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push(
+            { uuid: 'uuid-1', description: 'First', status: 'pending', urgency: 2 },
+            { uuid: 'uuid-2', description: 'Second', status: 'pending', urgency: 1 },
+        );
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 8);
+        expect(vm.tasks).toHaveLength(2);
+
+        const seen = [];
+        const refresh = vm.refreshCurrentPanel();
+        seen.push(vm.tasks.length, vm.emptyMessage);
+        await refresh;
+        expect(seen).toEqual([2, '']);
+        expect(vm.tasks).toHaveLength(2);
+    });
+
     test('task description textarea flattens pasted newlines and keeps completion and Enter submit', async () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-99', description: 'Existing task', status: 'pending', project: 'Home' });

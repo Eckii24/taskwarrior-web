@@ -24,6 +24,10 @@ export function createModalAttributesFeature() {
                     .map((field) => ({ field, label: DATE_LABELS[field], icon: DATE_ICONS[field] }));
             },
 
+            modalDateDropdownActive() {
+                return EDIT_DATE_FIELDS.includes(this.modal.activeAttributeDropdown);
+            },
+
             modalUnsetDateFields() {
                 return EDIT_DATE_FIELDS.filter((field) => !this.modal[field] && field !== this.modalRescheduleField)
                     .map((field) => ({ field, label: DATE_LABELS[field] }));
@@ -66,6 +70,36 @@ export function createModalAttributesFeature() {
                     (chip || this.$refs.datePickerTrigger)?.focus();
                 });
             },
+            // Quick picks in the modal date dropdown (same toolbar as the list reschedule popover).
+            applyModalDatePreset(preset) {
+                const attribute = this.modal.activeAttributeDropdown;
+                if (!EDIT_DATE_FIELDS.includes(attribute)) return;
+                this.modal.attributeInputValue = String(preset || '');
+                this.commitAttributeInput();
+                this.restoreDateAttributeFocus(attribute);
+            },
+
+            // Calendar picks only fill the input; confirm with Enter or the Set button.
+            setModalDateFromCalendar(value) {
+                if (!EDIT_DATE_FIELDS.includes(this.modal.activeAttributeDropdown)) return;
+                this.modal.attributeInputValue = String(value || '');
+                this.resetCompletion();
+                this.$nextTick(() => this.$refs.attributeInput?.focus());
+            },
+
+            confirmModalDateInput() {
+                const attribute = this.modal.activeAttributeDropdown;
+                this.commitAttributeInput();
+                this.restoreDateAttributeFocus(attribute);
+            },
+
+            clearModalDateAttribute() {
+                const attribute = this.modal.activeAttributeDropdown;
+                if (!EDIT_DATE_FIELDS.includes(attribute)) return;
+                this.clearAttribute(attribute);
+                this.restoreDateAttributeFocus(attribute);
+            },
+
             // Apply the pending attribute input to its field and close the dropdown.
             commitAttributeInput() {
                 const attribute = this.modal.activeAttributeDropdown;
@@ -219,11 +253,13 @@ export function createModalAttributesFeature() {
             handleAttributeBlur() {
                 // Small delay to allow clicking on suggestions. Only commit the attribute that
                 // blurred; another dropdown may have been opened (and this one committed) since.
+                // Focus moving within the dropdown (date quick picks, calendar) keeps it open.
                 const attribute = this.modal.activeAttributeDropdown;
                 setTimeout(() => {
-                    if (attribute && this.modal.activeAttributeDropdown === attribute) {
-                        this.commitAttributeInput();
-                    }
+                    if (!attribute || this.modal.activeAttributeDropdown !== attribute) return;
+                    const dropdown = this.$refs.attributeDropdown;
+                    if (dropdown && dropdown.contains(document.activeElement)) return;
+                    this.commitAttributeInput();
                 }, 200);
             },
 

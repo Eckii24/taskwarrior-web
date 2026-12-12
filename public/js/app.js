@@ -4,6 +4,7 @@
 import { TaskApiClient } from './api/task-api-client.js';
 import { plannerTaskCard } from './components/planner-task-card.js';
 import { taskRelationBadges } from './components/task-relation-badges.js';
+import { rescheduleToolbar } from './components/reschedule-toolbar.js';
 import { taskRescheduleControl } from './components/task-reschedule-control.js';
 import { createAnnotationsFeature } from './features/annotations.js';
 import { createCompletionFeature } from './features/completion.js';
@@ -102,6 +103,7 @@ export function createTaskwarriorApp({
         },
     });
 
+    app.component('reschedule-toolbar', rescheduleToolbar);
     app.component('task-reschedule-control', taskRescheduleControl);
     app.component('planner-task-card', plannerTaskCard);
     app.component('task-relation-badges', taskRelationBadges);

@@ -680,100 +680,12 @@
                                          </label>
                                      </div>
  
-                                     <div class="reschedule-toolbar">
-                                        <button
-                                            class="schedule-btn"
-                                            type="button"
-                                            title="Today"
-                                            aria-label="Today"
-                                            @click="applyMultiReschedulePreset('today')"
-                                        >
-                                            <svg class="svg-icon schedule-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                                <circle cx="12" cy="12" r="4"></circle>
-                                                <path d="M12 2v2"></path>
-                                                <path d="M12 20v2"></path>
-                                                <path d="M4.93 4.93l1.41 1.41"></path>
-                                                <path d="M17.66 17.66l1.41 1.41"></path>
-                                                <path d="M2 12h2"></path>
-                                                <path d="M20 12h2"></path>
-                                                <path d="M4.93 19.07l1.41-1.41"></path>
-                                                <path d="M17.66 6.34l1.41-1.41"></path>
-                                            </svg>
-                                        </button>
-
-                                        <button
-                                            class="schedule-btn"
-                                            type="button"
-                                            title="Tomorrow"
-                                            aria-label="Tomorrow"
-                                            @click="applyMultiReschedulePreset('tomorrow')"
-                                        >
-                                            <svg class="svg-icon schedule-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                                <path d="M3 18h18"></path>
-                                                <path d="M7 18a5 5 0 0 1 10 0"></path>
-                                                <path d="M12 8v-2"></path>
-                                                <path d="M7.5 9.5l-1.5-1.5"></path>
-                                                <path d="M16.5 9.5l1.5-1.5"></path>
-                                                <path d="M9 6h6"></path>
-                                            </svg>
-                                        </button>
-
-                                        <button
-                                            class="schedule-btn"
-                                            type="button"
-                                            title="Next week"
-                                            aria-label="Next week"
-                                            @click="applyMultiReschedulePreset('sonw')"
-                                        >
-                                            <svg class="svg-icon schedule-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                                <path d="M7 3v2"></path>
-                                                <path d="M17 3v2"></path>
-                                                <path d="M4 7h16"></path>
-                                                <path d="M5 5h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"></path>
-                                                <path d="M14 11h4"></path>
-                                                <path d="M14 11v4"></path>
-                                            </svg>
-                                        </button>
-
-                                        <label
-                                            class="schedule-btn schedule-date-btn"
-                                            title="Calendar"
-                                        >
-                                            <svg class="svg-icon schedule-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                                <path d="M7 3v2"></path>
-                                                <path d="M17 3v2"></path>
-                                                <path d="M4 7h16"></path>
-                                                <path d="M5 5h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"></path>
-                                                <path d="M8 11h.01"></path>
-                                                <path d="M12 11h.01"></path>
-                                                <path d="M16 11h.01"></path>
-                                                <path d="M8 15h.01"></path>
-                                                <path d="M12 15h.01"></path>
-                                                <path d="M16 15h.01"></path>
-                                            </svg>
-                                            <input
-                                                type="date"
-                                                class="reschedule-calendar-input"
-                                                aria-label="Calendar"
-                                                :value="reschedule.custom"
-                                                @change="reschedule.custom = $event.target.value"
-                                            >
-                                        </label>
-
-                                        <button
-                                            class="schedule-btn danger"
-                                            type="button"
-                                            title="Clear"
-                                            aria-label="Clear"
-                                            @click="clearMultiRescheduleField()"
-                                        >
-                                            <svg class="svg-icon schedule-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                                <path d="M18 6L6 18"></path>
-                                                <path d="M6 6l12 12"></path>
-                                            </svg>
-                                        </button>
-
-                                    </div>
+                                    <reschedule-toolbar
+                                        :calendar-value="reschedule.custom"
+                                        @preset="applyMultiReschedulePreset($event)"
+                                        @calendar="reschedule.custom = $event"
+                                        @clear="clearMultiRescheduleField()"
+                                    ></reschedule-toolbar>
 
                                     <div class="reschedule-custom">
                                         <input
@@ -1215,19 +1127,30 @@
                         </span>
                     </div>
 
-                    <div v-if="modal.activeAttributeDropdown" class="attribute-dropdown">
-                        <input
-                            :aria-label="attributeLabel(modal.activeAttributeDropdown)"
-                            ref="attributeInput"
-                            type="text"
-                            v-model="modal.attributeInputValue"
-                            class="text-input"
-                            :placeholder="getAttributePlaceholder(modal.activeAttributeDropdown)"
-                            autocomplete="off"
-                            @keydown="handleAttributeKeydown($event)"
-                            @input="handleAttributeInput($event)"
-                            @blur="handleAttributeBlur"
-                        >
+                    <div v-if="modal.activeAttributeDropdown" ref="attributeDropdown" class="attribute-dropdown" @focusout="handleAttributeBlur">
+                        <reschedule-toolbar
+                            v-if="modalDateDropdownActive"
+                            :calendar-value="modal.attributeInputValue"
+                            @preset="applyModalDatePreset"
+                            @calendar="setModalDateFromCalendar"
+                            @clear="clearModalDateAttribute"
+                        ></reschedule-toolbar>
+                        <div :class="{ 'reschedule-custom': modalDateDropdownActive }">
+                            <input
+                                :aria-label="attributeLabel(modal.activeAttributeDropdown)"
+                                ref="attributeInput"
+                                type="text"
+                                v-model="modal.attributeInputValue"
+                                class="text-input"
+                                :placeholder="getAttributePlaceholder(modal.activeAttributeDropdown)"
+                                autocomplete="off"
+                                @keydown="handleAttributeKeydown($event)"
+                                @input="handleAttributeInput($event)"
+                            >
+                            <button v-if="modalDateDropdownActive" class="schedule-btn primary" type="button" title="Set" aria-label="Set" @click="confirmModalDateInput">
+                                <svg class="svg-icon schedule-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
+                            </button>
+                        </div>
                         <div
                             v-if="completion.visible && completion.suggestions.length > 0"
                             class="completion-panel"
@@ -1536,19 +1459,30 @@
                         </span>
                     </div>
 
-                    <div v-if="modal.activeAttributeDropdown" class="attribute-dropdown">
-                        <input
-                            :aria-label="({ due: `${rescheduleFieldLabel()} date`, priority: 'Priority', project: 'Project', tags: 'Tags' })[modal.activeAttributeDropdown]"
-                            ref="attributeInput"
-                            type="text"
-                            v-model="modal.attributeInputValue"
-                            class="text-input"
-                            :placeholder="getAttributePlaceholder(modal.activeAttributeDropdown)"
-                            autocomplete="off"
-                            @keydown="handleAttributeKeydown($event)"
-                            @input="handleAttributeInput($event)"
-                            @blur="handleAttributeBlur"
-                        >
+                    <div v-if="modal.activeAttributeDropdown" ref="attributeDropdown" class="attribute-dropdown" @focusout="handleAttributeBlur">
+                        <reschedule-toolbar
+                            v-if="modalDateDropdownActive"
+                            :calendar-value="modal.attributeInputValue"
+                            @preset="applyModalDatePreset"
+                            @calendar="setModalDateFromCalendar"
+                            @clear="clearModalDateAttribute"
+                        ></reschedule-toolbar>
+                        <div :class="{ 'reschedule-custom': modalDateDropdownActive }">
+                            <input
+                                :aria-label="({ due: `${rescheduleFieldLabel()} date`, priority: 'Priority', project: 'Project', tags: 'Tags' })[modal.activeAttributeDropdown]"
+                                ref="attributeInput"
+                                type="text"
+                                v-model="modal.attributeInputValue"
+                                class="text-input"
+                                :placeholder="getAttributePlaceholder(modal.activeAttributeDropdown)"
+                                autocomplete="off"
+                                @keydown="handleAttributeKeydown($event)"
+                                @input="handleAttributeInput($event)"
+                            >
+                            <button v-if="modalDateDropdownActive" class="schedule-btn primary" type="button" title="Set" aria-label="Set" @click="confirmModalDateInput">
+                                <svg class="svg-icon schedule-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
+                            </button>
+                        </div>
                         <div
                             v-if="completion.visible && completion.suggestions.length > 0"
                             class="completion-panel"
