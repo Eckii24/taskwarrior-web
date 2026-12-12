@@ -2875,6 +2875,42 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(seen[0]).toEqual(['rc.recurrence.confirmation=yes', 'inst', 'mod', 'recur:monthly']);
     });
 
+    test('swiping a task card right completes it and left opens reschedule', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push(
+            { uuid: 'uuid-1', description: 'Swipe me', status: 'pending', urgency: 2 },
+            { uuid: 'uuid-2', description: 'Other', status: 'pending', urgency: 1 },
+        );
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 8);
+
+        const card = (uuid) => document.querySelector(`.task-card[data-task-uuid="${uuid}"]`);
+        const touch = (target, x, y) => ({ target, touches: [{ clientX: x, clientY: y }], preventDefault: jest.fn() });
+        const swipe = async (target, toX, toY = 200) => {
+            vm.onTouchStart(touch(target, 150, 200));
+            vm.onTouchMove(touch(target, 150 + (toX - 150) / 2, toY));
+            const move = touch(target, toX, toY);
+            vm.onTouchMove(move);
+            await vm.onTouchEnd();
+            await flushPromises(vm, 6);
+            return move;
+        };
+
+        // A vertical drag is a scroll, not a swipe.
+        await swipe(card('uuid-1').querySelector('.task-desc-text'), 160, 320);
+        expect(backend.state.tasks.find((t) => t.uuid === 'uuid-1').status).toBe('pending');
+
+        const left = await swipe(card('uuid-2').querySelector('.task-desc-text'), 40);
+        expect(left.preventDefault).toHaveBeenCalled();
+        expect(vm.reschedule).toMatchObject({ open: true, taskUuid: 'uuid-2' });
+        expect(card('uuid-2').style.transform).toBe('');
+        vm.closeReschedule();
+
+        await swipe(card('uuid-1').querySelector('.task-desc-text'), 260);
+        expect(backend.state.tasks.find((t) => t.uuid === 'uuid-1').status).toBe('completed');
+        expect(vm.toast.text).toContain('Marked done');
+    });
+
     test('task description textarea flattens pasted newlines and keeps completion and Enter submit', async () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-99', description: 'Existing task', status: 'pending', project: 'Home' });

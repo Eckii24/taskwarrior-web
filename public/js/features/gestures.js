@@ -1,4 +1,8 @@
-// Touch gestures: edge swipe opens the drawer, pull-to-refresh syncs.
+// Touch gestures: edge swipe opens the drawer, pull-to-refresh syncs,
+// swiping a task card right completes it and left opens its reschedule popover.
+
+const CARD_SWIPE_THRESHOLD = 80;
+const CARD_SWIPE_LOCK = 12;
 
 export function createGesturesFeature() {
     return {
@@ -18,6 +22,7 @@ export function createGesturesFeature() {
                         pulled: 0,
                     },
                 },
+                cardSwipe: null,
                 pullRefreshUi: {
                     offset: 0,
                     dragging: false,
@@ -49,6 +54,68 @@ export function createGesturesFeature() {
             },
         },
         methods: {
+            // Only pending list cards swipe; controls inside the card keep their own touch behavior.
+            startCardSwipe(event, point) {
+                this.cardSwipe = null;
+                if (this.mainMode !== 'tasks' || this.multiSelectMode || this.drawerOpen) return;
+                const target = event?.target;
+                if (!target || typeof target.closest !== 'function') return;
+                if (target.closest('button, input, label, a, .reschedule')) return;
+                const card = target.closest('.task-card[data-task-uuid]');
+                if (!card) return;
+                const uuid = card.getAttribute('data-task-uuid');
+                const task = this.tasks.find((entry) => String(entry?.uuid) === uuid);
+                if (task?.status !== 'pending' || this.busyTaskUuids?.[uuid]) return;
+                this._swipeCard = card;
+                this.cardSwipe = { uuid, startX: point.x, startY: point.y, dx: 0, locked: null };
+            },
+
+            // Returns true while the gesture is a horizontal card swipe.
+            moveCardSwipe(event, point) {
+                const swipe = this.cardSwipe;
+                if (!swipe) return false;
+                const dx = point.x - swipe.startX;
+                const dy = point.y - swipe.startY;
+
+                if (!swipe.locked) {
+                    if (Math.abs(dx) > CARD_SWIPE_LOCK && Math.abs(dx) > Math.abs(dy) * 1.3) swipe.locked = 'horizontal';
+                    else if (Math.abs(dy) > CARD_SWIPE_LOCK) swipe.locked = 'vertical';
+                    else return false;
+                }
+                if (swipe.locked !== 'horizontal') return false;
+
+                if (typeof event.preventDefault === 'function') event.preventDefault();
+                swipe.dx = dx;
+                const card = this._swipeCard;
+                if (card?.isConnected) {
+                    card.classList.add('swiping');
+                    card.classList.toggle('swipe-done', dx >= CARD_SWIPE_THRESHOLD);
+                    card.classList.toggle('swipe-reschedule', dx <= -CARD_SWIPE_THRESHOLD);
+                    card.style.transform = `translateX(${Math.round(dx * 0.85)}px)`;
+                }
+                return true;
+            },
+
+            endCardSwipe() {
+                const swipe = this.cardSwipe;
+                const card = this._swipeCard;
+                this.cardSwipe = null;
+                this._swipeCard = null;
+                if (card) {
+                    card.classList.remove('swiping', 'swipe-done', 'swipe-reschedule');
+                    card.style.transform = '';
+                }
+                if (!swipe || swipe.locked !== 'horizontal') return false;
+
+                if (swipe.dx >= CARD_SWIPE_THRESHOLD) {
+                    const task = this.tasks.find((entry) => String(entry?.uuid) === swipe.uuid);
+                    if (task) this.toggleTaskDone(task, { target: { checked: true } });
+                } else if (swipe.dx <= -CARD_SWIPE_THRESHOLD) {
+                    this.toggleReschedule(swipe.uuid);
+                }
+                return true;
+            },
+
             installGestureListeners() {
                 const isTouchDevice = typeof window !== 'undefined' && (
                     typeof window.ontouchstart !== 'undefined' ||
@@ -109,6 +176,8 @@ export function createGesturesFeature() {
                 this.pullRefreshUi.dragging = false;
                 this.pullRefreshUi.armed = false;
 
+                if (!this.gestures.edgeSwipe.active) this.startCardSwipe(event, point);
+
                 // Pull to refresh (only when we're at top).
                 const main = this.$refs.mainScroller;
                 const startScrollTop = main && typeof main.scrollTop === 'number' ? main.scrollTop : 0;
@@ -138,6 +207,11 @@ export function createGesturesFeature() {
                         this.toggleDrawer(true);
                         this.gestures.edgeSwipe.active = false;
                     }
+                    return;
+                }
+
+                if (this.moveCardSwipe(event, point)) {
+                    this.gestures.pullToRefresh.active = false;
                     return;
                 }
 
@@ -182,6 +256,7 @@ export function createGesturesFeature() {
                 this.gestures.edgeSwipe.active = false;
                 this.gestures.pullToRefresh.active = false;
                 this.gestures.pullToRefresh.pulled = 0;
+                if (this.endCardSwipe()) return;
 
                 if (this.drawerOpen) {
                     this.pullRefreshUi.offset = 0;

@@ -2507,3 +2507,17 @@ textarea:disabled {
     .planner-unplanned { max-height: 32vh; }
     .planner-unplanned .urgency { display: inline-flex; }
 }
+
+/* Swipe on task cards (touch): right = done, left = reschedule */
+.task-card.swiping {
+    /* Follow the finger; the regular transform transition snaps the card back on release. */
+    transition: border-color 150ms ease, box-shadow 120ms ease;
+}
+
+.task-card.swipe-done {
+    box-shadow: inset 5px 0 0 var(--ok), 0 0 0 1px rgba(166, 227, 161, 0.5);
+}
+
+.task-card.swipe-reschedule {
+    box-shadow: inset -5px 0 0 var(--ctp-blue), 0 0 0 1px rgba(137, 180, 250, 0.5);
+}
