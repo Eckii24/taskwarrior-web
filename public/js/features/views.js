@@ -1,4 +1,9 @@
-// Sidebar view selection (built-in, custom filter, search) and its persistence.
+// Selecting the main view, persisting it in the URL, and the live search input.
+// What each view type means lives in views/view-types.js.
+
+import { URL_KEYS, VIEW_TYPES, defaultView, sameView, viewTypeOf } from '../views/view-types.js';
+
+const VIEW_TYPE_FROM_URL = (params) => VIEW_TYPES[String(params.get('viewType') || '').trim()] || null;
 
 export function createViewsFeature() {
     return {
@@ -21,23 +26,7 @@ export function createViewsFeature() {
             currentTitle() {
                 if (this.showTaskrc) return 'Settings';
                 if (this.mainMode === 'output') return 'Command output';
-                if (this.selectedView.type === 'planner') return 'Planner';
-                if (this.selectedView.type === 'search') return 'Search';
-                if (this.selectedView.type === 'completed') return 'Completed';
-
-                if (this.selectedView.type === 'builtin') {
-                    const key = String(this.selectedView.key || 'next');
-                    const builtin = this.builtinFilters[key];
-                    if (builtin && builtin.name) return builtin.name;
-                    return key;
-                }
-                if (this.selectedView.type === 'filter') {
-                    const filterId = Number(this.selectedView.id);
-                    const filter = this.filters.find((f) => Number(f.id) === filterId);
-
-                    return filter ? filter.name : 'Filter';
-                }
-                return 'Taskwarrior';
+                return viewTypeOf(this.selectedView)?.title(this, this.selectedView) || 'Taskwarrior';
             },
         },
         watch: {
@@ -78,30 +67,12 @@ export function createViewsFeature() {
 
             persistSelectedView(view) {
                 try {
-                    const safeView = view && typeof view === 'object' ? view : { type: 'builtin', key: 'next' };
+                    const safeView = viewTypeOf(view) ? view : { type: 'builtin', key: 'next' };
                     const url = new URL(window.location.href);
-
-                    url.searchParams.delete('viewType');
-                    url.searchParams.delete('viewKey');
-                    url.searchParams.delete('filterId');
-                    url.searchParams.delete('q');
-                    url.searchParams.delete('all');
-
-                    if (safeView.type === 'builtin') {
-                        url.searchParams.set('viewType', 'builtin');
-                        url.searchParams.set('viewKey', String(safeView.key || 'next'));
-                    } else if (safeView.type === 'filter') {
-                        url.searchParams.set('viewType', 'filter');
-                        url.searchParams.set('filterId', String(safeView.id));
-                    } else if (safeView.type === 'search') {
-                        url.searchParams.set('viewType', 'search');
-                        const term = String(this.lastSearch?.term || '').trim();
-                        if (term) url.searchParams.set('q', term);
-                        if (this.lastSearch && !this.lastSearch.pendingOnly) url.searchParams.set('all', '1');
-                    } else if (safeView.type === 'planner' || safeView.type === 'completed') {
-                        url.searchParams.set('viewType', safeView.type);
+                    for (const key of URL_KEYS) url.searchParams.delete(key);
+                    for (const [key, value] of Object.entries(viewTypeOf(safeView).toUrl(this, safeView))) {
+                        url.searchParams.set(key, value);
                     }
-
                     window.history.replaceState({}, '', url.toString());
                 } catch {
                     // ignore
@@ -110,72 +81,35 @@ export function createViewsFeature() {
 
             readPersistedSelectedView() {
                 try {
-                    const url = new URL(window.location.href);
-                    const viewType = String(url.searchParams.get('viewType') || '').trim();
-
-                    if (viewType === 'builtin') {
-                        const key = String(url.searchParams.get('viewKey') || 'next');
-                        return { type: 'builtin', key };
-                    }
-
-                    if (viewType === 'filter') {
-                        const filterId = Number(url.searchParams.get('filterId'));
-                        if (Number.isFinite(filterId)) return { type: 'filter', id: filterId };
-                    }
-
-                    if (viewType === 'search') {
-                        return {
-                            type: 'search',
-                            term: String(url.searchParams.get('q') || '').trim(),
-                            pendingOnly: url.searchParams.get('all') !== '1',
-                        };
-                    }
-
-                    if (viewType === 'planner' || viewType === 'completed') {
-                        return { type: viewType };
-                    }
-
-                    return null;
+                    const params = new URL(window.location.href).searchParams;
+                    const type = VIEW_TYPE_FROM_URL(params);
+                    return type ? type.fromUrl(params) : null;
                 } catch {
                     return null;
                 }
             },
 
+            // Use a view restored from the URL if it is (still) available.
             applyRestoredSelectedView(candidateView) {
-                if (!candidateView) return;
+                const viewType = viewTypeOf(candidateView);
+                if (!viewType || !viewType.isAvailable(this, candidateView)) return;
+                viewType.restore?.(this, candidateView);
+                this.selectedView = { ...candidateView };
+                this.showTaskrc = false;
+            },
 
-                if (candidateView.type === 'builtin') {
-                    const key = String(candidateView.key || 'next');
-                    const builtin = this.builtinFilters[key];
-                    if (builtin && builtin.visible !== false) {
-                        this.selectedView = { type: 'builtin', key };
-                        this.showTaskrc = false;
-                    }
-                    return;
-                }
+            // Leave a view that is no longer available (hidden in settings, deleted filter).
+            ensureSelectedViewAvailable() {
+                const viewType = viewTypeOf(this.selectedView);
+                if (viewType && viewType.isAvailable(this, this.selectedView)) return false;
+                this.selectedView = defaultView(this);
+                this.persistSelectedView(this.selectedView);
+                if (!this.showTaskrc) this.loadTasksForSelection();
+                return true;
+            },
 
-                if (candidateView.type === 'filter') {
-                    const wantedId = Number(candidateView.id);
-                    const exists = this.filters.some((filter) => Number(filter.id) === wantedId);
-                    if (exists) {
-                        this.selectedView = { type: 'filter', id: wantedId };
-                        this.showTaskrc = false;
-                    }
-                    return;
-                }
-
-                if (candidateView.type === 'search') {
-                    const term = String(candidateView.term || '').trim();
-                    const pendingOnly = candidateView.pendingOnly !== false;
-                    this.lastSearch = { term, pendingOnly };
-                    this.searchPendingOnly = pendingOnly;
-                    this.searchQuery = term;
-                }
-
-                if (['search', 'planner', 'completed'].includes(candidateView.type)) {
-                    this.selectedView = { type: candidateView.type };
-                    this.showTaskrc = false;
-                }
+            isViewActive(view) {
+                return !this.showTaskrc && sameView(this.selectedView, view);
             },
 
             reloadAndReapplyCurrentView() {
@@ -184,47 +118,42 @@ export function createViewsFeature() {
                 window.location.reload();
             },
 
+            selectView(view) {
+                const viewType = viewTypeOf(view);
+                if (!viewType || !viewType.isAvailable(this, view)) return;
+                // Grouping is per view: drop a choice the new view does not own.
+                if (!sameView(this.selectedView, view) && (viewType.fixedGrouping || this.currentGroupBy === 'completed-day')) {
+                    this.currentGroupBy = null;
+                }
+                this.showTaskrc = false;
+                this.selectedView = { ...view };
+                this.persistSelectedView(this.selectedView);
+                this.mainMode = viewType.mode || 'tasks';
+                this.toggleDrawer(false);
+                this.loadTasksForSelection();
+            },
+
             selectBuiltin(key) {
-                const normalizedKey = String(key || '').trim();
-                const builtin = this.builtinFilters[normalizedKey];
-                if (!builtin || builtin.visible === false) return;
-
-                this.showTaskrc = false;
-                this.selectedView = { type: 'builtin', key: normalizedKey };
-                this.persistSelectedView(this.selectedView);
-                this.mainMode = 'tasks';
-                this.toggleDrawer(false);
-                this.loadTasksForSelection();
-            },
-
-            selectSearch() {
-                if (this.currentGroupBy === 'completed-day') this.currentGroupBy = null;
-                this.showTaskrc = false;
-                this.selectedView = { type: 'search' };
-                this.mainMode = 'tasks';
-                this.toggleDrawer(false);
-                // Start from the current input; results load as you type.
-                this.lastSearch = { term: '', pendingOnly: Boolean(this.searchPendingOnly) };
-                this.runLiveSearch();
-                this.$nextTick(() => this.$refs.searchInput?.focus());
-            },
-
-            selectCompleted() {
-                this.showTaskrc = false;
-                this.selectedView = { type: 'completed' };
-                this.persistSelectedView(this.selectedView);
-                this.mainMode = 'tasks';
-                this.toggleDrawer(false);
-                this.loadTasksForSelection();
+                this.selectView({ type: 'builtin', key: String(key || '').trim() });
             },
 
             selectCustomFilter(filter) {
-                this.showTaskrc = false;
-                this.selectedView = { type: 'filter', id: filter.id };
-                this.persistSelectedView(this.selectedView);
-                this.mainMode = 'tasks';
-                this.toggleDrawer(false);
-                this.loadTasksForSelection();
+                this.selectView({ type: 'filter', id: filter.id });
+            },
+
+            selectCompleted() {
+                this.selectView({ type: 'completed' });
+            },
+
+            selectProject(project) {
+                this.selectView({ type: 'project', project: String(project || '') });
+            },
+
+            selectSearch() {
+                // Start from the current input; results load as you type.
+                this.lastSearch = { term: String(this.searchQuery || '').trim(), pendingOnly: Boolean(this.searchPendingOnly) };
+                this.selectView({ type: 'search' });
+                this.$nextTick(() => this.$refs.searchInput?.focus());
             },
         },
     };

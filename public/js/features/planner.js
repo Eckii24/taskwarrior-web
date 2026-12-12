@@ -17,12 +17,7 @@ export function createPlannerFeature({ queryService, commandService }) {
         },
         methods: {
             selectPlanner() {
-                this.showTaskrc = false;
-                this.selectedView = { type: 'planner' };
-                this.persistSelectedView(this.selectedView);
-                this.mainMode = 'planner';
-                this.toggleDrawer(false);
-                this.loadPlanner();
+                this.selectView({ type: 'planner' });
             },
 
             plannerFieldName() {

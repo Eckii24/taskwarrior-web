@@ -59,19 +59,7 @@ export function createFiltersFeature({ apiClient }) {
                         this.builtinFilters = next;
                         this.settingsBuiltinVisibilityDraft = draft;
 
-                        if (this.selectedView.type === 'builtin') {
-                            const selectedKey = String(this.selectedView.key || '').trim();
-                            const selected = next[selectedKey];
-                            if (selected && selected.visible === false) {
-                                const fallbackKey = ['today', 'next', 'all'].find((k) => next[k] && next[k].visible !== false) || 'next';
-                                this.selectedView = { type: 'builtin', key: fallbackKey };
-                                this.persistSelectedView(this.selectedView);
-
-                                if (!this.showTaskrc) {
-                                    await this.loadTasksForSelection();
-                                }
-                            }
-                        }
+                        if (this.selectedView.type === 'builtin') this.ensureSelectedViewAvailable();
                     }
                 } catch {
                     // ignore
@@ -197,13 +185,7 @@ export function createFiltersFeature({ apiClient }) {
                     const result = await apiClient.deleteFilter(id);
                     if (result.success) {
                         await this.refreshFilters();
-                        if (this.selectedView.type === 'filter' && this.selectedView.id === id) {
-                            const visibleKeys = Object.keys(this.builtinFilters)
-                                .filter((key) => this.builtinFilters[key]?.visible !== false);
-                            const fallbackKey = visibleKeys.includes('next') ? 'next' : visibleKeys[0];
-                            if (fallbackKey) this.selectBuiltin(fallbackKey);
-                            else this.selectPlanner();
-                        }
+                        if (this.selectedView.type === 'filter' && this.selectedView.id === id) this.ensureSelectedViewAvailable();
 
                         if (this.modal?.open && this.modal.type === 'filter' && this.modal.filterId === id) {
                             this.closeModal();

@@ -1,6 +1,8 @@
-// Task list loading and grouping for the selected view.
+// Task list loading for the selected view (see views/view-types.js), grouping
+// controls, and optimistic status overrides.
 
-import { COMPLETED_QUERY, completionStats, groupByCompletionDay } from '../lib/completed-stats.js';
+import { completionStats } from '../lib/completed-stats.js';
+import { viewTypeOf } from '../views/view-types.js';
 
 export function createTaskListFeature({ apiClient, queryService }) {
     return {
@@ -38,18 +40,9 @@ export function createTaskListFeature({ apiClient, queryService }) {
                 return requestId === this.taskLoadRequestId;
             },
 
-            // Query of the current list view, used to tell whether it only shows pending tasks.
+            // Taskwarrior filter of the current view.
             currentViewQuery() {
-                const view = this.selectedView || {};
-                if (view.type === 'planner') return 'status:pending';
-                if (view.type === 'completed') return COMPLETED_QUERY;
-                if (view.type === 'search') return `${this.lastSearch.pendingOnly ? 'status:pending ' : ''}${this.lastSearch.term || ''}`;
-                if (view.type === 'builtin') return String(this.builtinFilters[String(view.key || '').trim()]?.filter || '');
-                if (view.type === 'filter') {
-                    const filter = this.filters.find((entry) => Number(entry.id) === Number(view.id));
-                    return String(filter?.filter || '');
-                }
-                return '';
+                return viewTypeOf(this.selectedView)?.query(this, this.selectedView) || '';
             },
 
             currentViewShowsOnlyPending() {
@@ -102,128 +95,62 @@ export function createTaskListFeature({ apiClient, queryService }) {
 
             // keepList: refresh in place (after an action) so the list keeps its scroll position.
             async loadTasksForSelection({ keepList = false } = {}) {
+                const view = { ...this.selectedView };
+                const viewType = viewTypeOf(view);
+                this.mainOutput = '';
+                this.ensureTaskrcLoaded();
+
+                if (viewType?.mode === 'planner') {
+                    this.mainMode = 'planner';
+                    await this.loadPlanner();
+                    return;
+                }
+
                 const requestId = this.beginTaskLoad();
-                const selectedView = { ...this.selectedView };
                 if (!keepList || this.mainMode !== 'tasks') {
                     this.emptyMessage = 'Loading…';
                     this.tasks = [];
                     this.taskGroups = [];
                 }
                 this.mainMode = 'tasks';
-                this.mainOutput = '';
-                this.ensureTaskrcLoaded();
 
                 try {
-                    if (selectedView.type === 'planner') {
-                        await this.loadPlanner();
-                        return;
+                    if (!viewType) throw new Error(`Unknown view: ${view.type}`);
+                    let result;
+                    if (viewType.unavailableMessage && !viewType.isAvailable(this, view)) {
+                        result = { tasks: [], groups: [], emptyMessage: viewType.unavailableMessage };
+                    } else if (viewType.load) {
+                        result = viewType.load(this, view, { queryService });
+                        if (typeof result?.then === 'function') result = await result;
+                    } else {
+                        const groupBy = viewType.groupBy ? viewType.groupBy(this, view) : this.currentGroupBy;
+                        result = { ...(await queryService.getTasks(viewType.query(this, view), groupBy)), groupBy };
                     }
-
-                    if (selectedView.type === 'search') {
-                        if (!this.isCurrentTaskLoad(requestId)) return;
-                        await this.refreshCurrentPanel();
-                        return;
-                    }
-
-                    if (selectedView.type === 'completed') {
-                        const result = await queryService.getTasks(COMPLETED_QUERY);
-                        if (!this.isCurrentTaskLoad(requestId)) return;
-                        const { tasks, groups } = groupByCompletionDay(result.tasks);
-                        this.currentGroupBy = 'completed-day';
-                        this.setLoadedTasks(tasks, groups);
-                        this.emptyMessage = this.tasks.length === 0 ? 'Nothing completed in the last 30 days.' : '';
-                        return;
-                    }
-
-                    if (selectedView.type === 'builtin') {
-                        const key = String(selectedView.key || '').trim();
-                        const builtin = this.builtinFilters[key];
-                        const query = builtin ? builtin.filter : key;
-                        const groupBy = builtin?.group_by || null;
-                        const result = await queryService.getTasks(query, groupBy);
-                        if (!this.isCurrentTaskLoad(requestId)) return;
-                        this.currentGroupBy = groupBy;
-                        this.setLoadedTasks(result.tasks, result.groups);
-                        this.emptyMessage = this.tasks.length === 0 ? 'No tasks found.' : '';
-                        return;
-                    }
-
-                    if (selectedView.type === 'filter') {
-                        const selectedId = Number(selectedView.id);
-                        const filter = this.filters.find((entry) => Number(entry.id) === selectedId);
-                        if (!filter) {
-                            if (!this.isCurrentTaskLoad(requestId)) return;
-                            this.tasks = [];
-                            this.taskGroups = [];
-                            this.emptyMessage = 'Filter not found.';
-                            return;
-                        }
-
-                        const groupBy = filter?.group_by || null;
-                        const result = await queryService.getTasks(filter.filter, groupBy);
-                        if (!this.isCurrentTaskLoad(requestId)) return;
-                        this.currentGroupBy = groupBy;
-                        this.setLoadedTasks(result.tasks, result.groups);
-                        this.emptyMessage = this.tasks.length === 0 ? 'No tasks found.' : '';
-                    }
+                    if (!this.isCurrentTaskLoad(requestId)) return;
+                    if (result.groupBy !== undefined) this.currentGroupBy = result.groupBy;
+                    this.setLoadedTasks(result.tasks, result.groups);
+                    this.emptyMessage = this.tasks.length === 0 ? (result.emptyMessage || 'No tasks found.') : '';
                 } catch (error) {
                     if (!this.isCurrentTaskLoad(requestId)) return;
                     this.tasks = [];
                     this.taskGroups = [];
-                    this.emptyMessage = 'Error loading tasks.';
-                    this.showToast(String(error?.message || error), 'error');
+                    const message = String(error?.message || error).trim();
+                    // Half-typed searches fail often: report inline instead of a toast.
+                    if (viewType?.inlineErrors) {
+                        this.emptyMessage = `No results: ${message}`;
+                    } else {
+                        this.emptyMessage = 'Error loading tasks.';
+                        this.showToast(message, 'error');
+                    }
                 } finally {
-                    // Planner loads prune themselves (and take a newer request id).
                     if (this.isCurrentTaskLoad(requestId)) this.pruneSelectedTasks();
                 }
             },
 
+            // Reload the current view after a change, keeping the list (and scroll position).
             async refreshCurrentPanel() {
                 if (this.showTaskrc) return;
-                this.ensureTaskrcLoaded();
-
-                if (this.selectedView.type === 'planner') {
-                    await this.loadPlanner();
-                    return;
-                }
-
-                if (this.selectedView.type !== 'search') {
-                    await this.loadTasksForSelection({ keepList: true });
-                    return;
-                }
-
-                const term = String(this.lastSearch.term || '').trim();
-                const requestId = this.beginTaskLoad();
-                if (!term) {
-                    this.tasks = [];
-                    this.taskGroups = [];
-                    this.emptyMessage = 'Type to search tasks.';
-                    this.pruneSelectedTasks();
-                    return;
-                }
-
-                const prefix = this.lastSearch.pendingOnly ? 'status:pending ' : '';
-                // Keep the current results visible so the list does not jump back to the top.
-                if (this.mainMode !== 'tasks') {
-                    this.tasks = [];
-                    this.taskGroups = [];
-                    this.emptyMessage = 'Loading…';
-                }
-                this.mainMode = 'tasks';
-                try {
-                    const result = await queryService.getTasks(`${prefix}${term}`, this.currentGroupBy);
-                    if (!this.isCurrentTaskLoad(requestId)) return;
-                    this.setLoadedTasks(result.tasks, result.groups);
-                    this.emptyMessage = this.tasks.length === 0 ? 'No tasks found.' : '';
-                } catch (error) {
-                    if (!this.isCurrentTaskLoad(requestId)) return;
-                    // Live search: half-typed filters fail often, so report inline instead of a toast.
-                    this.tasks = [];
-                    this.taskGroups = [];
-                    this.emptyMessage = `No results: ${String(error?.message || error).trim()}`;
-                } finally {
-                    if (this.isCurrentTaskLoad(requestId)) this.pruneSelectedTasks();
-                }
+                await this.loadTasksForSelection({ keepList: true });
             },
 
             toggleGroupDropdown() {

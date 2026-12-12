@@ -3,6 +3,7 @@
 import { getAddTaskDefaultsFromQuery } from '../lib/add-task-defaults.js';
 import { EDIT_DATE_FIELDS } from '../lib/attributes.js';
 import { splitTaskArgs } from '../lib/task-args.js';
+import { viewTypeOf } from '../views/view-types.js';
 
 export function createModalFeature({ apiClient, commandService }) {
     return {
@@ -199,24 +200,11 @@ export function createModalFeature({ apiClient, commandService }) {
                 return false;
             },
 
+            // Prefill the add form from the current view's filter (project, tags, dates, ...).
             getAddTaskDefaults() {
-                if (this.selectedView.type === 'search') {
-                    const pendingPrefix = this.lastSearch.pendingOnly ? 'status:pending ' : '';
-                    return getAddTaskDefaultsFromQuery(`${pendingPrefix}${this.lastSearch.term || ''}`);
-                }
-
-                if (this.selectedView.type === 'builtin') {
-                    const builtin = this.builtinFilters[String(this.selectedView.key || '').trim()];
-                    return getAddTaskDefaultsFromQuery(builtin?.filter);
-                }
-
-                if (this.selectedView.type === 'filter') {
-                    const selectedId = Number(this.selectedView.id);
-                    const filter = this.filters.find((entry) => Number(entry.id) === selectedId);
-                    return getAddTaskDefaultsFromQuery(filter?.filter);
-                }
-
-                return getAddTaskDefaultsFromQuery('');
+                const viewType = viewTypeOf(this.selectedView);
+                const query = viewType && !viewType.fixedGrouping ? viewType.query(this, this.selectedView) : '';
+                return getAddTaskDefaultsFromQuery(query);
             },
 
             openAddTask() {

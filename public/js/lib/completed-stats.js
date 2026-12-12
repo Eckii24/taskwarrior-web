@@ -2,7 +2,11 @@
 
 import { localDateKey, pad2 } from './dates.js';
 
-export const COMPLETED_QUERY = 'status:completed end.after:today-30d';
+export function completedQuery(days = 30) {
+    const range = [7, 30, 90].includes(Number(days)) ? Number(days) : 30;
+    return `status:completed end.after:today-${range}d`;
+}
+
 export const COMPLETED_CHART_DAYS = 14;
 
 function dateKey(date) {
