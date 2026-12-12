@@ -17,14 +17,10 @@ function countPendingByProject(tasks) {
 
 function registerProjectRoutes(app, { execTask }) {
     app.get('/api/projects', async (_req, res) => {
-        try {
-            const { stdout } = await execTask(['status:pending', 'export']);
-            const text = String(stdout || '').trim();
-            const tasks = text ? JSON.parse(text) : [];
-            res.json({ success: true, ...countPendingByProject(tasks) });
-        } catch (error) {
-            res.status(500).json({ success: false, error: error.stderr || error.message });
-        }
+        const { stdout } = await execTask(['status:pending', 'export']);
+        const text = String(stdout || '').trim();
+        const tasks = text ? JSON.parse(text) : [];
+        res.json({ success: true, ...countPendingByProject(tasks) });
     });
 }
 

@@ -4,6 +4,8 @@ const path = require('path');
 
 const { ensureTaskrcExists } = require('../taskwarrior.js');
 
+const MAX_TASKRC_BYTES = 256 * 1024;
+
 function registerTaskrcRoutes(app, { taskrcPath, taskdataPath, onTaskrcSaved = () => {} }) {
     // Retrieve the full taskrc as plain text
     app.get('/api/taskrc', async (_req, res) => {
@@ -37,7 +39,7 @@ function registerTaskrcRoutes(app, { taskrcPath, taskdataPath, onTaskrcSaved = (
         } catch (error) {
             res.status(500).type('text/plain').send(error.message);
         }
-    });
+    }, { maxBodyBytes: MAX_TASKRC_BYTES });
 }
 
 module.exports = {
