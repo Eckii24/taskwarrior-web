@@ -3,6 +3,8 @@
 import { EDIT_DATE_FIELDS, resolveAbbreviatedAttr } from '../lib/attributes.js';
 import { escapeRegExp, getTokenAtCursor, replaceRange } from '../lib/task-args.js';
 
+const RECUR_SUGGESTIONS = ['daily', 'weekdays', 'weekly', 'biweekly', 'monthly', 'quarterly', 'yearly'];
+
 export function createCompletionFeature({ apiClient }) {
     return {
         data() {
@@ -94,6 +96,15 @@ export function createCompletionFeature({ apiClient }) {
                         type: 'api',
                         requestPrefix: `${scheduleField}:`,
                         stripPrefix: new RegExp(`^${escapeRegExp(canonical)}:`),
+                    };
+                }
+                if (field === 'modal.recur') {
+                    return {
+                        type: 'local',
+                        getSuggestions(token) {
+                            const needle = String(token).toLowerCase();
+                            return RECUR_SUGGESTIONS.filter((value) => value.startsWith(needle));
+                        },
                     };
                 }
                 if (field === 'modal.priority') {

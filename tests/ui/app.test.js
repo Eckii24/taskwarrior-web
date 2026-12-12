@@ -2831,6 +2831,50 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(vm.toast.text).toContain('boom');
     });
 
+    test('add/edit modal sets, validates, and changes recurrence', async () => {
+        const backend = createMockBackend();
+        const seen = [];
+        backend.state.beforeFetch = async ({ pathname, method, init }) => {
+            if (pathname === '/api/task' && method === 'POST') seen.push(JSON.parse(String(init.body)).args);
+            return null;
+        };
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+        vm.openAddTask();
+        await flushPromises(vm, 2);
+
+        const repeatChip = () => Array.from(document.querySelectorAll('.modal-form .attribute-btn')).find((btn) => btn.textContent.includes('Repeat'));
+        repeatChip().click();
+        await flushPromises(vm, 4);
+        expect(vm.completion.suggestions).toEqual(['daily', 'weekdays', 'weekly', 'biweekly', 'monthly', 'quarterly', 'yearly']);
+        vm.selectAttributeSuggestion('weekly');
+        await flushPromises(vm, 2);
+        expect(repeatChip().textContent.trim()).toBe('Repeat weekly');
+
+        vm.modal.description = 'Water plants';
+        await vm.submitModal();
+        expect(vm.toast.text).toBe('A repeating task needs a due date');
+        expect(backend.state.tasks).toHaveLength(0);
+
+        vm.modal.due = 'tomorrow';
+        await vm.submitModal();
+        await flushPromises(vm, 4);
+        expect(backend.state.tasks[0]).toMatchObject({ description: 'Water plants', due: 'tomorrow', recur: 'weekly' });
+
+        // Changing the recurrence of an instance applies to the whole series.
+        backend.state.tasks.push({ uuid: 'inst', description: 'Instance', status: 'pending', due: '20991231T000000Z', recur: 'weekly', parent: 'tmpl' });
+        await vm.editTask('inst');
+        await flushPromises(vm, 4);
+        expect(vm.modal.recur).toBe('weekly');
+        expect(vm.isModalUnchangedOrEmpty()).toBe(true);
+        vm.modal.recur = 'monthly';
+        expect(vm.isModalUnchangedOrEmpty()).toBe(false);
+        seen.length = 0;
+        await vm.submitModal();
+        await flushPromises(vm, 4);
+        expect(seen[0]).toEqual(['rc.recurrence.confirmation=yes', 'inst', 'mod', 'recur:monthly']);
+    });
+
     test('task description textarea flattens pasted newlines and keeps completion and Enter submit', async () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-99', description: 'Existing task', status: 'pending', project: 'Home' });

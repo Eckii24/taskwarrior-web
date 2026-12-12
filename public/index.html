@@ -1092,6 +1092,26 @@
                             <button
                                 type="button"
                                 class="attribute-btn"
+                                :class="{ 'has-value': modal.recur, 'has-clear': modal.recur }"
+                                :aria-expanded="modal.activeAttributeDropdown === 'recur'"
+                                @click="toggleAttributeDropdown('recur')"
+                            >
+                                <svg class="attribute-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20 7v5h-5m5 0a8 8 0 0 0-14-5M4 17v-5h5m-5 0a8 8 0 0 0 14 5"/>
+                                </svg>
+                                <span>{{ modal.recur ? `Repeat ${modal.recur}` : 'Repeat' }}</span>
+                            </button>
+                            <button v-if="modal.recur" type="button" class="clear-btn" aria-label="Clear repeat" title="Clear repeat" @click="clearAttribute('recur')">
+                                <svg class="clear-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/>
+                                </svg>
+                            </button>
+                        </span>
+
+                        <span class="attribute-btn-wrap">
+                            <button
+                                type="button"
+                                class="attribute-btn"
                                 :class="{ 'has-value': modal.project, 'has-clear': modal.project }"
                                 @click="toggleAttributeDropdown('project')"
                             >

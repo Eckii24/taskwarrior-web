@@ -60,7 +60,7 @@ export function createModalAttributesFeature() {
             attributeLabel(attribute) {
                 if (this.modal.type === 'edit-multi' && attribute === 'due') return `${this.rescheduleFieldLabel()} date`;
                 if (EDIT_DATE_FIELDS.includes(attribute)) return `${DATE_LABELS[attribute]} date`;
-                return { priority: 'Priority', project: 'Project', tags: 'Tags' }[attribute];
+                return { priority: 'Priority', project: 'Project', tags: 'Tags', recur: 'Repeat' }[attribute];
             },
 
             restoreDateAttributeFocus(attribute) {
@@ -164,6 +164,7 @@ export function createModalAttributesFeature() {
                     priority: 'H, M, L',
                     project: 'Select or type project name',
                     tags: 'Add tags (comma separated)',
+                    recur: 'daily, weekly, monthly, 2weeks …',
                 };
                 return placeholders[attributeName] || '';
             },
@@ -281,6 +282,7 @@ export function createModalAttributesFeature() {
                     project: 'modal.project',
                     tags: 'modal.tags',
                     priority: 'modal.priority',
+                    recur: 'modal.recur',
                 };
 
                 const mappedField = EDIT_DATE_FIELDS.includes(attributeName) ? `modal.${attributeName}` : fieldByAttr[attributeName];

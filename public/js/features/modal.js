@@ -22,6 +22,7 @@ export function createModalFeature({ apiClient, commandService }) {
                     project: '',
                     tags: '',
                     priority: '',
+                    recur: '',
                     initialAnnotation: '', // For adding tasks with an initial annotation
                     showTaskDetails: false,
                     taskDetailsOutput: '',
@@ -36,6 +37,7 @@ export function createModalFeature({ apiClient, commandService }) {
                     originalProject: '',
                     originalTags: '',
                     originalPriority: '',
+                    originalRecur: '',
                     // Original values for filter editing
                     originalFilterName: '',
                     originalFilterValue: '',
@@ -84,6 +86,11 @@ export function createModalFeature({ apiClient, commandService }) {
             },
         },
         methods: {
+            // Taskwarrior rejects recur without due; the due may also come from the typed CLI syntax.
+            hasDueForRecurrence(taskParts) {
+                return taskParts.some((part) => /^due:\S/.test(String(part)));
+            },
+
             isModalUnchangedOrEmpty() {
                 if (!this.modal?.open) return true;
 
@@ -98,6 +105,7 @@ export function createModalFeature({ apiClient, commandService }) {
                     const attributesUnchanged = this.modal.project === this.modal.originalProject
                         && this.modal.tags === this.modal.originalTags
                         && this.modal.priority === this.modal.originalPriority
+                        && !String(this.modal.recur || '').trim()
                         && datesUnchanged;
                     const noAttributeDropdown = !this.modal.activeAttributeDropdown;
                     const attributeValueEmpty = !String(this.modal.attributeInputValue || '').trim();
@@ -124,6 +132,7 @@ export function createModalFeature({ apiClient, commandService }) {
                         String(this.modal.project || '') === String(this.modal.originalProject || '') &&
                         String(this.modal.tags || '') === String(this.modal.originalTags || '') &&
                         String(this.modal.priority || '') === String(this.modal.originalPriority || '') &&
+                        String(this.modal.recur || '') === String(this.modal.originalRecur || '') &&
                         datesUnchanged;
 
                     const annotationsClean =
@@ -229,6 +238,8 @@ export function createModalFeature({ apiClient, commandService }) {
                     baseModal.originalProject = defaults.project;
                     baseModal.originalTags = defaults.tags;
                     baseModal.originalPriority = defaults.priority;
+                    baseModal.recur = '';
+                    baseModal.originalRecur = '';
                     baseModal.activeAttributeDropdown = null;
                     baseModal.attributeInputValue = '';
                 }
@@ -273,6 +284,8 @@ export function createModalFeature({ apiClient, commandService }) {
                 this.modal.originalProject = '';
                 this.modal.originalTags = '';
                 this.modal.originalPriority = '';
+                this.modal.recur = '';
+                this.modal.originalRecur = '';
                 this.modal.originalDates = null;
                 this.modal.originalFilterName = '';
                 this.modal.originalFilterValue = '';
@@ -305,6 +318,14 @@ export function createModalFeature({ apiClient, commandService }) {
                     for (const field of EDIT_DATE_FIELDS) {
                         const date = String(this.modal[field] || '').trim();
                         if (date) taskParts.push(`${field}:${date}`);
+                    }
+                    const recur = String(this.modal.recur || '').trim();
+                    if (recur) {
+                        if (!this.hasDueForRecurrence(taskParts)) {
+                            this.showToast('A repeating task needs a due date', 'error');
+                            return;
+                        }
+                        taskParts.push(`recur:${recur}`);
                     }
 
                     const annotation = String(this.modal.initialAnnotation || '').trim() || undefined;
@@ -389,12 +410,27 @@ export function createModalFeature({ apiClient, commandService }) {
                         });
                     }
 
+                    const recur = String(this.modal.recur || '').trim();
+                    const recurChanged = recur !== String(this.modal.originalRecur || '').trim();
+                    if (recurChanged) {
+                        if (recur && !String(this.modal.due || '').trim()) {
+                            this.showToast('A repeating task needs a due date', 'error');
+                            return;
+                        }
+                        parts.push(`recur:${recur}`);
+                    }
+
                     if (parts.length === 0) {
                         this.closeModal();
                         return;
                     }
 
-                    const result = await commandService.modifyTask(taskId, ...parts);
+                    // Changing the recurrence of an instance should apply to the whole series
+                    // (template and pending instances), not just this occurrence.
+                    const isSeries = Boolean(this.modal.editTaskData?.parent || this.modal.originalRecur);
+                    const result = recurChanged && isSeries
+                        ? await commandService.modifyTasks([taskId], parts, ['rc.recurrence.confirmation=yes'])
+                        : await commandService.modifyTask(taskId, ...parts);
                     if (result.success) {
                         this.showUndoToast('Updated task');
                         this.closeModal();
@@ -517,6 +553,7 @@ export function createModalFeature({ apiClient, commandService }) {
                 const currentProject = String(task.project || '');
                 const currentTags = Array.isArray(task.tags) ? task.tags.join(', ') : '';
                 const currentPriority = String(task.priority || '');
+                const currentRecur = String(task.recur || '');
                 const dates = Object.fromEntries(EDIT_DATE_FIELDS.map((field) => [field, String(task[field] || '')]));
 
                 // Fetch full task details for the collapsible section
@@ -551,6 +588,7 @@ export function createModalFeature({ apiClient, commandService }) {
                     project: currentProject,
                     tags: currentTags,
                     priority: currentPriority,
+                    recur: currentRecur,
                     ...dates,
                     showAnnotations: false,
                     annotationDraft: '',
@@ -564,6 +602,7 @@ export function createModalFeature({ apiClient, commandService }) {
                     originalProject: currentProject,
                     originalTags: currentTags,
                     originalPriority: currentPriority,
+                    originalRecur: currentRecur,
                     originalDates: dates,
                 };
 
