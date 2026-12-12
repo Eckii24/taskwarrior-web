@@ -9,6 +9,8 @@ export function createTaskListFeature({ apiClient, queryService }) {
                 emptyMessage: 'Loading…',
                 currentGroupBy: null,
                 taskLoadRequestId: 0,
+                // uuid -> status set locally while its command and the follow-up refresh run.
+                optimisticTasks: {},
                 groupDropdownOpen: false,
                 groupOptions: [
                     { value: null, label: 'None' },
@@ -27,6 +29,60 @@ export function createTaskListFeature({ apiClient, queryService }) {
 
             isCurrentTaskLoad(requestId) {
                 return requestId === this.taskLoadRequestId;
+            },
+
+            // Query of the current list view, used to tell whether it only shows pending tasks.
+            currentViewQuery() {
+                const view = this.selectedView || {};
+                if (view.type === 'planner') return 'status:pending';
+                if (view.type === 'completed') return COMPLETED_QUERY;
+                if (view.type === 'search') return `${this.lastSearch.pendingOnly ? 'status:pending ' : ''}${this.lastSearch.term || ''}`;
+                if (view.type === 'builtin') return String(this.builtinFilters[String(view.key || '').trim()]?.filter || '');
+                if (view.type === 'filter') {
+                    const filter = this.filters.find((entry) => Number(entry.id) === Number(view.id));
+                    return String(filter?.filter || '');
+                }
+                return '';
+            },
+
+            currentViewShowsOnlyPending() {
+                return /(^|\s)status:pending(\s|$)/.test(this.currentViewQuery());
+            },
+
+            // Apply locally changed statuses: hide tasks the view no longer shows, patch the rest.
+            withOptimisticStatus(tasks) {
+                const overrides = this.optimisticTasks || {};
+                if (!Array.isArray(tasks) || Object.keys(overrides).length === 0) return tasks;
+                const onlyPending = this.currentViewShowsOnlyPending();
+                const result = [];
+                for (const task of tasks) {
+                    const status = overrides[String(task?.uuid || '')];
+                    if (!status) result.push(task);
+                    else if (onlyPending && status !== 'pending') continue;
+                    else result.push(task.status === status ? task : { ...task, status });
+                }
+                return result;
+            },
+
+            setLoadedTasks(tasks, groups) {
+                this.tasks = this.withOptimisticStatus(Array.isArray(tasks) ? tasks : []);
+                this.taskGroups = (Array.isArray(groups) ? groups : [])
+                    .map((group) => ({ ...group, tasks: this.withOptimisticStatus(group.tasks) }))
+                    .filter((group) => group.tasks.length > 0 || !group.key);
+                if (this.planner?.tasks?.length) this.planner.tasks = this.withOptimisticStatus(this.planner.tasks);
+            },
+
+            // Show a status change right away; call the returned function once the
+            // command and its refresh are done (or failed).
+            beginOptimisticStatus(uuids, status) {
+                const list = (Array.isArray(uuids) ? uuids : [uuids]).map((uuid) => String(uuid || '').trim()).filter(Boolean);
+                this.optimisticTasks = { ...this.optimisticTasks, ...Object.fromEntries(list.map((uuid) => [uuid, status])) };
+                this.setLoadedTasks(this.tasks, this.taskGroups);
+                return () => {
+                    const next = { ...this.optimisticTasks };
+                    for (const uuid of list) if (next[uuid] === status) delete next[uuid];
+                    this.optimisticTasks = next;
+                };
             },
 
             // Keep bulk actions limited to tasks that are currently loaded/visible.
@@ -72,8 +128,7 @@ export function createTaskListFeature({ apiClient, queryService }) {
                         const result = await queryService.getTasks(query, groupBy);
                         if (!this.isCurrentTaskLoad(requestId)) return;
                         this.currentGroupBy = groupBy;
-                        this.tasks = result.tasks;
-                        this.taskGroups = result.groups;
+                        this.setLoadedTasks(result.tasks, result.groups);
                         this.emptyMessage = this.tasks.length === 0 ? 'No tasks found.' : '';
                         return;
                     }
@@ -93,8 +148,7 @@ export function createTaskListFeature({ apiClient, queryService }) {
                         const result = await queryService.getTasks(filter.filter, groupBy);
                         if (!this.isCurrentTaskLoad(requestId)) return;
                         this.currentGroupBy = groupBy;
-                        this.tasks = result.tasks;
-                        this.taskGroups = result.groups;
+                        this.setLoadedTasks(result.tasks, result.groups);
                         this.emptyMessage = this.tasks.length === 0 ? 'No tasks found.' : '';
                     }
                 } catch (error) {
@@ -144,8 +198,7 @@ export function createTaskListFeature({ apiClient, queryService }) {
                 try {
                     const result = await queryService.getTasks(`${prefix}${term}`, this.currentGroupBy);
                     if (!this.isCurrentTaskLoad(requestId)) return;
-                    this.tasks = result.tasks;
-                    this.taskGroups = result.groups;
+                    this.setLoadedTasks(result.tasks, result.groups);
                     this.emptyMessage = this.tasks.length === 0 ? 'No tasks found.' : '';
                 } catch (error) {
                     if (!this.isCurrentTaskLoad(requestId)) return;

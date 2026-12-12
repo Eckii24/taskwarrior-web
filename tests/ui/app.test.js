@@ -2787,6 +2787,50 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(vm.tasks).toHaveLength(2);
     });
 
+    test('completing hides the task immediately and restores it when the command fails', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push(
+            { uuid: 'uuid-1', description: 'First', status: 'pending', urgency: 2 },
+            { uuid: 'uuid-2', description: 'Second', status: 'pending', urgency: 1 },
+        );
+        backend.state.filters.push({ id: 1, name: 'Pending', filter: 'status:pending', order: 0 });
+        let release = null;
+        let fail = false;
+        backend.state.beforeFetch = async ({ pathname, method, init }) => {
+            if (pathname !== '/api/task' || method !== 'POST') return null;
+            const args = taskArgsText(init.body ? JSON.parse(String(init.body)) : {});
+            if (!args.includes('done')) return null;
+            await new Promise((resolve) => { release = resolve; });
+            if (!fail) return null;
+            return { ok: false, status: 500, async json() { return { success: false, error: 'boom' }; } };
+        };
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 6);
+        vm.selectCustomFilter(vm.filters[0]);
+        await flushPromises(vm, 6);
+        expect(vm.tasks.map((task) => task.uuid)).toEqual(['uuid-1', 'uuid-2']);
+
+        const done = vm.toggleTaskDone(vm.tasks[0], { target: { checked: true } });
+        await flushPromises(vm, 2);
+        expect(vm.tasks.map((task) => task.uuid)).toEqual(['uuid-2']);
+        expect(document.body.textContent).not.toContain('First');
+        release();
+        await done;
+        await flushPromises(vm, 4);
+        expect(vm.tasks.map((task) => task.uuid)).toEqual(['uuid-2']);
+        expect(vm.optimisticTasks).toEqual({});
+
+        fail = true;
+        const failing = vm.toggleTaskDone(vm.tasks[0], { target: { checked: true } });
+        await flushPromises(vm, 2);
+        expect(vm.tasks).toEqual([]);
+        release();
+        await failing;
+        await flushPromises(vm, 4);
+        expect(vm.tasks.map((task) => task.uuid)).toEqual(['uuid-2']);
+        expect(vm.toast.text).toContain('boom');
+    });
+
     test('task description textarea flattens pasted newlines and keeps completion and Enter submit', async () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-99', description: 'Existing task', status: 'pending', project: 'Home' });

@@ -86,8 +86,8 @@ export function createPlannerFeature({ queryService, commandService }) {
                 try {
                     const result = await queryService.getTasks(query);
                     if (!this.isCurrentTaskLoad(requestId)) return;
-                    this.planner.tasks = result.tasks;
-                    this.tasks = result.tasks;
+                    this.planner.tasks = this.withOptimisticStatus(result.tasks);
+                    this.tasks = this.planner.tasks;
                     this.pruneSelectedTasks();
                     const dates = this.plannerDates();
                     if (!dates.includes(this.planner.selectedDate)) this.planner.selectedDate = dates[0] || '';

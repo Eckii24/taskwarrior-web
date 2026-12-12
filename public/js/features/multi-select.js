@@ -227,17 +227,24 @@ export function createMultiSelectFeature({ commandService }) {
                     return;
                 }
 
+                const settle = this.beginOptimisticStatus(uuids, 'completed');
                 let successCount = 0;
-                for (const uuid of uuids) {
-                    await this.withBusyTask(uuid, async () => {
-                        const result = await commandService.completeTask(uuid);
-                        if (result.success) successCount++;
-                    });
+                try {
+                    for (const uuid of uuids) {
+                        await this.withBusyTask(uuid, async () => {
+                            const result = await commandService.completeTask(uuid);
+                            if (result.success) successCount++;
+                        });
+                    }
+                } finally {
+                    // Failed tasks come back with the refresh below.
+                    if (successCount < uuids.length) settle();
                 }
 
                 this.showToast(`Completed ${successCount}/${uuids.length} tasks`, successCount ? 'success' : 'error');
                 this.selectedTaskUuids = new Set();
                 await this.refreshCurrentPanel();
+                settle();
             },
 
             async deleteSelectedTasks() {
@@ -249,17 +256,24 @@ export function createMultiSelectFeature({ commandService }) {
 
                 if (!confirm(`Delete ${uuids.length} tasks?`)) return;
 
+                const settle = this.beginOptimisticStatus(uuids, 'deleted');
                 let successCount = 0;
-                for (const uuid of uuids) {
-                    await this.withBusyTask(uuid, async () => {
-                        const result = await commandService.deleteTask(uuid);
-                        if (result.success) successCount++;
-                    });
+                try {
+                    for (const uuid of uuids) {
+                        await this.withBusyTask(uuid, async () => {
+                            const result = await commandService.deleteTask(uuid);
+                            if (result.success) successCount++;
+                        });
+                    }
+                } finally {
+                    // Failed tasks come back with the refresh below.
+                    if (successCount < uuids.length) settle();
                 }
 
                 this.showToast(`Deleted ${successCount}/${uuids.length} tasks`, successCount ? 'success' : 'error');
                 this.selectedTaskUuids = new Set();
                 await this.refreshCurrentPanel();
+                settle();
             },
         },
     };

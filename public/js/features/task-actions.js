@@ -53,19 +53,23 @@ export function createTaskActionsFeature({ commandService }) {
                 const previousChecked = wasCompleted;
 
                 await this.withBusyTask(uuid, async () => {
-                    let result;
-                    if (desiredChecked) {
-                        result = await commandService.completeTask(uuid);
-                    } else {
-                        result = await commandService.markPending(uuid);
-                    }
+                    // Update the list right away; the refresh afterwards reconciles with Taskwarrior.
+                    const settle = this.beginOptimisticStatus(uuid, desiredChecked ? 'completed' : 'pending');
+                    try {
+                        const result = desiredChecked
+                            ? await commandService.completeTask(uuid)
+                            : await commandService.markPending(uuid);
 
-                    if (result.success) {
-                        this.showUndoToast(desiredChecked ? 'Marked done' : 'Marked pending');
+                        if (result.success) {
+                            this.showUndoToast(desiredChecked ? 'Marked done' : 'Marked pending');
+                        } else {
+                            if (checkbox) checkbox.checked = previousChecked;
+                            this.showToast(result.error || 'Failed to update task', 'error');
+                            settle();
+                        }
                         await this.refreshCurrentPanel();
-                    } else {
-                        if (checkbox) checkbox.checked = previousChecked;
-                        this.showToast(result.error || 'Failed to update task', 'error');
+                    } finally {
+                        settle();
                     }
                 });
             },
@@ -102,16 +106,21 @@ export function createTaskActionsFeature({ commandService }) {
                 if (!uuid) return;
 
                 await this.withBusyTask(uuid, async () => {
-                    const result = await commandService.completeTask(uuid);
-                    if (result.success) {
-                        if (this.modal?.open && this.modal.type === 'edit' && String(this.modal.taskId) === uuid) {
-                            this.closeModal();
+                    const settle = this.beginOptimisticStatus(uuid, 'completed');
+                    try {
+                        const result = await commandService.completeTask(uuid);
+                        if (result.success) {
+                            if (this.modal?.open && this.modal.type === 'edit' && String(this.modal.taskId) === uuid) {
+                                this.closeModal();
+                            }
+                            this.showUndoToast('Marked done');
+                        } else {
+                            settle();
+                            this.showToast(result.error || 'Failed to update task', 'error');
                         }
-
-                        this.showUndoToast('Marked done');
                         await this.refreshCurrentPanel();
-                    } else {
-                        this.showToast(result.error || 'Failed to update task', 'error');
+                    } finally {
+                        settle();
                     }
                 });
             },
@@ -123,16 +132,21 @@ export function createTaskActionsFeature({ commandService }) {
                 if (!confirm(`Delete task ${uuid}?`)) return;
 
                 await this.withBusyTask(uuid, async () => {
-                    const result = await commandService.deleteTask(uuid);
-                    if (result.success) {
-                        if (this.modal?.open && this.modal.type === 'edit' && String(this.modal.taskId) === uuid) {
-                            this.closeModal();
+                    const settle = this.beginOptimisticStatus(uuid, 'deleted');
+                    try {
+                        const result = await commandService.deleteTask(uuid);
+                        if (result.success) {
+                            if (this.modal?.open && this.modal.type === 'edit' && String(this.modal.taskId) === uuid) {
+                                this.closeModal();
+                            }
+                            this.showUndoToast('Deleted task');
+                        } else {
+                            settle();
+                            this.showToast(result.error || 'Failed to delete task', 'error');
                         }
-
-                        this.showUndoToast('Deleted task');
                         await this.refreshCurrentPanel();
-                    } else {
-                        this.showToast(result.error || 'Failed to delete task', 'error');
+                    } finally {
+                        settle();
                     }
                 });
             },
