@@ -6,7 +6,8 @@ This file is guidance for agentic coding agents working in this repository.
 
 - Bun backend in `backend/` (CommonJS, `Bun.serve`):
   - `server.js`: env defaults, `createApp()` wiring, entry point.
-  - `router.js` (Fetch router + req/res helpers), `static.js` (serves `public/`),
+  - `router.js` (Fetch router + req/res helpers; a thrown handler error becomes
+    `500 { success: false, error }`, per-route `{ maxBodyBytes }`), `static.js` (serves `public/`),
     `taskwarrior.js` (execFile, `tokenizeShellArgs`, default taskrc),
     `settings-db.js` (SQLite open/migrate/seed), `app-settings.js` (schema for the
     `app_settings` key/value rows), `completion.js`,
@@ -17,21 +18,32 @@ This file is guidance for agentic coding agents working in this repository.
   - `index.html` holds the in-DOM template; loads `vue.js` (global build) and
     `js/main.js` as `<script type="module">`.
   - `js/app.js` composes `js/features/*.js` (option fragments
-    `createXFeature(services) -> { data, computed, watch, methods }`, merged by
-    `js/lib/compose-features.js`, duplicate keys throw) and `js/components/*.js`.
+    `createXFeature(services) -> { data, computed, watch, methods, mounted, beforeUnmount }`,
+    merged by `js/lib/compose-features.js`; a name used twice across data/computed/methods
+    throws, hooks run in feature order) and `js/components/*.js`. A feature owns its
+    listeners and timers: register them in its `mounted`, clean up in its `beforeUnmount`.
   - `js/views/view-types.js`: registry of main view types (builtin, filter, search,
-    planner, completed, project): title, query, loader, grouping, availability, URL.
-  - `js/api/` (TaskApiClient), `js/services/` (query/command), `js/lib/` (pure helpers).
+    planner, completed, project): title, query, loader, grouping (and where it is
+    saved), identity (`same`), availability, URL.
+  - `js/api/` (TaskApiClient: every backend call goes through it; methods never reject and
+    resolve to `{ success: false, error }` on failure), `js/services/` (query/command),
+    `js/lib/` (pure helpers).
   - `js/index.js` re-exports the public API used by tests.
 
 ## Extending
 
 - New main view: add a definition to `js/views/view-types.js` (and its URL keys to
   `URL_KEYS`), a `selectX()` wrapper calling `selectView()`, and a nav entry. Do not
-  branch on `selectedView.type` elsewhere; ask the registry (`viewTypeOf(view)`).
+  branch on `selectedView.type` for behavior; ask the registry (`viewTypeOf(view)`,
+  `isViewActive(view)`). Only a panel that belongs to one view (search bar, completed
+  stats) checks the type in the template.
 - New app setting: add it to `backend/app-settings.js` (default, parse, serialize) and
-  to `DEFAULT_APP_SETTINGS`/`normalizeAppSettings` in `js/features/settings.js`, then a
-  row in the settings page. `PUT /api/settings` accepts partial updates.
+  its default to `DEFAULT_APP_SETTINGS` in `js/features/settings.js` (and to the mock
+  backend's settings), then a row in the settings page. The backend validates and
+  always returns every key; `PUT /api/settings` accepts partial updates.
+- New API route: `app.get|post|put|delete(pattern, handler, options?)` in a
+  `routes/*.js` module; validate input with early `400` returns and let unexpected
+  errors propagate to the router. Add the client method to `TaskApiClient`.
 - Single-task commands: use `runTaskCommand(uuid, { run, status, success, failure })`
   (busy state, optimistic status, toasts, refresh) instead of hand-rolled flows.
 - List rendering: `<task-card>` (main list), `<planner-task-card>`, `<project-tree-node>`;
@@ -134,14 +146,15 @@ Backend env vars used by `backend/server.js`:
 ### Error Handling
 
 Backend (`backend/routes/*.js`):
-- Use `try/catch` around async route handlers.
+- Unexpected errors may propagate: the router answers `500 { success: false, error }`
+  (Taskwarrior stderr when present). Use `try/catch` only for a different answer
+  (e.g. `/api/task` reports exec failures as `success: false`, taskrc routes use text).
 - Return appropriate status codes:
   - `400` for validation errors.
   - `404` for missing resources.
   - `500` for unexpected errors.
 - Return error messages with `error.message` (or `error.stderr` when proxying
   task execution failures).
-- Avoid throwing raw errors into Express; send a response instead.
 
 Frontend (`public/js/`):
 - API layer (`TaskApiClient`) converts transport failures into

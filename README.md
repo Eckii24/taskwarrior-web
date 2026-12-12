@@ -288,7 +288,7 @@ class TaskApiClient {
 - **No Business Logic**: Frontend controls all task operations
 
 ### Frontend (Vue.js)
-- **Vue.js 3**: Reactive UI with Composition API
+- **Vue.js 3**: Options API; features are composed option fragments (no build step)
 - **CQRS Pattern**: Separated read/write operations
 - **Service Layer**: TaskQueryService, TaskCommandService, TaskApiClient
 - **Responsive Design**: Works on desktop and mobile
