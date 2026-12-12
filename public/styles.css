@@ -2508,6 +2508,20 @@ textarea:disabled {
     .planner-unplanned .urgency { display: inline-flex; }
 }
 
+/* Overdue hint above the task list */
+.overdue-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    padding: 8px 8px 8px 14px;
+    border: 1px solid rgba(243, 139, 168, 0.45);
+    border-radius: 12px;
+    background: rgba(243, 139, 168, 0.08);
+    color: var(--danger);
+}
+
 /* Swipe on task cards (touch): right = done, left = reschedule */
 .task-card.swiping {
     /* Follow the finger; the regular transform transition snaps the card back on release. */

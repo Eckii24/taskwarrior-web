@@ -568,6 +568,11 @@
                         </div>
                     </div>
 
+                    <div v-if="!multiSelectMode && overdueTasks.length" class="overdue-banner" role="status">
+                        <span class="overdue-text">{{ overdueTasks.length }} overdue {{ overdueTasks.length === 1 ? 'task' : 'tasks' }}</span>
+                        <button type="button" class="btn small" @click.stop="rescheduleOverdueTasks">Reschedule</button>
+                    </div>
+
                     <!-- Multi-select toolbar -->
                         <div v-if="multiSelectMode" class="multi-select-toolbar">
                             <div class="multi-select-info">

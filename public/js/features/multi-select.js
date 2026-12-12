@@ -1,6 +1,12 @@
 // Multi-select mode and bulk actions (reschedule, edit, complete, delete).
 
+import { localDateKey, pad2 } from '../lib/dates.js';
 import { sanitizeTaskCommandArg } from '../lib/task-args.js';
+
+function todayKey() {
+    const now = new Date();
+    return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+}
 
 export function createMultiSelectFeature({ commandService }) {
     return {
@@ -10,7 +16,36 @@ export function createMultiSelectFeature({ commandService }) {
                 selectedTaskUuids: new Set(),
             };
         },
+        computed: {
+            // Pending tasks in the current list whose due date lies before today.
+            overdueTasks() {
+                if (this.mainMode !== 'tasks') return [];
+                const today = todayKey();
+                return this.tasks.filter((task) => {
+                    if (task?.status !== 'pending' || !task.due) return false;
+                    const key = localDateKey(task.due);
+                    return Boolean(key) && key < today;
+                });
+            },
+        },
         methods: {
+            // Select all overdue tasks and open the bulk reschedule popover on their due date.
+            rescheduleOverdueTasks() {
+                const uuids = this.overdueTasks.map((task) => String(task.uuid));
+                if (uuids.length === 0) return;
+                this.multiSelectMode = true;
+                this.selectedTaskUuids = new Set(uuids);
+                this.reschedule = {
+                    open: true,
+                    taskUuid: null,
+                    custom: '',
+                    fields: ['due'],
+                    showFieldPicker: false,
+                    multiSelect: true,
+                    fromOverdue: true,
+                };
+            },
+
             toggleMultiSelectMode() {
                 this.multiSelectMode = !this.multiSelectMode;
                 if (!this.multiSelectMode) {
@@ -130,6 +165,8 @@ export function createMultiSelectFeature({ commandService }) {
                 const { successCount, firstError } = await this.modifyTasksIndividually(uuids, modifications);
 
                 this.showBulkResultToast(`Rescheduled ${successCount}/${uuids.length} tasks`, successCount, uuids.length, firstError);
+                // The overdue shortcut entered multi-select for this one action; leave it again.
+                if (this.reschedule?.fromOverdue) this.cancelMultiSelect();
                 this.closeReschedule();
                 await this.refreshCurrentPanel();
             },

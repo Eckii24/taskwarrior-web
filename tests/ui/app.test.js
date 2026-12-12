@@ -2831,6 +2831,35 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(vm.toast.text).toContain('boom');
     });
 
+    test('offers to reschedule overdue tasks through the bulk popover on their due date', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push(
+            { uuid: 'late-1', description: 'Late one', status: 'pending', urgency: 3, due: '20200101T000000Z' },
+            { uuid: 'late-2', description: 'Late two', status: 'pending', urgency: 2, due: '20200102T120000Z' },
+            { uuid: 'future', description: 'Future', status: 'pending', urgency: 1, due: '20991231T000000Z' },
+        );
+        backend.state.settings.reschedule_field = 'scheduled';
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 8);
+
+        const banner = document.querySelector('.overdue-banner');
+        expect(banner.textContent).toContain('2 overdue tasks');
+        banner.querySelector('button').click();
+        await flushPromises(vm, 2);
+        expect(vm.multiSelectMode).toBe(true);
+        expect(Array.from(vm.selectedTaskUuids).sort()).toEqual(['late-1', 'late-2']);
+        expect(vm.reschedule.fields).toEqual(['due']);
+        const popover = document.querySelector('.reschedule-pop');
+        expect(popover).toBeTruthy();
+
+        popover.querySelector('[aria-label="Tomorrow"]').click();
+        await flushPromises(vm, 10);
+        expect(backend.state.tasks.find((t) => t.uuid === 'late-1').due).toBe('tomorrow');
+        expect(backend.state.tasks.find((t) => t.uuid === 'late-1').scheduled).toBeUndefined();
+        expect(vm.multiSelectMode).toBe(false);
+        expect(document.querySelector('.overdue-banner')).toBeNull();
+    });
+
     test('add/edit modal sets, validates, and changes recurrence', async () => {
         const backend = createMockBackend();
         const seen = [];
