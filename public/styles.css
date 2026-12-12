@@ -2496,20 +2496,6 @@ textarea:disabled {
         max-width: none;
     }
 }
-@media (max-width: 640px) {
-    .planner-view { grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 10px; height: calc(100svh - var(--topbar-h) - 37px - env(safe-area-inset-bottom, 0px)); }
-    .planner-heading-row .tasks-heading { display: block; }
-    .planner-columns { display: none; }
-    .planner-date-strip { display: flex; gap: 7px; overflow-x: auto; }
-    .planner-date-tab { flex: 0 0 auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); padding: 8px 10px; }
-    .planner-date-tab.active { border-color: var(--accent); color: var(--accent); }
-    .planner-mobile-content { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; min-height: 0; }
-    .planner-mobile-before-today { min-height: 0; }
-    .planner-mobile-before-today > button { width: 100%; font: inherit; font-weight: 700; color: var(--text); background: rgba(49, 50, 68, .35); border: 1px dashed var(--line); border-radius: var(--radius); padding: 10px; text-align: left; }
-    .planner-mobile-before-today > .planner-task-list { max-height: 30vh; padding: 10px 10px 2px; border: 1px dashed var(--line); border-top: 0; border-radius: 0 0 var(--radius) var(--radius); background: rgba(49, 50, 68, .35); }
-    .planner-mobile-day { min-height: 110px; border: 1px dashed var(--line); border-radius: var(--radius); padding: 10px; }
-    .planner-unplanned { max-height: 32vh; }
-    .planner-unplanned .urgency { display: inline-flex; }
 }
 
 /* Live search above the task list */
@@ -2934,10 +2920,102 @@ button.project-toggle:hover {
     margin-bottom: 10px;
 }
 
+/* Planner on phones: one scrolling page (no fixed height, no nested scroll areas):
+   range navigation, date tabs, the selected day, collapsible Earlier/Later, Unplanned. */
 @media (max-width: 640px) {
-    /* Optional Earlier/Later sections around the selected day, which takes the rest. */
-    .planner-mobile-content { display: flex; flex-direction: column; }
-    .planner-mobile-day { flex: 1 1 auto; }
-    .planner-range-label { min-width: 0; }
-    .planner-mobile-later > .planner-task-list { max-height: 24vh; }
+    .planner-view { display: flex; flex-direction: column; gap: 14px; height: auto; }
+    .planner-columns { display: none; }
+    .planner-task-list { overflow: visible; }
+
+    /* The top bar already says "Planner". */
+    .planner-heading-row > .tasks-heading { display: none; }
+    .planner-heading-row { gap: 8px; }
+    .planner-range { flex: 1 0 100%; justify-content: space-between; }
+    .planner-range-label { flex: 1 1 auto; min-width: 0; }
+    .planner-heading-row > .control-btn { flex: 1 1 auto; justify-content: center; }
+
+    .planner-date-strip {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        padding: 8px 2px 2px;
+        scroll-snap-type: x proximity;
+        scrollbar-width: none;
+    }
+    .planner-date-strip::-webkit-scrollbar { display: none; }
+    .planner-date-tab {
+        position: relative;
+        display: flex;
+        flex: 1 0 44px;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        padding: 7px 4px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--panel);
+        color: var(--text);
+        line-height: 1.1;
+        scroll-snap-align: center;
+    }
+    .planner-tab-weekday { color: var(--muted); font-size: 0.7rem; letter-spacing: 0.03em; text-transform: uppercase; }
+    .planner-tab-day { font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .planner-date-tab .planner-tab-count {
+        position: absolute;
+        top: -7px;
+        right: -4px;
+        min-width: 18px;
+        margin: 0;
+        padding: 1px 5px;
+        border-radius: 999px;
+        background: var(--panel-2);
+        color: var(--text);
+        font-size: 0.68rem;
+        font-weight: 600;
+    }
+    .planner-date-tab.past:not(.active) { opacity: 0.6; }
+    .planner-date-tab.active { border-color: var(--accent); background: rgba(203, 166, 247, 0.14); }
+    .planner-date-tab.active .planner-tab-weekday,
+    .planner-date-tab.active .planner-tab-day { color: var(--accent); }
+    .planner-date-tab.active .planner-tab-count { background: var(--accent); color: var(--ctp-base); }
+    .planner-date-tab.overloaded .planner-tab-count { background: var(--danger); color: var(--ctp-base); }
+
+    .planner-mobile-content { display: flex; flex-direction: column; gap: 14px; }
+
+    /* Sections are plain blocks with a heading; cards carry the visual weight. */
+    .planner-mobile-day, .planner-unplanned {
+        min-height: 0;
+        max-height: none;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+    }
+    .planner-mobile-day.planner-drop-target, .planner-unplanned.planner-drop-target { padding: 8px; border-radius: var(--radius); }
+    .planner-mobile-day h2 { display: flex; align-items: baseline; gap: 8px; }
+    .planner-drop-hint { margin: 0; padding: 14px 12px; border-style: solid; text-align: left; }
+
+    /* Earlier / Later: a disclosure row, its cards below. */
+    .planner-mobile-before-today > button {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        padding: 11px 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--panel);
+        color: var(--text);
+        font: inherit;
+        font-weight: 600;
+        text-align: left;
+    }
+    .planner-mobile-before-today > button::after { content: '▾'; color: var(--muted); transition: transform 140ms ease; }
+    .planner-mobile-before-today > button[aria-expanded="true"]::after { transform: rotate(180deg); }
+    .planner-mobile-before-today > .planner-task-list { padding-top: 8px; }
+
+    .planner-backlog-header { gap: 8px; }
+    .planner-backlog-header h2 { flex: 1 1 auto; }
+    .planner-backlog-filter { flex: 1 1 100%; order: 3; max-width: none; min-width: 0; }
+    .planner-unplanned .urgency { display: inline-flex; }
 }

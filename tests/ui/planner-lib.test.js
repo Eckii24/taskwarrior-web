@@ -5,7 +5,11 @@ describe('planner helpers', () => {
     test('plannerRange covers the week from Monday or a range from today, paged by offset', () => {
         // 2026-12-12 is a Saturday.
         expect(plannerRange({ start: 'monday', days: 7, today: '2026-12-12' })).toEqual(['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13']);
-        expect(plannerRange({ start: 'monday', days: 5, offset: 1, today: '2026-12-12' })).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18']);
+        // On a weekend the Mon..Fri week is over: show the coming one.
+        expect(plannerRange({ start: 'monday', days: 5, today: '2026-12-12' })).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18']);
+        expect(plannerRange({ start: 'monday', days: 5, offset: 1, today: '2026-12-13' })[0]).toBe('2026-12-21');
+        expect(plannerRange({ start: 'monday', days: 5, offset: -1, today: '2026-12-12' })[0]).toBe('2026-12-07');
+        expect(plannerRange({ start: 'monday', days: 5, today: '2026-12-11' })[0]).toBe('2026-12-07');
         expect(plannerRange({ start: 'monday', days: 5, today: '2026-12-07' })[0]).toBe('2026-12-07');
         expect(plannerRange({ start: 'today', days: 5, today: '2026-12-12' })).toEqual(['2026-12-12', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16']);
         expect(plannerRange({ start: 'today', days: 5, offset: -1, today: '2026-12-12' })[0]).toBe('2026-12-07');

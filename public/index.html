@@ -506,11 +506,13 @@
                             class="planner-date-tab"
                             role="tab"
                             :aria-selected="planner.selectedDate === date"
-                            :class="{ active: planner.selectedDate === date, today: plannerDayInfo(date).isToday, overloaded: plannerDayInfo(date).overloaded }"
+                            :class="{ active: planner.selectedDate === date, today: plannerDayInfo(date).isToday, past: plannerDayInfo(date).isPast, overloaded: plannerDayInfo(date).overloaded }"
+                            :aria-label="`${formatPlannerDate(date)}: ${plannerDayLabel(date)}`"
                             @click="planner.selectedDate = date"
                         >
-                            {{ formatPlannerDate(date) }}
-                            <span v-if="plannerDayInfo(date).count" class="planner-tab-count">{{ plannerDayInfo(date).count }}</span>
+                            <span class="planner-tab-weekday">{{ formatPlannerDatePart(date, 'weekday') }}</span>
+                            <span class="planner-tab-day">{{ formatPlannerDatePart(date, 'day') }}</span>
+                            <span v-if="plannerDayInfo(date).count" class="planner-tab-count" aria-hidden="true">{{ plannerDayInfo(date).count }}</span>
                         </button>
                     </div>
                     <div class="planner-columns">

@@ -75,6 +75,11 @@ describe('Planner view', () => {
         expect(styles).toMatch(/\.planner-task-list\s*\{[^}]*overflow-y:\s*auto;/);
         expect(styles).not.toMatch(/\.planner-day-column > header\s*\{[^}]*position:\s*sticky/);
         expect(styles).not.toMatch(/\.planner-unplanned h2, \.planner-mobile-day h2\s*\{[^}]*position:\s*sticky/);
+        // Phones: the planner is one scrolling page, not a viewport-high grid of scroll areas.
+        const phoneBlock = styles.match(/@media \(max-width: 640px\) \{\s*\.planner-view \{[^}]*\}[\s\S]*?\n\}/)?.[0] || '';
+        expect(phoneBlock).toMatch(/\.planner-view \{[^}]*height:\s*auto/);
+        expect(phoneBlock).toMatch(/\.planner-task-list \{\s*overflow:\s*visible/);
+        expect(phoneBlock).not.toMatch(/max-height:\s*\d+vh/);
     });
 
     test('Planner highlights active drop targets and uses a compact ghost for Unplanned tasks', async () => {

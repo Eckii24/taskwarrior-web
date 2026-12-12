@@ -67,7 +67,9 @@ export function createPlannerFeature({ queryService, commandService }) {
                 const dates = this.plannerDates();
                 const format = (key, options) => new Date(`${key}T12:00:00`).toLocaleDateString(undefined, options);
                 const range = `${format(dates[0], { day: 'numeric', month: 'short' })} – ${format(dates.at(-1), { day: 'numeric', month: 'short' })}`;
-                if (this.planner.offset === 0) return this.settingsAppLoaded?.planner_start === 'monday' ? `This week · ${range}` : range;
+                if (this.planner.offset !== 0 || this.settingsAppLoaded?.planner_start !== 'monday') return range;
+                // A Mon..Fri range on a weekend already shows the coming week.
+                return dates[0] > this.plannerTodayKey() ? `Next week · ${range}` : `This week · ${range}`;
                 return range;
             },
 
@@ -193,6 +195,14 @@ export function createPlannerFeature({ queryService, commandService }) {
             formatPlannerDate(date) {
                 const local = new Date(`${date}T12:00:00`);
                 return local.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+            },
+
+            // Compact date tab (mobile): 'weekday' ("Sat") or 'day' ("12").
+            formatPlannerDatePart(date, part) {
+                const local = new Date(`${date}T12:00:00`);
+                return part === 'weekday'
+                    ? local.toLocaleDateString(undefined, { weekday: 'short' })
+                    : String(local.getDate());
             },
 
             async loadPlanner() {

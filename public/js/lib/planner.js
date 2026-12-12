@@ -23,12 +23,14 @@ export function isWeekend(key) {
     return day === 0 || day === 6;
 }
 
-// Visible planner days. 'monday': the week containing today (Mon..Fri or Mon..Sun),
+// Visible planner days. 'monday': the week containing today (Mon..Fri or Mon..Sun;
+// on a weekend a Mon..Fri range shows the coming week, since this one is over),
 // 'today': `days` days starting today. `offset` moves by whole pages (weeks / ranges).
 export function plannerRange({ start = 'today', days = 5, offset = 0, today = dateKey(new Date()) } = {}) {
     const count = days === 7 ? 7 : 5;
+    const weekShift = count === 5 && isWeekend(today) ? 1 : 0;
     const first = start === 'monday'
-        ? addDays(today, -((fromKey(today).getDay() + 6) % 7) + offset * 7)
+        ? addDays(today, -((fromKey(today).getDay() + 6) % 7) + (offset + weekShift) * 7)
         : addDays(today, offset * count);
     return Array.from({ length: count }, (_, index) => addDays(first, index));
 }
