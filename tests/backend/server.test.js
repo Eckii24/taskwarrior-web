@@ -291,6 +291,16 @@ describe('Backend API (Bun fetch)', () => {
         expect(getUpdated.body.settings.reschedule_field).toBe('scheduled,wait');
         expect(getUpdated.body.settings.planner_date_field).toBe('scheduled');
         expect(getUpdated.body.settings.planner_days).toBe(7);
+        expect(getUpdated.body.settings).toMatchObject({ completed_days: 30, nav_planner: true, nav_completed: true, nav_projects: true });
+
+        // Partial updates keep the other values; booleans and choices are validated.
+        const partial = await request(app).put('/api/settings').send({ nav_planner: false, completed_days: 90 });
+        expect(partial.status).toBe(200);
+        expect(partial.body.settings).toMatchObject({ reschedule_field: 'scheduled,wait', planner_days: 7, nav_planner: false, completed_days: 90 });
+        expect((await request(app).put('/api/settings').send({ nav_projects: 'yes' })).status).toBe(400);
+        expect((await request(app).put('/api/settings').send({ completed_days: 12 })).body.error).toBe('completed_days must be one of 7, 30, 90');
+        expect((await request(app).put('/api/settings').send([])).status).toBe(400);
+        expect((await request(app).get('/api/settings')).body.settings.nav_planner).toBe(false);
     });
 
     test('builtin filters API (seed + update)', async () => {
