@@ -139,15 +139,12 @@ export function createRescheduleFeature({ commandService }) {
                     ? fields.map((f) => `${f}:${value}`)
                     : [`due:${value}`];
 
-                await this.withBusyTask(uuid, async () => {
-                    const result = await commandService.modifyTask(uuid, ...modifications);
-                    if (result.success) {
-                        this.showUndoToast('Rescheduled task');
-                        this.closeReschedule();
-                        await this.refreshCurrentPanel();
-                    } else {
-                        this.showToast(result.error || 'Failed to reschedule', 'error');
-                    }
+                // Close right away; the list shows the new date after the refresh.
+                this.closeReschedule();
+                await this.runTaskCommand(uuid, {
+                    run: () => commandService.modifyTask(uuid, ...modifications),
+                    success: 'Rescheduled task',
+                    failure: 'Failed to reschedule',
                 });
             },
 
@@ -158,22 +155,15 @@ export function createRescheduleFeature({ commandService }) {
                 const fieldsRaw = Array.isArray(this.reschedule?.fields) ? this.reschedule.fields : [];
                 const fields = fieldsRaw.map((f) => String(f).trim()).filter(Boolean);
 
-                await this.withBusyTask(uuid, async () => {
-                    const modifications = fields.length > 0
-                        ? fields.map((f) => `${f}:`)
-                        : ['due:'];
-
-                    const result = await commandService.modifyTask(uuid, ...modifications);
-                    if (result.success) {
-                        const label = fields.length > 0
-                            ? fields.map((field) => `${field[0].toUpperCase()}${field.slice(1)}`).join('/')
-                            : 'Due';
-                        this.showUndoToast(`Cleared ${label}`);
-                        this.closeReschedule();
-                        await this.refreshCurrentPanel();
-                    } else {
-                        this.showToast(result.error || 'Failed to clear', 'error');
-                    }
+                const modifications = fields.length > 0 ? fields.map((f) => `${f}:`) : ['due:'];
+                const label = fields.length > 0
+                    ? fields.map((field) => `${field[0].toUpperCase()}${field.slice(1)}`).join('/')
+                    : 'Due';
+                this.closeReschedule();
+                await this.runTaskCommand(uuid, {
+                    run: () => commandService.modifyTask(uuid, ...modifications),
+                    success: `Cleared ${label}`,
+                    failure: 'Failed to clear',
                 });
             },
 
