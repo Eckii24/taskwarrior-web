@@ -105,7 +105,15 @@ export function createModalAttributesFeature() {
                 const attribute = this.modal.activeAttributeDropdown;
                 if (!attribute) return;
                 const value = String(this.modal.attributeInputValue ?? '');
-                this.modal[attribute] = EDIT_DATE_FIELDS.includes(attribute) ? value.trim() : value;
+                if (EDIT_DATE_FIELDS.includes(attribute)) {
+                    // The input shows a readable form of stored dates; keep the stored value when untouched.
+                    const initial = this.modal.attributeInitial;
+                    const untouched = initial?.attribute === attribute && value.trim() === initial.display;
+                    this.modal[attribute] = untouched ? initial.raw : value.trim();
+                } else {
+                    this.modal[attribute] = value;
+                }
+                this.modal.attributeInitial = null;
                 this.modal.activeAttributeDropdown = null;
                 this.modal.attributeInputValue = '';
                 this.resetCompletion();
@@ -134,7 +142,10 @@ export function createModalAttributesFeature() {
                 this.closeModalDatePicker();
                 if (!wasOpen) {
                     this.modal.activeAttributeDropdown = attributeName;
-                    this.modal.attributeInputValue = this.modal[attributeName] || '';
+                    const raw = this.modal[attributeName] || '';
+                    const display = EDIT_DATE_FIELDS.includes(attributeName) ? this.toDateInputValue(raw) : raw;
+                    this.modal.attributeInputValue = display;
+                    this.modal.attributeInitial = { attribute: attributeName, raw, display };
                     this.resetCompletion();
                     this.$nextTick(() => {
                         const input = this.$refs.attributeInput;

@@ -130,3 +130,51 @@ export function localDateKey(value) {
     if (!parts) return '';
     return `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)}`;
 }
+
+function hasRealTime(parts) {
+    if (!parts?.hasTime) return false;
+    const hour = parts.hour ?? 0;
+    const minute = parts.minute ?? 0;
+    return !((hour === 0 && minute === 0) || (hour === 23 && minute === 59));
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+// Short label relative to `now` ("Today 11:41", "Tomorrow", "Mon", "24.12.") plus a
+// state for styling: 'overdue' (before now), 'today', or ''.
+export function relativeDate(dateStr, now = new Date()) {
+    const parts = parseNormalizedDateParts(normalizeTaskDate(dateStr));
+    if (!parts) return { text: '', state: '' };
+
+    const day = new Date(parts.year, parts.month - 1, parts.day);
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffDays = Math.round((day - today) / 86400000);
+    const time = hasRealTime(parts) ? ` ${pad2(parts.hour)}:${pad2(parts.minute)}` : '';
+
+    let label;
+    if (diffDays === 0) label = 'Today';
+    else if (diffDays === 1) label = 'Tomorrow';
+    else if (diffDays === -1) label = 'Yesterday';
+    else if (diffDays > 1 && diffDays < 7) label = WEEKDAYS[day.getDay()];
+    else if (parts.year === now.getFullYear()) label = `${pad2(parts.day)}.${pad2(parts.month)}.`;
+    else label = `${pad2(parts.day)}.${pad2(parts.month)}.${parts.year}`;
+
+    let state = '';
+    if (diffDays < 0) state = 'overdue';
+    else if (diffDays === 0) {
+        const passed = time && new Date(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute) < now;
+        state = passed ? 'overdue' : 'today';
+    }
+    return { text: `${label}${time}`, state };
+}
+
+// Editable form of a Taskwarrior date ("2026-12-14" or "2026-12-14T11:41", local time);
+// other values (e.g. "eom") are returned unchanged.
+export function toDateInputValue(dateStr) {
+    const raw = String(dateStr || '').trim();
+    if (!/^\d{8}(T\d{6}Z?)?$/.test(raw)) return raw;
+    const parts = parseNormalizedDateParts(normalizeTaskDate(raw));
+    if (!parts) return raw;
+    const date = `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)}`;
+    return hasRealTime(parts) ? `${date}T${pad2(parts.hour)}:${pad2(parts.minute)}` : date;
+}

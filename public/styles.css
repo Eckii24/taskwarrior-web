@@ -2775,3 +2775,24 @@ button.project-toggle:hover {
     color: var(--muted);
     font-size: 0.85rem;
 }
+
+/* Relative due dates: overdue and due-today emphasis */
+.meta-due.overdue .meta-text,
+.meta-due.overdue .meta-icon {
+    color: var(--danger);
+}
+
+.meta-due.today .meta-text,
+.meta-due.today .meta-icon {
+    color: var(--ok);
+}
+
+.meta-end .meta-text {
+    color: var(--muted);
+}
+
+/* Fixed-size Set button next to reschedule inputs */
+.reschedule-custom .schedule-btn {
+    width: 44px;
+    height: 44px;
+}

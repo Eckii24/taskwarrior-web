@@ -7,6 +7,10 @@ export const taskCard = {
         root() {
             return this.$root;
         },
+        // Only pending tasks can be overdue or due today.
+        dueState() {
+            return this.task.status === 'pending' ? this.root.relativeDate(this.task.due).state : '';
+        },
     },
     template: `
         <div class="task-card"
@@ -55,12 +59,12 @@ export const taskCard = {
                         <span class="priority-icon" aria-hidden="true">{{ task.priority === 'H' ? '!!!' : task.priority === 'M' ? '!!' : '!' }}</span>
                     </span>
 
-                    <span v-if="task.due" class="meta meta-due" :title="\`Due \${root.formatDateTime(task.due)}\`">
+                    <span v-if="task.due" class="meta meta-due" :class="dueState" :title="\`Due \${root.formatDateTime(task.due)}\`">
                         <svg class="meta-icon" viewBox="0 0 24 24" aria-hidden="true">
                             <path fill="currentColor" d="M7 11h2v2H7v-2zm14-7v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h1V0h2v2h8V0h2v2h1a2 2 0 0 1 2 2zm-2 6H5v10h14V10z"/>
                         </svg>
                         <span class="meta-label">due </span>
-                        <span class="meta-text">{{ root.formatDateTime(task.due) }}</span>
+                        <span class="meta-text">{{ root.relativeDate(task.due).text }}</span>
                     </span>
 
                     <span v-if="task.scheduled" class="meta meta-scheduled" :title="\`Scheduled \${root.formatDateTime(task.scheduled)}\`">
@@ -68,7 +72,7 @@ export const taskCard = {
                             <path fill="currentColor" d="M7 11h2v2H7v-2zm14-7v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h1V0h2v2h8V0h2v2h1a2 2 0 0 1 2 2zm-2 6H5v10h14V10z"/>
                         </svg>
                         <span class="meta-label">sched </span>
-                        <span class="meta-text">{{ root.formatDateTime(task.scheduled) }}</span>
+                        <span class="meta-text">{{ root.relativeDate(task.scheduled).text }}</span>
                     </span>
 
                     <span v-if="task.wait && root.isFutureDate(task.wait)" class="meta meta-wait" :title="\`Wait \${root.formatDateTime(task.wait)}\`">
@@ -76,7 +80,12 @@ export const taskCard = {
                             <path fill="currentColor" d="M7 11h2v2H7v-2zm14-7v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h1V0h2v2h8V0h2v2h1a2 2 0 0 1 2 2zm-2 6H5v10h14V10z"/>
                         </svg>
                         <span class="meta-label">wait </span>
-                        <span class="meta-text">{{ root.formatDateTime(task.wait) }}</span>
+                        <span class="meta-text">{{ root.relativeDate(task.wait).text }}</span>
+                    </span>
+
+                    <span v-if="task.status === 'completed' && task.end" class="meta meta-end" :title="\`Completed \${root.formatDateTime(task.end)}\`">
+                        <span class="meta-label">done </span>
+                        <span class="meta-text">{{ root.relativeDate(task.end).text }}</span>
                     </span>
 
                     <span v-if="Array.isArray(task.annotations) && task.annotations.length" class="meta meta-annotations" title="Has annotations">
@@ -89,7 +98,7 @@ export const taskCard = {
             <div class="task-actions">
                 <div class="task-action-buttons">
                     <div
-                        v-if="task.status === 'completed' || task.status === 'deleted' || (task.urgency !== undefined && task.urgency !== null)"
+                        v-if="task.status === 'pending' && task.urgency !== undefined && task.urgency !== null"
                         class="urgency"
                     >
                         <svg class="meta-icon" viewBox="0 0 24 24" aria-hidden="true">

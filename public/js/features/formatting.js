@@ -1,6 +1,6 @@
 // Display helpers exposed to templates: dates, urgency, Markdown.
 
-import { formatDate, formatDateTime, isFutureDate, localDateKey, normalizeTaskDate, pad2, parseNormalizedDateParts } from '../lib/dates.js';
+import { formatDate, formatDateTime, isFutureDate, localDateKey, normalizeTaskDate, pad2, parseNormalizedDateParts, relativeDate, toDateInputValue } from '../lib/dates.js';
 import { renderMarkdown } from '../lib/markdown.js';
 
 export function createFormattingFeature() {
@@ -13,6 +13,8 @@ export function createFormattingFeature() {
             formatDate,
             formatDateTime,
             localDateKey,
+            relativeDate,
+            toDateInputValue,
             renderMarkdown,
 
             formatUrgency(value) {

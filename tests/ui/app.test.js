@@ -3115,6 +3115,45 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(vm.tasks.map((task) => task.uuid)).toEqual(['w1']);
     });
 
+    test('task cards show relative dates and the modal edits stored dates in readable form', async () => {
+        const backend = createMockBackend();
+        const stamp = (daysFromNow, hour = null) => {
+            const date = new Date();
+            date.setDate(date.getDate() + daysFromNow);
+            if (hour === null) return `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}T000000Z`;
+            date.setHours(hour, 58, 0, 0);
+            return date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+        };
+        backend.state.tasks.push(
+            { uuid: 'late', description: 'Late', status: 'pending', urgency: 3, due: stamp(-2) },
+            { uuid: 'today', description: 'Today', status: 'pending', urgency: 2, due: stamp(0, 23) },
+            { uuid: 'soon', description: 'Soon', status: 'pending', urgency: 1, due: stamp(1) },
+            { uuid: 'done', description: 'Done', status: 'completed', end: stamp(0, 8), urgency: 0 },
+        );
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 8);
+        vm.selectBuiltin('all');
+        await flushPromises(vm, 6);
+
+        const card = (uuid) => document.querySelector(`.task-card[data-task-uuid="${uuid}"]`);
+        expect(card('late').querySelector('.meta-due').classList.contains('overdue')).toBe(true);
+        expect(card('today').querySelector('.meta-due .meta-text').textContent).toBe('Today 23:58');
+        expect(card('today').querySelector('.meta-due').classList.contains('today')).toBe(true);
+        expect(card('soon').querySelector('.meta-due .meta-text').textContent).toBe('Tomorrow');
+        expect(card('soon').querySelector('.meta-due').getAttribute('title')).toMatch(/^Due \d{2}\.\d{2}\.\d{4}$/);
+        expect(card('done').querySelector('.meta-end .meta-text').textContent).toBe('Today 08:58');
+        expect(card('done').querySelector('.urgency')).toBeNull();
+
+        await vm.editTask('today');
+        await flushPromises(vm, 4);
+        vm.toggleAttributeDropdown('due');
+        await flushPromises(vm, 2);
+        expect(vm.modal.attributeInputValue).toMatch(/^\d{4}-\d{2}-\d{2}T23:58$/);
+        vm.commitAttributeInput();
+        expect(vm.modal.due).toBe(backend.state.tasks.find((t) => t.uuid === 'today').due);
+        expect(vm.isModalUnchangedOrEmpty()).toBe(true);
+    });
+
     test('task description textarea flattens pasted newlines and keeps completion and Enter submit', async () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-99', description: 'Existing task', status: 'pending', project: 'Home' });
