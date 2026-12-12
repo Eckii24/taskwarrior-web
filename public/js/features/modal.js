@@ -85,6 +85,9 @@ export function createModalFeature({ apiClient, commandService }) {
                 });
             },
         },
+        beforeUnmount() {
+            if (this.modalEscHintTimeoutId) clearTimeout(this.modalEscHintTimeoutId);
+        },
         methods: {
             // Taskwarrior rejects recur without due; the due may also come from the typed CLI syntax.
             hasDueForRecurrence(taskParts) {

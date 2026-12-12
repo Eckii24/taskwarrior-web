@@ -31,7 +31,7 @@ import { composeFeatures } from './lib/compose-features.js';
 import { TaskCommandService } from './services/task-command-service.js';
 import { TaskQueryService } from './services/task-query-service.js';
 
-// Each factory receives { apiClient, fetchFn, queryService, commandService }
+// Each factory receives { apiClient, queryService, commandService }
 // and returns a { data, computed, watch, methods } fragment.
 const FEATURES = [
     createUiShellFeature,
@@ -60,7 +60,6 @@ export function createTaskwarriorApp({
     fetchImpl,
 } = {}) {
     const apiClient = new TaskApiClient(baseUrl, fetchImpl);
-    const fetchFn = apiClient.fetchImpl;
     const queryService = new TaskQueryService(apiClient);
     const commandService = new TaskCommandService(apiClient);
 
@@ -68,17 +67,16 @@ export function createTaskwarriorApp({
     queryService.getReportNamesCached().catch(() => {});
 
     const { createApp } = globalThis.Vue;
-    const services = { apiClient, fetchFn, queryService, commandService };
+    const services = { apiClient, queryService, commandService };
+
+    const composed = composeFeatures(FEATURES.map((createFeature) => createFeature(services)));
 
     const app = createApp({
-        ...composeFeatures(FEATURES.map((createFeature) => createFeature(services))),
+        ...composed,
 
         async mounted() {
-            window.addEventListener('keydown', this.onGlobalKeydown);
-            window.addEventListener('click', this.onGlobalClick);
-
-            this.installGestureListeners();
-            this.startSyncStatusPolling();
+            // Feature hooks (listeners, polling) run first; see lib/compose-features.js.
+            composed.mounted?.call(this);
 
             const restoredView = this.readPersistedSelectedView();
 
@@ -95,17 +93,6 @@ export function createTaskwarriorApp({
 
             this.refreshProjects();
             await this.loadTasksForSelection();
-        },
-
-        beforeUnmount() {
-            window.removeEventListener('keydown', this.onGlobalKeydown);
-            window.removeEventListener('click', this.onGlobalClick);
-
-            this.removeGestureListeners();
-            this.stopSyncStatusPolling();
-            if (this.toastTimeoutId) clearTimeout(this.toastTimeoutId);
-            if (this.modalEscHintTimeoutId) clearTimeout(this.modalEscHintTimeoutId);
-            if (this.projectsRefreshTimer) clearTimeout(this.projectsRefreshTimer);
         },
     });
 

@@ -711,7 +711,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(scheduledCardAfter.style.backgroundColor).toBe('rgb(0, 0, 255)');
     });
 
-    test('does not drop taskrc colors on 304 taskrc responses', async () => {
+    test('keeps taskrc colors when reloading the taskrc fails', async () => {
         const backend = createMockBackend();
         backend.state.taskrc = 'color.pending=red\n';
 
@@ -725,10 +725,10 @@ describe('Taskwarrior Web UI (component-style)', () => {
         backend.state.beforeFetch = async ({ pathname }) => {
             if (pathname === '/api/taskrc') {
                 return {
-                    ok: true,
-                    status: 304,
+                    ok: false,
+                    status: 500,
                     async text() {
-                        return '';
+                        return 'disk error';
                     },
                 };
             }
@@ -739,6 +739,7 @@ describe('Taskwarrior Web UI (component-style)', () => {
         await flushPromises(vm, 2);
         expect(vm.taskrcColorRules.pending).toBeDefined();
         expect(vm.taskrcColorRules.pending.color).toBe('#ff0000');
+        expect(vm.toast.text).toContain('disk error');
     });
 
     test('hides urgency chip on mobile widths', async () => {

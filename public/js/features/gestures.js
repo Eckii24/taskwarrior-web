@@ -53,6 +53,12 @@ export function createGesturesFeature() {
                 return !this.pullRefreshUi?.dragging;
             },
         },
+        mounted() {
+            this.installGestureListeners();
+        },
+        beforeUnmount() {
+            this.removeGestureListeners();
+        },
         methods: {
             // Only pending list cards swipe; controls inside the card keep their own touch behavior.
             startCardSwipe(event, point) {

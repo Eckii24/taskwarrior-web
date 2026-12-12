@@ -20,4 +20,26 @@ describe('composeFeatures', () => {
         const merged = composeFeatures([{ data: () => ({ x: 1 }) }, { data: () => ({ x: 2 }) }]);
         expect(() => merged.data()).toThrow('Duplicate data key: x');
     });
+
+    test('rejects names shared by data, computed and methods', () => {
+        expect(() => composeFeatures([{ computed: { x() {} } }, { methods: { x() {} } }])).toThrow('methods key x clashes with computed');
+        expect(() => composeFeatures([{ methods: { x() {} } }, { computed: { x() {} } }])).toThrow('computed key x clashes with methods');
+
+        const merged = composeFeatures([{ methods: { x() {} } }, { data: () => ({ x: 1 }) }]);
+        expect(() => merged.data()).toThrow('data key x clashes with methods');
+    });
+
+    test('runs lifecycle hooks of all features in order with the instance as this', () => {
+        const calls = [];
+        const merged = composeFeatures([
+            { mounted() { calls.push(['a', this.id]); }, beforeUnmount() { calls.push(['a-off', this.id]); } },
+            { methods: { noop() {} } },
+            { mounted() { calls.push(['b', this.id]); } },
+        ]);
+
+        merged.mounted.call({ id: 1 });
+        merged.beforeUnmount.call({ id: 1 });
+        expect(calls).toEqual([['a', 1], ['b', 1], ['a-off', 1]]);
+        expect(composeFeatures([{ methods: {} }]).mounted).toBeUndefined();
+    });
 });

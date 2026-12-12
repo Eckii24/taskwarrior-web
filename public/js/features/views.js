@@ -37,6 +37,9 @@ export function createViewsFeature() {
                 if (this.selectedView.type === 'search') this.scheduleLiveSearch(0);
             },
         },
+        beforeUnmount() {
+            if (this.searchDebounceId) clearTimeout(this.searchDebounceId);
+        },
         methods: {
             scheduleLiveSearch(delayMs = 300) {
                 if (this.searchDebounceId) clearTimeout(this.searchDebounceId);

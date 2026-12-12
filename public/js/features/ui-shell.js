@@ -13,6 +13,15 @@ export function createUiShellFeature() {
                 toastTimeoutId: null,
             };
         },
+        mounted() {
+            window.addEventListener('keydown', this.onGlobalKeydown);
+            window.addEventListener('click', this.onGlobalClick);
+        },
+        beforeUnmount() {
+            window.removeEventListener('keydown', this.onGlobalKeydown);
+            window.removeEventListener('click', this.onGlobalClick);
+            if (this.toastTimeoutId) clearTimeout(this.toastTimeoutId);
+        },
         methods: {
             onGlobalClick(event) {
                 const target = event?.target;

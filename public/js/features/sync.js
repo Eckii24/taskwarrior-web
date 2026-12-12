@@ -31,6 +31,12 @@ export function createSyncFeature({ apiClient }) {
                 return `Sync — last: ${formatSyncTime(lastSync.at)} (${result})`;
             },
         },
+        mounted() {
+            this.startSyncStatusPolling();
+        },
+        beforeUnmount() {
+            this.stopSyncStatusPolling();
+        },
         methods: {
             startSyncStatusPolling() {
                 this.refreshSyncStatus();

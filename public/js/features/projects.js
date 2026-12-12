@@ -31,6 +31,9 @@ export function createProjectsFeature({ apiClient }) {
                 projectsRefreshTimer: null,
             };
         },
+        beforeUnmount() {
+            if (this.projectsRefreshTimer) clearTimeout(this.projectsRefreshTimer);
+        },
         methods: {
             async refreshProjects() {
                 if (this.settingsAppLoaded?.nav_projects === false) return;

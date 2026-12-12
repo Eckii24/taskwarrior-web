@@ -35,7 +35,7 @@ function normalizeAppSettings(raw = {}) {
     };
 }
 
-export function createSettingsFeature({ apiClient, fetchFn, queryService }) {
+export function createSettingsFeature({ apiClient, queryService }) {
     return {
         data() {
             return {
@@ -177,67 +177,34 @@ export function createSettingsFeature({ apiClient, fetchFn, queryService }) {
             },
 
             async loadTaskrc() {
-                try {
-                    const response = await fetchFn('/api/taskrc', {
-                        method: 'GET',
-                        cache: 'no-store',
-                    });
-
-                    // Express may send a 304 when ETags are enabled. In that case we keep
-                    // the previously loaded taskrc so colors don't disappear.
-                    if (response.status === 304) {
-                        const cached = this.loadedTaskrcText || this.taskrcText;
-                        if (cached) {
-                            this.taskrcText = cached;
-                            this.loadedTaskrcText = cached;
-                            this.parseTaskrcColors(cached);
-                            this.taskrcLoaded = true;
-                            return;
-                        }
-
-                        throw new Error('taskrc not modified (no cached copy available)');
-                    }
-
-                    if (!response.ok) throw new Error(await response.text());
-                    const text = await response.text();
-                    this.taskrcText = text;
-                    this.loadedTaskrcText = text;
-
-                    // Parse color rules from taskrc
-                    this.parseTaskrcColors(text);
-                    this.taskrcLoaded = true;
-                    this.loadColorPrecedence();
-                } catch (error) {
+                const result = await apiClient.getTaskrc();
+                if (!result.success) {
                     // Keep the last known-good rules so colors don't disappear due to
                     // transient issues (e.g., offline or backend hiccups).
                     const hasCached = Boolean(this.loadedTaskrcText || this.taskrcText);
-                    if (!hasCached) {
-                        this.taskrcColorRules = {};
-                    }
+                    if (!hasCached) this.taskrcColorRules = {};
                     this.taskrcLoaded = hasCached;
-                    this.showToast(`Error loading taskrc: ${error.message}`, 'error');
+                    this.showToast(`Error loading taskrc: ${result.error}`, 'error');
+                    return;
                 }
+                this.taskrcText = result.text;
+                this.loadedTaskrcText = result.text;
+                this.parseTaskrcColors(result.text);
+                this.taskrcLoaded = true;
+                this.loadColorPrecedence();
             },
 
             async saveTaskrc() {
-                try {
-                    const response = await fetchFn('/api/taskrc', {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-                        body: this.taskrcText,
-                    });
-                    if (!response.ok) throw new Error(await response.text());
-                    this.loadedTaskrcText = this.taskrcText;
-
-                    // Re-parse color rules after saving
-                    this.parseTaskrcColors(this.taskrcText);
-                    this.taskrcLoaded = true;
-                    this.loadColorPrecedence();
-
-                    this.showToast('Saved taskrc', 'success');
-                } catch (error) {
-                    this.showToast(`Error saving taskrc: ${error.message}`, 'error');
+                const result = await apiClient.saveTaskrc(this.taskrcText);
+                if (!result.success) {
+                    this.showToast(`Error saving taskrc: ${result.error}`, 'error');
+                    return;
                 }
+                this.loadedTaskrcText = this.taskrcText;
+                this.parseTaskrcColors(this.taskrcText);
+                this.taskrcLoaded = true;
+                this.loadColorPrecedence();
+                this.showToast('Saved taskrc', 'success');
             },
 
             parseTaskrcColors(taskrcContent) {
