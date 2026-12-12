@@ -165,4 +165,14 @@ export class TaskApiClient {
         });
         return await response.json();
     }
+
+    async getProjects() {
+        try {
+            this.requireFetch();
+            const response = await this.fetchImpl(`${this.baseUrl}/projects`);
+            return await response.json();
+        } catch (error) {
+            return { success: false, error: error.message };
+        }
+    }
 }

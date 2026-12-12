@@ -9,6 +9,7 @@ const { createSyncService } = require('./sync.js');
 const { createTaskExecutor } = require('./taskwarrior.js');
 const { registerCompletionRoutes } = require('./routes/complete.js');
 const { registerFilterRoutes } = require('./routes/filters.js');
+const { registerProjectRoutes } = require('./routes/projects.js');
 const { registerSettingsRoutes } = require('./routes/settings.js');
 const { registerSyncRoutes } = require('./routes/sync.js');
 const { registerTaskRoutes } = require('./routes/task.js');
@@ -62,6 +63,7 @@ function createApp({
     registerFilterRoutes(app, { ensureSettingsDb });
     registerCompletionRoutes(app, { cachedCompletionLines, getCompletionSuggestions });
     registerTaskRoutes(app, { execTask, afterTaskCommand: sync.afterTaskCommand });
+    registerProjectRoutes(app, { execTask });
     registerSyncRoutes(app, { sync });
 
     app.sync = sync;

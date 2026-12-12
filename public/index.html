@@ -295,6 +295,23 @@
                         <span class="nav-label">Add filter</span>
                     </button>
                 </div>
+
+                <div v-if="settingsAppLoaded.nav_projects" class="nav-section">
+                    <button
+                        type="button"
+                        class="nav-section-title nav-section-toggle"
+                        :aria-expanded="projectsSectionOpen"
+                        aria-controls="project-tree"
+                        @click="toggleProjectsSection"
+                    >
+                        <span>Projects</span>
+                        <svg class="project-chevron" :class="{ open: projectsSectionOpen }" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 6l6 6-6 6-1.4-1.4 4.6-4.6-4.6-4.6z"/></svg>
+                    </button>
+                    <ul v-if="projectsSectionOpen" id="project-tree" class="project-tree" aria-label="Projects">
+                        <project-tree-node v-for="node in projectTree" :key="node.path" :node="node"></project-tree-node>
+                        <li v-if="!projectTree.length" class="nav-empty">No projects with open tasks</li>
+                    </ul>
+                </div>
             </nav>
 
             <div class="sidebar-footer">

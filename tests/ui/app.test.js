@@ -3050,6 +3050,71 @@ describe('Taskwarrior Web UI (component-style)', () => {
         expect(vm.selectedView).toEqual({ type: 'builtin', key: 'next' });
     });
 
+    test('project tree shows counts, expands, opens a project view and follows changes', async () => {
+        window.localStorage.clear();
+        const backend = createMockBackend();
+        backend.state.tasks.push(
+            { uuid: 'g1', description: 'Mow', status: 'pending', urgency: 2, project: 'Home.Garden' },
+            { uuid: 'g2', description: 'Water', status: 'pending', urgency: 1, project: 'Home.Garden' },
+            { uuid: 'h1', description: 'Clean', status: 'pending', urgency: 3, project: 'Home' },
+            { uuid: 'w1', description: 'Report', status: 'pending', urgency: 1, project: 'Work' },
+        );
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 8);
+
+        const rows = () => Array.from(document.querySelectorAll('#project-tree .project-item'))
+            .map((btn) => `${btn.querySelector('.nav-label').textContent}:${btn.querySelector('.nav-count').textContent}`);
+        expect(rows()).toEqual(['Home:3', 'Work:1']);
+
+        document.querySelector('#project-tree button[aria-label="Expand Home"]').click();
+        await flushPromises(vm, 1);
+        expect(rows()).toEqual(['Home:3', 'Garden:2', 'Work:1']);
+        expect(JSON.parse(window.localStorage.getItem('taskwarrior-web.projects')).expanded).toEqual(['Home']);
+
+        Array.from(document.querySelectorAll('#project-tree .project-item')).find((btn) => btn.title === 'Home.Garden').click();
+        await flushPromises(vm, 6);
+        expect(vm.selectedView).toEqual({ type: 'project', project: 'Home.Garden' });
+        expect(vm.currentTitle).toBe('Home.Garden');
+        expect(window.location.search).toContain('viewType=project');
+        expect(window.location.search).toContain('project=Home.Garden');
+        expect(vm.tasks.map((task) => task.uuid)).toEqual(['g1', 'g2']);
+        expect(document.querySelector('#project-tree .project-item.active').title).toBe('Home.Garden');
+
+        // New tasks from a project view default to that project.
+        vm.openAddTask();
+        expect(vm.modal.project).toBe('Home.Garden');
+        vm.closeModal();
+
+        // Completing updates the counts after the debounced refresh.
+        await vm.toggleTaskDone(vm.tasks[0], { target: { checked: true } });
+        jest.advanceTimersByTime(500);
+        await flushPromises(vm, 6);
+        expect(rows()).toEqual(['Home:2', 'Garden:1', 'Work:1']);
+
+        // Collapsing the section is remembered; hiding it in settings removes it.
+        document.querySelector('.nav-section-toggle').click();
+        await flushPromises(vm, 1);
+        expect(document.querySelector('#project-tree')).toBeNull();
+        expect(JSON.parse(window.localStorage.getItem('taskwarrior-web.projects')).open).toBe(false);
+        vm.applyAppSettings({ ...backend.state.settings, nav_projects: false });
+        await flushPromises(vm, 4);
+        expect(document.querySelector('.nav-section-toggle')).toBeNull();
+        expect(vm.selectedView.type).toBe('builtin');
+    });
+
+    test('restores a project view from the URL', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push(
+            { uuid: 'w1', description: 'Report', status: 'pending', urgency: 1, project: 'Work' },
+            { uuid: 'h1', description: 'Clean', status: 'pending', urgency: 1, project: 'Home' },
+        );
+        window.history.replaceState({}, '', 'http://localhost/?viewType=project&project=Work');
+        const { vm } = mountWithBackend(backend);
+        await flushPromises(vm, 8);
+        expect(vm.selectedView).toEqual({ type: 'project', project: 'Work' });
+        expect(vm.tasks.map((task) => task.uuid)).toEqual(['w1']);
+    });
+
     test('task description textarea flattens pasted newlines and keeps completion and Enter submit', async () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-99', description: 'Existing task', status: 'pending', project: 'Home' });

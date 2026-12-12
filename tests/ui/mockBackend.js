@@ -466,6 +466,16 @@ function createMockBackend() {
             return jsonResponse({ success: true, output: 'Sync OK\n', error: '', configured: state.syncConfigured, lastSync: state.lastSync });
         }
 
+        if (pathname === '/api/projects' && method === 'GET') {
+            const counts = new Map();
+            for (const task of state.tasks) {
+                if (task.status !== 'pending' || !task.project) continue;
+                counts.set(task.project, (counts.get(task.project) || 0) + 1);
+            }
+            const projects = Array.from(counts, ([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name));
+            return jsonResponse({ success: true, projects, unassigned: 0 });
+        }
+
         if (pathname === '/api/reports' && method === 'GET') {
             return jsonResponse({
                 success: true,

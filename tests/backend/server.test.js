@@ -303,6 +303,48 @@ describe('Backend API (Bun fetch)', () => {
         expect((await request(app).get('/api/settings')).body.settings.nav_planner).toBe(false);
     });
 
+    test('projects API counts pending tasks per project', async () => {
+        const dir = tmpPath('projects');
+        const seen = [];
+        const app = createApp({
+            taskdataPath: dir,
+            taskrcPath: path.join(dir, 'taskrc'),
+            settingsDbPath: path.join(dir, 'settings.sqlite'),
+            execTaskOverride: async (args) => {
+                seen.push(args);
+                return {
+                    stdout: JSON.stringify([
+                        { uuid: 'a', project: 'Home.Garden' },
+                        { uuid: 'b', project: 'Home' },
+                        { uuid: 'c', project: 'Home.Garden' },
+                        { uuid: 'd' },
+                        { uuid: 'e', project: 'Work' },
+                    ]),
+                    stderr: '',
+                };
+            },
+        });
+
+        const res = await request(app).get('/api/projects');
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({
+            success: true,
+            projects: [{ name: 'Home', count: 1 }, { name: 'Home.Garden', count: 2 }, { name: 'Work', count: 1 }],
+            unassigned: 1,
+        });
+        expect(seen[0]).toEqual(['rc.confirmation=off', 'status:pending', 'export']);
+
+        const failing = createApp({
+            taskdataPath: dir,
+            taskrcPath: path.join(dir, 'taskrc'),
+            settingsDbPath: path.join(dir, 'settings.sqlite'),
+            execTaskOverride: async () => { throw Object.assign(new Error('boom'), { stderr: 'task failed' }); },
+        });
+        const error = await request(failing).get('/api/projects');
+        expect(error.status).toBe(500);
+        expect(error.body).toEqual({ success: false, error: 'task failed' });
+    });
+
     test('builtin filters API (seed + update)', async () => {
         const dir = tmpPath('builtin-filters');
         const dbPath = path.join(dir, 'settings.sqlite');

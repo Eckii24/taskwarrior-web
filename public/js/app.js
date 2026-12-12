@@ -3,6 +3,7 @@
 
 import { TaskApiClient } from './api/task-api-client.js';
 import { plannerTaskCard } from './components/planner-task-card.js';
+import { projectTreeNode } from './components/project-tree-node.js';
 import { taskCard } from './components/task-card.js';
 import { taskRelationBadges } from './components/task-relation-badges.js';
 import { rescheduleToolbar } from './components/reschedule-toolbar.js';
@@ -16,6 +17,7 @@ import { createModalAttributesFeature } from './features/modal-attributes.js';
 import { createModalFeature } from './features/modal.js';
 import { createMultiSelectFeature } from './features/multi-select.js';
 import { createPlannerFeature } from './features/planner.js';
+import { createProjectsFeature } from './features/projects.js';
 import { createRescheduleFeature } from './features/reschedule.js';
 import { createSettingsFeature } from './features/settings.js';
 import { createSyncFeature } from './features/sync.js';
@@ -48,6 +50,7 @@ const FEATURES = [
     createRescheduleFeature,
     createMultiSelectFeature,
     createPlannerFeature,
+    createProjectsFeature,
     createFiltersFeature,
     createSettingsFeature,
 ];
@@ -90,6 +93,7 @@ export function createTaskwarriorApp({
 
             // Note: do not override any pre-set URL view params here.
 
+            this.refreshProjects();
             await this.loadTasksForSelection();
         },
 
@@ -101,12 +105,14 @@ export function createTaskwarriorApp({
             this.stopSyncStatusPolling();
             if (this.toastTimeoutId) clearTimeout(this.toastTimeoutId);
             if (this.modalEscHintTimeoutId) clearTimeout(this.modalEscHintTimeoutId);
+            if (this.projectsRefreshTimer) clearTimeout(this.projectsRefreshTimer);
         },
     });
 
     app.component('reschedule-toolbar', rescheduleToolbar);
     app.component('task-reschedule-control', taskRescheduleControl);
     app.component('planner-task-card', plannerTaskCard);
+    app.component('project-tree-node', projectTreeNode);
     app.component('task-card', taskCard);
     app.component('task-relation-badges', taskRelationBadges);
 

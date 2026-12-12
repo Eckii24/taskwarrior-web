@@ -150,6 +150,8 @@ export function createTaskListFeature({ apiClient, queryService }) {
             // Reload the current view after a change, keeping the list (and scroll position).
             async refreshCurrentPanel() {
                 if (this.showTaskrc) return;
+                // Task changes can change project counts.
+                this.scheduleProjectsRefresh();
                 await this.loadTasksForSelection({ keepList: true });
             },
 
