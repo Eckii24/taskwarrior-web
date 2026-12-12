@@ -43,9 +43,13 @@ const flag = (fallback) => ({
 
 const APP_SETTINGS = {
     reschedule_field: dateFieldList,
-    // Defaults to the first reschedule field.
-    planner_date_field: { ...choice(DATE_FIELDS, 'due'), default: (settings) => String(settings.reschedule_field || 'due').split(',')[0] },
+    // Planning means "when will I do it" (scheduled); due stays the deadline.
+    planner_date_field: choice(DATE_FIELDS, 'scheduled'),
     planner_days: choice([5, 7], 5),
+    // Week view starting on Monday, or a rolling range starting today.
+    planner_start: choice(['monday', 'today'], 'monday'),
+    // Tasks per day before a planner day counts as overloaded (0 = off).
+    planner_capacity: choice([0, 3, 4, 5, 6, 8, 10], 0),
     completed_days: choice([7, 30, 90], 30),
     nav_planner: flag(true),
     nav_completed: flag(true),

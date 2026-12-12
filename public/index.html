@@ -414,9 +414,10 @@
                         <div class="settings-section-title">Planner</div>
                         <div class="settings-row">
                             <div class="settings-icon" aria-hidden="true"></div>
-                            <div class="settings-label">Date field</div>
+                            <div class="settings-label">Plan by</div>
                             <select class="text-input" v-model="settingsAppDraft.planner_date_field" aria-label="Planner date field">
-                                <option v-for="field in ['due', 'scheduled', 'wait', 'until']" :key="field" :value="field">{{ field }}</option>
+                                <option value="scheduled">scheduled (when to work on it; due stays the deadline)</option>
+                                <option v-for="field in ['due', 'wait', 'until']" :key="field" :value="field">{{ field }}</option>
                             </select>
                         </div>
                         <div class="settings-row">
@@ -425,6 +426,22 @@
                             <select class="text-input" v-model.number="settingsAppDraft.planner_days" aria-label="Planner days">
                                 <option :value="5">5 days</option>
                                 <option :value="7">7 days</option>
+                            </select>
+                        </div>
+                        <div class="settings-row">
+                            <div class="settings-icon" aria-hidden="true"></div>
+                            <div class="settings-label">Range</div>
+                            <select class="text-input" v-model="settingsAppDraft.planner_start" aria-label="Planner range">
+                                <option value="monday">Week starting Monday</option>
+                                <option value="today">Days starting today</option>
+                            </select>
+                        </div>
+                        <div class="settings-row">
+                            <div class="settings-icon" aria-hidden="true"></div>
+                            <div class="settings-label">Tasks per day</div>
+                            <select class="text-input" v-model.number="settingsAppDraft.planner_capacity" aria-label="Planner capacity">
+                                <option :value="0">No limit</option>
+                                <option v-for="limit in [3, 4, 5, 6, 8, 10]" :key="limit" :value="limit">Warn above {{ limit }}</option>
                             </select>
                         </div>
                     </div>

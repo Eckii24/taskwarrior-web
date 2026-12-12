@@ -5,8 +5,10 @@ import * as TaskColors from '../lib/task-colors.js';
 // Mirrors backend/app-settings.js (the backend validates and normalizes).
 const DEFAULT_APP_SETTINGS = {
     reschedule_field: ['due'],
-    planner_date_field: 'due',
+    planner_date_field: 'scheduled',
     planner_days: 5,
+    planner_start: 'monday',
+    planner_capacity: 0,
     completed_days: 30,
     nav_planner: true,
     nav_completed: true,
@@ -18,11 +20,14 @@ function normalizeAppSettings(raw = {}) {
         .split(',')
         .map((value) => String(value).trim() === 'schedule' ? 'scheduled' : String(value).trim())
         .filter(Boolean);
+    // Fallbacks for keys an older backend does not send keep its behavior.
     const plannerField = String(raw.planner_date_field || fields[0] || 'due').trim();
     return {
         reschedule_field: fields.length > 0 ? fields : ['due'],
         planner_date_field: plannerField === 'schedule' ? 'scheduled' : plannerField,
         planner_days: Number(raw.planner_days) === 7 ? 7 : 5,
+        planner_start: raw.planner_start === 'monday' ? 'monday' : 'today',
+        planner_capacity: [3, 4, 5, 6, 8, 10].includes(Number(raw.planner_capacity)) ? Number(raw.planner_capacity) : 0,
         completed_days: [7, 30, 90].includes(Number(raw.completed_days)) ? Number(raw.completed_days) : 30,
         nav_planner: raw.nav_planner !== false,
         nav_completed: raw.nav_completed !== false,
@@ -135,6 +140,7 @@ export function createSettingsFeature({ apiClient, fetchFn, queryService }) {
                         reschedule_field: fields.join(','),
                         planner_date_field: String(draft.planner_date_field || '').trim(),
                         planner_days: Number(draft.planner_days),
+                        planner_capacity: Number(draft.planner_capacity),
                         completed_days: Number(draft.completed_days),
                     };
 

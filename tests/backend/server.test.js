@@ -264,7 +264,8 @@ describe('Backend API (Bun fetch)', () => {
         expect(getDefault.status).toBe(200);
         expect(getDefault.body.success).toBe(true);
         expect(getDefault.body.settings.reschedule_field).toBe('due');
-        expect(getDefault.body.settings.planner_date_field).toBe('due');
+        expect(getDefault.body.settings.planner_date_field).toBe('scheduled');
+        expect(getDefault.body.settings).toMatchObject({ planner_start: 'monday', planner_capacity: 0 });
         expect(getDefault.body.settings.planner_days).toBe(5);
 
         const invalidPutEmpty = await request(app).put('/api/settings').send({ reschedule_field: '' });
@@ -300,6 +301,8 @@ describe('Backend API (Bun fetch)', () => {
         expect((await request(app).put('/api/settings').send({ nav_projects: 'yes' })).status).toBe(400);
         expect((await request(app).put('/api/settings').send({ completed_days: 12 })).body.error).toBe('completed_days must be one of 7, 30, 90');
         expect((await request(app).put('/api/settings').send([])).status).toBe(400);
+        expect((await request(app).put('/api/settings').send({ planner_start: 'sunday' })).status).toBe(400);
+        expect((await request(app).put('/api/settings').send({ planner_start: 'today', planner_capacity: 5 })).body.settings).toMatchObject({ planner_start: 'today', planner_capacity: 5 });
         expect((await request(app).get('/api/settings')).body.settings.nav_planner).toBe(false);
     });
 

@@ -324,6 +324,8 @@ function createMockBackend() {
             state.settings.reschedule_field = Array.from(new Set(requested)).join(',');
             state.settings.planner_date_field = plannerDateField;
             state.settings.planner_days = plannerDays;
+            if (['monday', 'today'].includes(body.planner_start)) state.settings.planner_start = body.planner_start;
+            if ([0, 3, 4, 5, 6, 8, 10].includes(Number(body.planner_capacity))) state.settings.planner_capacity = Number(body.planner_capacity);
             for (const key of ['nav_planner', 'nav_completed', 'nav_projects']) {
                 if (typeof body[key] === 'boolean') state.settings[key] = body[key];
             }
