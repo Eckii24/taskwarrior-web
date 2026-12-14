@@ -207,7 +207,7 @@ describe('Settings page, taskrc editor and sync', () => {
         vm.openSettings();
         await settle(vm);
 
-        const saveBtn = Array.from(document.querySelectorAll('button')).find((btn) => btn.textContent === 'Save');
+        const saveBtn = Array.from(document.querySelectorAll('button')).find((btn) => btn.textContent === 'Save taskrc');
         const reloadBtn = Array.from(document.querySelectorAll('button')).find((btn) => btn.textContent === 'Reload');
         expect(saveBtn).toBeTruthy();
         expect(reloadBtn).toBeTruthy();
@@ -242,7 +242,8 @@ describe('Settings page, taskrc editor and sync', () => {
         await settle(vm);
         const save = () => Array.from(document.querySelectorAll('.settings-save-bar button')).find((btn) => btn.textContent.includes('Save'));
         expect(vm.settingsDirty).toBe(false);
-        expect(save().disabled).toBe(true);
+        // The save bar only appears with unsaved changes.
+        expect(document.querySelector('.settings-save-bar')).toBeNull();
 
         const toggle = (label) => document.querySelector(`.settings-view button[aria-label="${label}"]`);
         toggle('Hide Completed').click();
@@ -258,6 +259,7 @@ describe('Settings page, taskrc editor and sync', () => {
         expect(backend.state.builtinFilters.today.visible).toBe(false);
         expect(vm.toast.text).toBe('Saved settings');
         expect(vm.settingsDirty).toBe(false);
+        expect(document.querySelector('.settings-save-bar')).toBeNull();
         expect(navLabels()).not.toContain('Completed');
         expect(navLabels()).not.toContain('Today');
         // The hidden view is left for the default one.

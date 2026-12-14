@@ -54,6 +54,15 @@ export function createSettingsFeature({ apiClient, queryService }) {
                 ];
             },
 
+            dateFieldHints() {
+                return {
+                    due: 'Deadline',
+                    scheduled: 'When to start working on it',
+                    wait: 'Hidden until this date',
+                    until: 'Deleted after this date',
+                };
+            },
+
             settingsDirty() {
                 return this.isAppSettingsDirty() || this.isBuiltinDraftDirty();
             },
