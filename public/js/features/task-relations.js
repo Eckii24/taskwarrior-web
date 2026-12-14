@@ -76,6 +76,22 @@ export function createTaskRelationsFeature({ commandService, queryService }) {
                 return this.editTask(uuid);
             },
 
+            // A recurrence template (status `recurring`) is never in a pending list: fetch its description.
+            async loadModalParentDescription() {
+                const modal = this.modal;
+                const parent = modal.editTaskData?.parent;
+                if (!isTaskUuid(parent) || this.loadedTaskRelations.byUuid.has(parent)) return;
+                const result = await commandService.exportTask(parent);
+                if (!result?.success || this.modal !== modal) return;
+                try {
+                    const parsed = JSON.parse(String(result.output || '').trim() || '[]');
+                    const template = (Array.isArray(parsed) ? parsed : [parsed]).find((entry) => entry?.uuid === parent);
+                    if (template?.description) modal.parentDescription = String(template.description);
+                } catch {
+                    // Keep showing the UUID.
+                }
+            },
+
             async toggleModalDependencies() {
                 const task = this.modal.editTaskData;
                 if (!task || !isTaskUuid(task.uuid)) return;

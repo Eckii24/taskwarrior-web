@@ -126,7 +126,7 @@ describe('Add/edit modal: attributes, dates, recurrence, relations, annotations,
         const recurrence = document.querySelector('.modal-recurrence');
         expect(recurrence.textContent).toContain('Recurs weekly');
         expect(recurrence.textContent).toContain('Until 11.12.2099');
-        expect(recurrence.textContent).toContain(parent);
+        expect(recurrence.textContent).toContain('Parent template: Review template');
 
         const toggle = [...document.querySelectorAll('.collapsible-header')].find((item) => item.textContent.trim() === 'Dependencies');
         toggle.click();
@@ -613,6 +613,26 @@ describe('Add/edit modal: attributes, dates, recurrence, relations, annotations,
         await vm.submitModal();
         await settle(vm);
         expect(seen[0]).toEqual(['rc.recurrence.confirmation=yes', 'inst', 'mod', 'recur:monthly']);
+    });
+
+    test('edit modal names the parent template of a recurring instance instead of its UUID', async () => {
+        const backend = createMockBackend();
+        const template = 'cc81fd76-ee4d-4c29-9a0d-c66fdd99aec3';
+        backend.state.tasks.push(
+            { uuid: template, description: 'Impregnate boots', status: 'recurring', recur: 'monthly', due: '20991231T000000Z' },
+            { uuid: '11111111-2222-4333-8444-555555555555', description: 'Impregnate boots', status: 'pending', recur: 'monthly', parent: template },
+        );
+
+        const { vm } = mountWithBackend(backend);
+        await settle(vm);
+        vm.selectBuiltin('inbox');
+        await settle(vm);
+        expect(vm.tasks.some((task) => task.uuid === template)).toBe(false);
+        await vm.editTask('11111111-2222-4333-8444-555555555555');
+        await settle(vm);
+
+        const button = document.querySelector('.related-task');
+        expect(button.textContent.trim()).toBe('Impregnate boots');
     });
 
     test('task cards show relative dates and the modal edits stored dates in readable form', async () => {

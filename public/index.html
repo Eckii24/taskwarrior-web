@@ -1129,7 +1129,7 @@
                             <span v-if="modal.editTaskData.parent">
                                 Parent template:
                                 <button type="button" class="btn small related-task" @click="openRelatedTask(modal.editTaskData.parent)">
-                                    {{ loadedTaskRelations.byUuid.get(modal.editTaskData.parent)?.description || modal.editTaskData.parent }}
+                                    {{ loadedTaskRelations.byUuid.get(modal.editTaskData.parent)?.description || modal.parentDescription || modal.editTaskData.parent }}
                                 </button>
                             </span>
                         </div>

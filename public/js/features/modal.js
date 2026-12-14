@@ -579,8 +579,10 @@ export function createModalFeature({ apiClient, commandService }) {
                     originalPriority: currentPriority,
                     originalRecur: currentRecur,
                     originalDates: dates,
+                    parentDescription: '',
                 };
 
+                this.loadModalParentDescription();
                 this.resetCompletion();
                 this.$nextTick(() => {
                     const input = this.$refs.modalInput;
