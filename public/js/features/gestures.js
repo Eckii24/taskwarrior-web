@@ -1,6 +1,8 @@
 // Touch gestures: edge swipe opens the drawer, pull-to-refresh syncs,
 // swiping a task card right completes it and left opens its reschedule popover.
 
+import { isPendingTask } from '../lib/task-status.js';
+
 const CARD_SWIPE_THRESHOLD = 80;
 const CARD_SWIPE_LOCK = 12;
 
@@ -71,7 +73,7 @@ export function createGesturesFeature() {
                 if (!card) return;
                 const uuid = card.getAttribute('data-task-uuid');
                 const task = this.tasks.find((entry) => String(entry?.uuid) === uuid);
-                if (task?.status !== 'pending' || this.busyTaskUuids?.[uuid]) return;
+                if (!isPendingTask(task) || this.busyTaskUuids?.[uuid]) return;
                 this._swipeCard = card;
                 this.cardSwipe = { uuid, startX: point.x, startY: point.y, dx: 0, locked: null };
             },

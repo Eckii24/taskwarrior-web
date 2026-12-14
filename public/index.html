@@ -1560,7 +1560,7 @@
                     <button
                         class="btn primary"
                         type="button"
-                        v-if="['pending', 'waiting'].includes(modal.editTaskData?.status)"
+                        v-if="isPendingTask(modal.editTaskData) || modal.editTaskData?.status === 'waiting'"
                         @click="completeTaskFromEdit(modal.taskId)"
                         :disabled="busyTaskUuids[modal.taskId]"
                     >

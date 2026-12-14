@@ -375,7 +375,7 @@ describe('Planner view', () => {
             if (pathname !== '/api/task' || method !== 'POST') return null;
             const args = taskArgsText(JSON.parse(String(init.body)));
             seen.push(args);
-            if (args.startsWith('status:pending export') && releasePlanner === null) {
+            if (args.startsWith('+PENDING export') && releasePlanner === null) {
                 await new Promise((resolve) => { releasePlanner = resolve; });
                 return {
                     ok: true,
@@ -401,6 +401,6 @@ describe('Planner view', () => {
 
         vm.settingsAppLoaded = { ...vm.settingsAppLoaded, planner_date_field: 'wait' };
         await vm.loadPlanner();
-        expect(seen).toContain('( status:pending or status:waiting ) export');
+        expect(seen).toContain('( +PENDING or +WAITING ) export');
     });
 });

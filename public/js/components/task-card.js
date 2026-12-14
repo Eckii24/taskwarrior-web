@@ -1,4 +1,7 @@
 // Task card in the main list (flat and grouped). Shares state with the root app via `$root`.
+
+import { isPendingTask } from '../lib/task-status.js';
+
 export const taskCard = {
     props: {
         task: { type: Object, required: true },
@@ -9,7 +12,7 @@ export const taskCard = {
         },
         // Only pending tasks can be overdue or due today.
         dueState() {
-            return this.task.status === 'pending' ? this.root.relativeDate(this.task.due).state : '';
+            return isPendingTask(this.task) ? this.root.relativeDate(this.task.due).state : '';
         },
     },
     template: `
@@ -98,7 +101,7 @@ export const taskCard = {
             <div class="task-actions">
                 <div class="task-action-buttons">
                     <div
-                        v-if="task.status === 'pending' && task.urgency !== undefined && task.urgency !== null"
+                        v-if="root.isPendingTask(task) && task.urgency !== undefined && task.urgency !== null"
                         class="urgency"
                     >
                         <svg class="meta-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -108,7 +111,7 @@ export const taskCard = {
                     </div>
 
                     <task-reschedule-control
-                        v-if="task.status === 'pending' && !root.multiSelectMode"
+                        v-if="root.isPendingTask(task) && !root.multiSelectMode"
                         :task-uuid="task.uuid"
                         :task-description="task.description"
                         :disabled="root.busyTaskUuids[task.uuid]"

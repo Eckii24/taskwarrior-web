@@ -209,8 +209,8 @@ export function createPlannerFeature({ queryService, commandService }) {
                 const requestId = this.beginTaskLoad();
                 this.planner.loading = true;
                 this.mainMode = 'planner';
-                // Waiting tasks are excluded by status:pending but are the point of planning by wait date.
-                const query = this.plannerFieldName() === 'wait' ? '( status:pending or status:waiting )' : 'status:pending';
+                // Waiting tasks are excluded by +PENDING but are the point of planning by wait date.
+                const query = this.plannerFieldName() === 'wait' ? '( +PENDING or +WAITING )' : '+PENDING';
                 try {
                     const result = await queryService.getTasks(query);
                     if (!this.isCurrentTaskLoad(requestId)) return;

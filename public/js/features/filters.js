@@ -7,9 +7,9 @@ export function createFiltersFeature({ apiClient }) {
         data() {
             return {
                 builtinFilters: {
-                    today: { key: 'today', name: 'Today', filter: 'due:today status:pending', visible: true, group_by: null },
-                    inbox: { key: 'inbox', name: 'Inbox', filter: 'status:pending project:', visible: true, group_by: null },
-                    next: { key: 'next', name: 'Next', filter: 'status:pending limit:page', visible: true, group_by: null },
+                    today: { key: 'today', name: 'Today', filter: 'due:today +PENDING', visible: true, group_by: null },
+                    inbox: { key: 'inbox', name: 'Inbox', filter: '+PENDING project:', visible: true, group_by: null },
+                    next: { key: 'next', name: 'Next', filter: '+PENDING limit:page', visible: true, group_by: null },
                     all: { key: 'all', name: 'All', filter: '', visible: true, group_by: null },
                 },
                 settingsBuiltinVisibilityDraft: {

@@ -2,6 +2,7 @@
 
 import { localDateKey, pad2 } from '../lib/dates.js';
 import { sanitizeTaskCommandArg } from '../lib/task-args.js';
+import { isPendingTask } from '../lib/task-status.js';
 
 function todayKey() {
     const now = new Date();
@@ -22,7 +23,7 @@ export function createMultiSelectFeature({ commandService }) {
                 if (this.mainMode !== 'tasks') return [];
                 const today = todayKey();
                 return this.tasks.filter((task) => {
-                    if (task?.status !== 'pending' || !task.due) return false;
+                    if (!isPendingTask(task) || !task.due) return false;
                     const key = localDateKey(task.due);
                     return Boolean(key) && key < today;
                 });
@@ -76,7 +77,7 @@ export function createMultiSelectFeature({ commandService }) {
                 const newSet = new Set();
                 // Only select pending tasks (non-completed, non-deleted)
                 for (const task of this.tasks) {
-                    if (task?.uuid && task.status === 'pending') {
+                    if (task?.uuid && isPendingTask(task)) {
                         newSet.add(String(task.uuid));
                     }
                 }

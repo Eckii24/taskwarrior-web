@@ -1,5 +1,7 @@
 // Single-task actions from task cards (complete, show, delete) and card a11y helpers.
 
+import { isPendingTask } from '../lib/task-status.js';
+
 export function createTaskActionsFeature({ commandService }) {
     return {
         data() {
@@ -8,14 +10,16 @@ export function createTaskActionsFeature({ commandService }) {
             };
         },
         methods: {
+            isPendingTask,
+
             // Task cards act as buttons: toggle selection in multi-select mode, else open the editor.
             isTaskCardInteractive(task) {
-                return this.multiSelectMode || task?.status === 'pending';
+                return this.multiSelectMode || isPendingTask(task);
             },
 
             activateTaskCard(task) {
                 if (this.multiSelectMode) return this.toggleTaskSelection(task?.uuid);
-                if (task?.status === 'pending') return this.editTask(task.uuid);
+                if (isPendingTask(task)) return this.editTask(task.uuid);
                 return null;
             },
 

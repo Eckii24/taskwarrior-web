@@ -1,4 +1,4 @@
-const STATIC_STATUSES = ['pending', 'completed', 'deleted', 'waiting'];
+const STATIC_STATUSES = ['pending', 'completed', 'deleted', 'waiting', 'iterative'];
 const DATE_KEYWORDS = ['today', 'tomorrow', 'eom', 'eoy', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 const DATE_VALUE_ATTRS = ['due', 'wait', 'until', 'scheduled', 'start', 'end'];
 

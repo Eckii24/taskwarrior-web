@@ -69,7 +69,7 @@ export const VIEW_TYPES = {
     search: {
         inlineErrors: true,
         title: () => 'Search',
-        query: (app) => `${app.lastSearch.pendingOnly ? 'status:pending ' : ''}${app.lastSearch.term || ''}`.trim(),
+        query: (app) => `${app.lastSearch.pendingOnly ? '+PENDING ' : ''}${app.lastSearch.term || ''}`.trim(),
         isAvailable: () => true,
         load(app, view, { queryService }) {
             if (!String(app.lastSearch.term || '').trim()) return { tasks: [], groups: [], emptyMessage: 'Type to search tasks.' };
@@ -99,7 +99,7 @@ export const VIEW_TYPES = {
     planner: {
         mode: 'planner',
         title: () => 'Planner',
-        query: () => 'status:pending',
+        query: () => '+PENDING',
         isAvailable: (app) => app.settingsAppLoaded?.nav_planner !== false,
         toUrl: () => ({ viewType: 'planner' }),
         fromUrl: () => ({ type: 'planner' }),
@@ -126,7 +126,7 @@ export const VIEW_TYPES = {
     // A project and its subprojects (Taskwarrior's project: filter matches the prefix).
     project: {
         title: (app, view) => String(view.project || 'Project'),
-        query: (app, view) => `status:pending project:${String(view.project || '')}`,
+        query: (app, view) => `+PENDING project:${String(view.project || '')}`,
         isAvailable: (app, view) => app.settingsAppLoaded?.nav_projects !== false && Boolean(String(view.project || '').trim()),
         toUrl: (app, view) => ({ viewType: 'project', project: String(view.project || '') }),
         fromUrl: (params) => {

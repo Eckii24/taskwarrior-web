@@ -19,6 +19,24 @@ describe('Task list: loading, sorting, rendering, search, grouping and view sele
         expect(document.body.textContent).toContain('Hello');
     });
 
+    test('shows iterative tasks (Taskwarrior 3.6 iter:) in pending views and lets them be edited', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push(
+            { uuid: 'uuid-1', description: 'Change sheets', status: 'iterative', iter: 'FREQ=MONTHLY', urgency: 15 },
+            { uuid: 'uuid-2', description: 'Old', status: 'completed' },
+        );
+
+        const { vm } = mountWithBackend(backend);
+        await settle(vm);
+        vm.selectBuiltin('inbox');
+        await settle(vm);
+
+        expect(vm.tasks.map((task) => task.uuid)).toEqual(['uuid-1']);
+        expect(vm.isTaskCardInteractive(vm.tasks[0])).toBe(true);
+        expect(vm.taskRelationBadges(vm.tasks[0])).toContainEqual({ kind: 'recurring', label: 'Iterates FREQ=MONTHLY' });
+        expect(document.querySelector('.task-card[data-task-uuid="uuid-1"]')).not.toBe(null);
+    });
+
     test('treats last token as report and appends to export', async () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Urgent report', status: 'pending', urgency: 2, tags: ['urgent'] });

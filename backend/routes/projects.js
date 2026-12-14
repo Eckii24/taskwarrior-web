@@ -17,7 +17,7 @@ function countPendingByProject(tasks) {
 
 function registerProjectRoutes(app, { execTask }) {
     app.get('/api/projects', async (_req, res) => {
-        const { stdout } = await execTask(['status:pending', 'export']);
+        const { stdout } = await execTask(['+PENDING', 'export']);
         const text = String(stdout || '').trim();
         const tasks = text ? JSON.parse(text) : [];
         res.json({ success: true, ...countPendingByProject(tasks) });

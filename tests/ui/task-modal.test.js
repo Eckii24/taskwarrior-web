@@ -143,7 +143,7 @@ describe('Add/edit modal: attributes, dates, recurrence, relations, annotations,
         await settle(vm);
         toggle.click();
         await settle(vm);
-        expect(commands.filter((command) => command === 'status:pending export')).toHaveLength(1);
+        expect(commands.filter((command) => command === '+PENDING export')).toHaveLength(1);
 
         panel = document.querySelector('#modal-dependencies');
         const search = panel.querySelector('input[type="search"]');

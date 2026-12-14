@@ -1,9 +1,11 @@
 // Recurrence and dependencies shown on task cards and in the edit modal.
 
+import { isPendingTask } from '../lib/task-status.js';
+
 const TASK_UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const isTaskUuid = (uuid) => typeof uuid === 'string' && TASK_UUID.test(uuid);
 const dependencyUuids = (task) => Array.isArray(task?.depends) ? [...new Set(task.depends.filter(isTaskUuid))] : [];
-const isOpen = (task) => task?.status === 'pending' || task?.status === 'waiting';
+const isOpen = (task) => isPendingTask(task) || task?.status === 'waiting';
 const taskCount = (count) => `${count} ${count === 1 ? 'task' : 'tasks'}`;
 
 export function createTaskRelationsFeature({ commandService, queryService }) {
@@ -54,6 +56,7 @@ export function createTaskRelationsFeature({ commandService, queryService }) {
                 const badges = [];
                 const recur = task.recur || byUuid.get(task.parent)?.recur;
                 if (recur || task.parent) badges.push({ kind: 'recurring', label: recur ? `Recurs ${recur}` : 'Recurring task instance' });
+                else if (task.iter) badges.push({ kind: 'recurring', label: `Iterates ${task.iter}` });
 
                 // A filtered view may omit dependencies. Don't claim that an unknown task is blocking.
                 const blocked = isOpen(task) ? dependencyUuids(task).filter((uuid) => isOpen(byUuid.get(uuid))).length : 0;
@@ -65,7 +68,7 @@ export function createTaskRelationsFeature({ commandService, queryService }) {
             },
 
             dependencyTaskStatus(task) {
-                return task.status === 'pending' && this.isFutureDate(task.wait) ? 'waiting' : (task.status || 'unknown');
+                return isPendingTask(task) && this.isFutureDate(task.wait) ? 'waiting' : (task.status || 'unknown');
             },
 
             openRelatedTask(uuid) {
@@ -85,7 +88,7 @@ export function createTaskRelationsFeature({ commandService, queryService }) {
                 panel.error = '';
                 try {
                     const [pending, reverse] = await Promise.all([
-                        queryService.getTasks('status:pending'),
+                        queryService.getTasks('+PENDING'),
                         queryService.getTasks(`depends.has:${task.uuid}`),
                     ]);
                     const known = new Set([...this.loadedTaskRelations.byUuid.keys(), ...pending.tasks.map((entry) => entry.uuid), ...reverse.tasks.map((entry) => entry.uuid)]);

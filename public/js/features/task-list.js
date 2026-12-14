@@ -3,6 +3,7 @@
 
 import { completionStats } from '../lib/completed-stats.js';
 import { viewTypeOf } from '../views/view-types.js';
+import { isPendingTask } from '../lib/task-status.js';
 
 export function createTaskListFeature({ apiClient, queryService }) {
     return {
@@ -51,7 +52,7 @@ export function createTaskListFeature({ apiClient, queryService }) {
             },
 
             currentViewShowsOnlyPending() {
-                return /(^|\s)status:pending(\s|$)/.test(this.currentViewQuery());
+                return /(^|\s)(status:pending|\+PENDING)(\s|$)/.test(this.currentViewQuery());
             },
 
             // Apply locally changed statuses: hide tasks the view no longer shows, patch the rest.
@@ -63,7 +64,7 @@ export function createTaskListFeature({ apiClient, queryService }) {
                 for (const task of tasks) {
                     const status = overrides[String(task?.uuid || '')];
                     if (!status) result.push(task);
-                    else if (onlyPending && status !== 'pending') continue;
+                    else if (onlyPending && !isPendingTask({ status })) continue;
                     else result.push(task.status === status ? task : { ...task, status });
                 }
                 return result;

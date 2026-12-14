@@ -221,7 +221,10 @@ function taskMatchesTokens(task, tokens) {
         if (String(task?.due || '') !== String(due)) return false;
     }
 
+    // Virtual tags: +PENDING matches pending and iterative (Taskwarrior 3.6) tasks, not waiting ones.
+    const virtualTags = { PENDING: taskStatus === 'pending' || taskStatus === 'iterative', WAITING: taskStatus === 'waiting' };
     const tagSet = new Set(Array.isArray(task?.tags) ? task.tags : []);
+    for (const [tag, active] of Object.entries(virtualTags)) if (active) tagSet.add(tag);
     for (const tag of requiredTags) {
         if (tag && !tagSet.has(tag)) return false;
     }
@@ -244,8 +247,8 @@ function createMockBackend() {
         tasks: [],
         filters: [],
         builtinFilters: {
-            today: { key: 'today', name: 'Today', filter: 'due:today status:pending', visible: true, group_by: null },
-            inbox: { key: 'inbox', name: 'Inbox', filter: 'status:pending project:', visible: true, group_by: null },
+            today: { key: 'today', name: 'Today', filter: 'due:today +PENDING', visible: true, group_by: null },
+            inbox: { key: 'inbox', name: 'Inbox', filter: '+PENDING project:', visible: true, group_by: null },
             next: { key: 'next', name: 'Next', filter: '', visible: true, group_by: null },
             all: { key: 'all', name: 'All', filter: '', visible: true, group_by: null },
         },
@@ -475,7 +478,7 @@ function createMockBackend() {
         if (pathname === '/api/projects' && method === 'GET') {
             const counts = new Map();
             for (const task of state.tasks) {
-                if (task.status !== 'pending' || !task.project) continue;
+                if (!['pending', 'iterative'].includes(task.status) || !task.project) continue;
                 counts.set(task.project, (counts.get(task.project) || 0) + 1);
             }
             const projects = Array.from(counts, ([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name));

@@ -335,7 +335,7 @@ describe('Backend API (Bun fetch)', () => {
             projects: [{ name: 'Home', count: 1 }, { name: 'Home.Garden', count: 2 }, { name: 'Work', count: 1 }],
             unassigned: 1,
         });
-        expect(seen[0]).toEqual(['rc.confirmation=off', 'status:pending', 'export']);
+        expect(seen[0]).toEqual(['rc.confirmation=off', '+PENDING', 'export']);
 
         const failing = createApp({
             taskdataPath: dir,
@@ -372,10 +372,10 @@ describe('Backend API (Bun fetch)', () => {
         expect(byKey.has('next')).toBe(true);
         expect(byKey.has('all')).toBe(true);
 
-        expect(byKey.get('today').filter).toBe('due:today status:pending');
+        expect(byKey.get('today').filter).toBe('due:today +PENDING');
         expect(byKey.get('today').group_by).toBe(null);
 
-        expect(byKey.get('inbox').filter).toBe('status:pending project:');
+        expect(byKey.get('inbox').filter).toBe('+PENDING project:');
         expect(byKey.get('inbox').group_by).toBe(null);
 
         const update = await request(app)
@@ -404,6 +404,33 @@ describe('Backend API (Bun fetch)', () => {
         const list3 = await request(app).get('/api/builtin-filters');
         const byKey3 = new Map(list3.body.filters.map((f) => [f.key, f]));
         expect(byKey3.get('today').group_by).toBe(null);
+    });
+
+    test('builtin filters: untouched status:pending defaults migrate to +PENDING', async () => {
+        const dir = tmpPath('builtin-filters-migrate');
+        const dbPath = path.join(dir, 'settings.sqlite');
+        const { Database } = require('bun:sqlite');
+        const old = new Database(dbPath);
+        old.exec(`CREATE TABLE builtin_filters (key TEXT PRIMARY KEY, name TEXT NOT NULL, filter TEXT NOT NULL,
+            visible INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`);
+        const insert = old.prepare('INSERT INTO builtin_filters (key, name, filter, visible, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)');
+        insert.run('today', 'Today', 'due:today status:pending', 'x', 'x');
+        insert.run('inbox', 'Inbox', 'status:pending project: +inbox', 'x', 'x');
+        insert.run('next', 'Next', 'status:pending limit:page', 'x', 'x');
+        old.close();
+
+        const app = createApp({
+            taskdataPath: dir,
+            taskrcPath: path.join(dir, 'taskrc'),
+            settingsDbPath: dbPath,
+            execTaskOverride: async () => ({ stdout: '', stderr: '' }),
+        });
+        const list = await request(app).get('/api/builtin-filters');
+        const byKey = new Map(list.body.filters.map((f) => [f.key, f.filter]));
+        expect(byKey.get('today')).toBe('due:today +PENDING');
+        expect(byKey.get('next')).toBe('+PENDING limit:page');
+        // Edited by the user: left alone.
+        expect(byKey.get('inbox')).toBe('status:pending project: +inbox');
     });
 
     test('builtin filters API: negative paths (missing/unknown key + empty name)', async () => {

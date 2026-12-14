@@ -58,9 +58,16 @@ function openSettingsDb(settingsDbPath) {
         ON CONFLICT(key) DO NOTHING
     `);
 
-    seedBuiltin.run('today', 'Today', 'due:today status:pending', 1, now, now);
-    seedBuiltin.run('inbox', 'Inbox', 'status:pending project:', 1, now, now);
-    seedBuiltin.run('next', 'Next', 'status:pending limit:page', 1, now, now);
+    // Taskwarrior 3.6 iterative tasks have status `iterative`; `+PENDING` matches them too.
+    // Only rewrite builtin filters the user has not edited.
+    const migrateBuiltin = db.prepare('UPDATE builtin_filters SET filter = ?, updated_at = ? WHERE key = ? AND filter = ?');
+    migrateBuiltin.run('due:today +PENDING', now, 'today', 'due:today status:pending');
+    migrateBuiltin.run('+PENDING project:', now, 'inbox', 'status:pending project:');
+    migrateBuiltin.run('+PENDING limit:page', now, 'next', 'status:pending limit:page');
+
+    seedBuiltin.run('today', 'Today', 'due:today +PENDING', 1, now, now);
+    seedBuiltin.run('inbox', 'Inbox', '+PENDING project:', 1, now, now);
+    seedBuiltin.run('next', 'Next', '+PENDING limit:page', 1, now, now);
     seedBuiltin.run('all', 'All', '', 1, now, now);
 
     return db;
