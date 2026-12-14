@@ -55,7 +55,7 @@ export function createSettingsFeature({ apiClient, queryService }) {
             },
 
             settingsDirty() {
-                return this.isAppSettingsDirty() || this.isBuiltinVisibilityDirty();
+                return this.isAppSettingsDirty() || this.isBuiltinDraftDirty();
             },
 
             taskrcDirty() {
@@ -107,7 +107,7 @@ export function createSettingsFeature({ apiClient, queryService }) {
 
             // One save for the settings page: built-in visibility and app settings.
             async saveSettings() {
-                const builtinOk = this.isBuiltinVisibilityDirty() ? await this.saveBuiltinFilters({ silent: true }) : true;
+                const builtinOk = this.isBuiltinDraftDirty() ? await this.saveBuiltinFilters({ silent: true }) : true;
                 const appOk = this.isAppSettingsDirty() ? await this.saveAppSettings({ silent: true }) : true;
                 if (builtinOk && appOk) this.showToast('Saved settings', 'success');
             },

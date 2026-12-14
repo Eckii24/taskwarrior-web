@@ -363,7 +363,8 @@ function createMockBackend() {
 
             const next = {
                 ...existing,
-                // name/filter come from taskrc reports and are treated as read-only.
+                name: typeof body.name === 'string' ? body.name : existing.name,
+                filter: typeof body.filter === 'string' ? body.filter : existing.filter,
                 visible: body.visible !== undefined ? Boolean(body.visible) : existing.visible,
                 group_by: body.group_by !== undefined ? String(body.group_by || '').trim() || null : existing.group_by,
             };

@@ -158,12 +158,45 @@ describe('Custom and built-in filters', () => {
         const { vm } = mountWithBackend(backend);
         await settle(vm);
 
-        vm.settingsBuiltinVisibilityDraft.inbox.visible = false;
+        vm.settingsBuiltinDraft.inbox.visible = false;
         await vm.saveBuiltinFilters();
         await settle(vm);
 
         expect(backend.state.builtinFilters.inbox.visible).toBe(false);
         expect(vm.builtinFilters.inbox.visible).toBe(false);
+    });
+
+    test('settings page edits built-in filter names and queries', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push(
+            { uuid: 'uuid-1', description: 'Iterating', status: 'iterative', urgency: 2 },
+            { uuid: 'uuid-2', description: 'Done', status: 'completed' },
+        );
+        backend.state.builtinFilters.next.filter = 'status:pending';
+        const { vm } = mountWithBackend(backend);
+        await settle(vm);
+        vm.openSettings();
+        await settle(vm);
+
+        const query = document.querySelector('input[aria-label="Next filter query"]');
+        expect(query.value).toBe('status:pending');
+        expect(vm.isBuiltinDraftDirty()).toBe(false);
+        query.value = '+PENDING';
+        query.dispatchEvent(new Event('input'));
+        const name = document.querySelector('input[aria-label="Next filter name"]');
+        name.value = 'Up next';
+        name.dispatchEvent(new Event('input'));
+        expect(vm.isBuiltinDraftDirty()).toBe(true);
+
+        await vm.saveBuiltinFilters();
+        await settle(vm);
+        expect(backend.state.builtinFilters.next).toMatchObject({ name: 'Up next', filter: '+PENDING' });
+        expect(vm.isBuiltinDraftDirty()).toBe(false);
+
+        vm.selectBuiltin('next');
+        await settle(vm);
+        expect(vm.currentTitle).toBe('Up next');
+        expect(vm.tasks.map((task) => task.uuid)).toEqual(['uuid-1']);
     });
 
     test('filter modal treats an icon change as unsaved', async () => {
@@ -191,12 +224,12 @@ describe('Custom and built-in filters', () => {
                 : null
         );
 
-        vm.settingsBuiltinVisibilityDraft.today.visible = false;
-        vm.settingsBuiltinVisibilityDraft.next.visible = false;
+        vm.settingsBuiltinDraft.today.visible = false;
+        vm.settingsBuiltinDraft.next.visible = false;
         await vm.saveBuiltinFilters();
         expect(vm.toast.type).toBe('error');
-        expect(vm.settingsBuiltinVisibilityDraft.today.visible).toBe(false);
-        expect(vm.settingsBuiltinVisibilityDraft.next.visible).toBe(true);
+        expect(vm.settingsBuiltinDraft.today.visible).toBe(false);
+        expect(vm.settingsBuiltinDraft.next.visible).toBe(true);
     });
 
     test('built-in filters: Today view, rename, and hide', async () => {
@@ -216,21 +249,21 @@ describe('Custom and built-in filters', () => {
         await settle(vm);
 
         vm.toggleBuiltinVisibility('today');
-        expect(vm.settingsBuiltinVisibilityDraft.today.visible).toBe(false);
+        expect(vm.settingsBuiltinDraft.today.visible).toBe(false);
 
         await vm.saveBuiltinFilters();
         await settle(vm);
 
         expect(vm.builtinFilters.today.name).toBe('Today');
         expect(vm.builtinFilters.today.visible).toBe(false);
-        expect(vm.settingsBuiltinVisibilityDraft.today.visible).toBe(false);
+        expect(vm.settingsBuiltinDraft.today.visible).toBe(false);
 
         vm.selectBuiltin('today');
         await settle(vm);
         expect(vm.selectedView).not.toEqual({ type: 'builtin', key: 'today' });
 
         vm.toggleBuiltinVisibility('today');
-        expect(vm.settingsBuiltinVisibilityDraft.today.visible).toBe(true);
+        expect(vm.settingsBuiltinDraft.today.visible).toBe(true);
         await vm.saveBuiltinFilters();
         await settle(vm);
 

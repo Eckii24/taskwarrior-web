@@ -15,19 +15,19 @@ function readSectionOpen() {
 export function createFiltersFeature({ apiClient }) {
     return {
         data() {
+            const builtinFilters = {
+                today: { key: 'today', name: 'Today', filter: 'due:today +PENDING', visible: true, group_by: null },
+                inbox: { key: 'inbox', name: 'Inbox', filter: '+PENDING project:', visible: true, group_by: null },
+                next: { key: 'next', name: 'Next', filter: '+PENDING limit:page', visible: true, group_by: null },
+                all: { key: 'all', name: 'All', filter: '', visible: true, group_by: null },
+            };
             return {
-                builtinFilters: {
-                    today: { key: 'today', name: 'Today', filter: 'due:today +PENDING', visible: true, group_by: null },
-                    inbox: { key: 'inbox', name: 'Inbox', filter: '+PENDING project:', visible: true, group_by: null },
-                    next: { key: 'next', name: 'Next', filter: '+PENDING limit:page', visible: true, group_by: null },
-                    all: { key: 'all', name: 'All', filter: '', visible: true, group_by: null },
-                },
-                settingsBuiltinVisibilityDraft: {
-                    today: { visible: true },
-                    inbox: { visible: true },
-                    next: { visible: true },
-                    all: { visible: true },
-                },
+                builtinFilters,
+                // Editable copy for the settings page (visibility, name, query).
+                settingsBuiltinDraft: Object.fromEntries(BUILTIN_KEYS.map((key) => {
+                    const { visible, name, filter } = builtinFilters[key];
+                    return [key, { visible, name, filter }];
+                })),
                 filters: [],
                 filtersSectionOpen: readSectionOpen(),
                 draggedFilterId: null,
@@ -50,7 +50,7 @@ export function createFiltersFeature({ apiClient }) {
                     const result = await apiClient.getBuiltinFilters();
                     if (result.success && Array.isArray(result.filters)) {
                         const next = { ...this.builtinFilters };
-                        const draft = { ...this.settingsBuiltinVisibilityDraft };
+                        const draft = { ...this.settingsBuiltinDraft };
 
                         for (const entry of result.filters) {
                             const key = String(entry?.key || '').trim();
@@ -66,11 +66,13 @@ export function createFiltersFeature({ apiClient }) {
 
                             draft[key] = {
                                 visible: next[key].visible,
+                                name: next[key].name,
+                                filter: next[key].filter,
                             };
                         }
 
                         this.builtinFilters = next;
-                        this.settingsBuiltinVisibilityDraft = draft;
+                        this.settingsBuiltinDraft = draft;
 
                         if (this.selectedView.type === 'builtin') this.ensureSelectedViewAvailable();
                     }
@@ -90,9 +92,17 @@ export function createFiltersFeature({ apiClient }) {
                 }
             },
 
-            isBuiltinVisibilityDirty() {
-                return BUILTIN_KEYS.some((key) => this.builtinFilters[key]
-                    && Boolean(this.settingsBuiltinVisibilityDraft[key]?.visible) !== Boolean(this.builtinFilters[key].visible));
+            isBuiltinDraftDirty() {
+                return BUILTIN_KEYS.some((key) => this.isBuiltinKeyDirty(key));
+            },
+
+            isBuiltinKeyDirty(key) {
+                const current = this.builtinFilters[key];
+                const draft = this.settingsBuiltinDraft[key];
+                if (!current || !draft) return false;
+                return Boolean(draft.visible) !== Boolean(current.visible)
+                    || String(draft.name ?? '').trim() !== current.name
+                    || String(draft.filter ?? '').trim() !== current.filter;
             },
 
             async saveBuiltinFilters({ silent = false } = {}) {
@@ -100,16 +110,18 @@ export function createFiltersFeature({ apiClient }) {
 
                 try {
                     for (const key of keys) {
-                        const draft = this.settingsBuiltinVisibilityDraft[key];
-                        if (!draft) continue;
+                        const draft = this.settingsBuiltinDraft[key];
+                        if (!draft || !this.isBuiltinKeyDirty(key)) continue;
 
                         const payload = {
                             visible: Boolean(draft.visible),
+                            name: String(draft.name ?? '').trim(),
+                            filter: String(draft.filter ?? '').trim(),
                         };
 
                         const result = await apiClient.updateBuiltinFilter(key, payload);
                         if (!result?.success) {
-                            throw new Error(result?.error || `Failed to save built-in filter visibility: ${key}`);
+                            throw new Error(result?.error || `Failed to save built-in filter: ${key}`);
                         }
                     }
 
@@ -135,21 +147,23 @@ export function createFiltersFeature({ apiClient }) {
 
             toggleBuiltinVisibility(key) {
                 const k = String(key || '').trim();
-                if (!k || !this.settingsBuiltinVisibilityDraft[k]) return;
-                this.settingsBuiltinVisibilityDraft[k].visible = !this.settingsBuiltinVisibilityDraft[k].visible;
+                if (!k || !this.settingsBuiltinDraft[k]) return;
+                this.settingsBuiltinDraft[k].visible = !this.settingsBuiltinDraft[k].visible;
             },
 
             resetBuiltinSettingsDraft() {
                 const keys = BUILTIN_KEYS;
-                const next = { ...this.settingsBuiltinVisibilityDraft };
+                const next = { ...this.settingsBuiltinDraft };
                 for (const key of keys) {
                     const current = this.builtinFilters[key];
                     if (!current) continue;
                     next[key] = {
                         visible: current.visible,
+                        name: current.name,
+                        filter: current.filter,
                     };
                 }
-                this.settingsBuiltinVisibilityDraft = next;
+                this.settingsBuiltinDraft = next;
             },
 
             openAddFilter() {
