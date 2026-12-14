@@ -37,6 +37,34 @@ describe('Task list: loading, sorting, rendering, search, grouping and view sele
         expect(document.querySelector('.task-card[data-task-uuid="uuid-1"]')).not.toBe(null);
     });
 
+    test('search results of any status open the edit modal (no Delete for deleted tasks)', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push(
+            { uuid: 'uuid-1', description: 'Laundry done', status: 'completed' },
+            { uuid: 'uuid-2', description: 'Laundry dropped', status: 'deleted' },
+        );
+
+        const { vm } = mountWithBackend(backend);
+        await settle(vm);
+        vm.selectedView = { type: 'search' };
+        vm.lastSearch.term = 'Laundry';
+        vm.lastSearch.pendingOnly = false;
+        await vm.refreshCurrentPanel();
+        await settle(vm);
+
+        document.querySelector('.task-card[data-task-uuid="uuid-1"][role="button"]').click();
+        await settle(vm);
+        expect(vm.modal.open && vm.modal.type === 'edit' && vm.modal.taskId).toBe('uuid-1');
+        expect(document.querySelector('.modal-task-actions .btn.danger')).not.toBe(null);
+
+        vm.closeModal();
+        await settle(vm);
+        document.querySelector('.task-card[data-task-uuid="uuid-2"]').click();
+        await settle(vm);
+        expect(vm.modal.taskId).toBe('uuid-2');
+        expect(document.querySelector('.modal-task-actions .btn.danger')).toBe(null);
+    });
+
     test('treats last token as report and appends to export', async () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Urgent report', status: 'pending', urgency: 2, tags: ['urgent'] });

@@ -1552,6 +1552,7 @@
                     <button
                         class="btn danger"
                         type="button"
+                        v-if="modal.editTaskData?.status !== 'deleted'"
                         @click="deleteTask(modal.taskId)"
                         :disabled="busyTaskUuids[modal.taskId]"
                     >

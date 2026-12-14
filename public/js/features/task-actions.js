@@ -12,15 +12,16 @@ export function createTaskActionsFeature({ commandService }) {
         methods: {
             isPendingTask,
 
-            // Task cards act as buttons: toggle selection in multi-select mode, else open the editor.
+            // Task cards act as buttons: toggle selection in multi-select mode, else open the editor
+            // (any status, so completed or deleted search results can be viewed and changed too).
             isTaskCardInteractive(task) {
-                return this.multiSelectMode || isPendingTask(task);
+                return Boolean(task?.uuid);
             },
 
             activateTaskCard(task) {
-                if (this.multiSelectMode) return this.toggleTaskSelection(task?.uuid);
-                if (isPendingTask(task)) return this.editTask(task.uuid);
-                return null;
+                if (!task?.uuid) return null;
+                if (this.multiSelectMode) return this.toggleTaskSelection(task.uuid);
+                return this.editTask(task.uuid);
             },
 
             taskCardLabel(task) {
