@@ -563,13 +563,13 @@ describe('Task list: loading, sorting, rendering, search, grouping and view sele
         expect(rows()).toEqual(['Home:2', 'Garden:1', 'Work:1']);
 
         // Collapsing the section is remembered; hiding it in settings removes it.
-        document.querySelector('.nav-section-toggle').click();
+        document.querySelector('.nav-section-toggle[aria-controls="project-tree"]').click();
         await settle(vm);
         expect(document.querySelector('#project-tree')).toBeNull();
         expect(JSON.parse(window.localStorage.getItem('taskwarrior-web.projects')).open).toBe(false);
         vm.applyAppSettings({ ...backend.state.settings, nav_projects: false });
         await settle(vm);
-        expect(document.querySelector('.nav-section-toggle')).toBeNull();
+        expect(document.querySelector('.nav-section-toggle[aria-controls="project-tree"]')).toBeNull();
         expect(vm.selectedView.type).toBe('builtin');
     });
 

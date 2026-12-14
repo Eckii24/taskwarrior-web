@@ -1,6 +1,16 @@
 // Built-in and custom filters: CRUD, visibility and drag/keyboard reordering.
 
 const BUILTIN_KEYS = ['today', 'inbox', 'next', 'all'];
+const SECTION_STORAGE_KEY = 'taskwarrior-web.filters';
+
+// Whether the sidebar Filters section is expanded (kept in localStorage, like Projects).
+function readSectionOpen() {
+    try {
+        return JSON.parse(window.localStorage?.getItem(SECTION_STORAGE_KEY) || '{}').open !== false;
+    } catch {
+        return true;
+    }
+}
 
 export function createFiltersFeature({ apiClient }) {
     return {
@@ -19,6 +29,7 @@ export function createFiltersFeature({ apiClient }) {
                     all: { visible: true },
                 },
                 filters: [],
+                filtersSectionOpen: readSectionOpen(),
                 draggedFilterId: null,
                 insertionTarget: null,
                 emojiPicker: {
@@ -110,6 +121,15 @@ export function createFiltersFeature({ apiClient }) {
                     // Earlier keys may have been saved: resync state and draft with the server.
                     await this.refreshBuiltinFilters();
                     return false;
+                }
+            },
+
+            toggleFiltersSection() {
+                this.filtersSectionOpen = !this.filtersSectionOpen;
+                try {
+                    window.localStorage?.setItem(SECTION_STORAGE_KEY, JSON.stringify({ open: this.filtersSectionOpen }));
+                } catch {
+                    // ignore (private mode, quota)
                 }
             },
 

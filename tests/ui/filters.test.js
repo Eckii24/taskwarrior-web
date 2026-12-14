@@ -240,6 +240,23 @@ describe('Custom and built-in filters', () => {
         expect(vm.tasks.map((t) => t.uuid)).toEqual(['uuid-1']);
     });
 
+    test('filters section collapses like projects and remembers it', async () => {
+        const backend = createMockBackend();
+        backend.state.filters.push({ id: 10, name: 'Home', filter: 'project:Home', order: 0 });
+
+        const { vm } = mountWithBackend(backend);
+        await settle(vm);
+        const toggle = () => document.querySelector('.nav-section-toggle[aria-controls="filter-list"]');
+        expect(toggle().getAttribute('aria-expanded')).toBe('true');
+        expect(document.querySelector('#filter-list .filter-item').textContent).toContain('Home');
+
+        toggle().click();
+        await settle(vm);
+        expect(document.querySelector('#filter-list')).toBeNull();
+        expect(toggle().getAttribute('aria-expanded')).toBe('false');
+        expect(JSON.parse(window.localStorage.getItem('taskwarrior-web.filters')).open).toBe(false);
+    });
+
     test('error paths: checkbox rollback + filter reorder refresh', async () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Hello', status: 'pending', urgency: 1.5 });

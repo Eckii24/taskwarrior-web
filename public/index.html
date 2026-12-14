@@ -201,99 +201,110 @@
                 </button>
 
                 <div class="nav-section">
-                    <div class="nav-section-title">Filters</div>
-
-                    <div
-                        class="filters"
-                        :class="{ reordering: draggedFilterId !== null }"
-                        @dragover.prevent
-                        @drop.prevent="onFiltersDrop"
-                        @dragleave="onFiltersDragLeave"
+                    <button
+                        type="button"
+                        class="nav-section-title nav-section-toggle"
+                        :aria-expanded="filtersSectionOpen"
+                        aria-controls="filter-list"
+                        @click="toggleFiltersSection"
                     >
+                        <span>Filters</span>
+                        <svg class="project-chevron" :class="{ open: filtersSectionOpen }" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 6l6 6-6 6-1.4-1.4 4.6-4.6-4.6-4.6z"/></svg>
+                    </button>
+
+                    <div v-if="filtersSectionOpen" id="filter-list">
                         <div
-                            class="filter-drop-zone start"
-                            :class="{ active: insertionTarget && insertionTarget.type === 'start' }"
-                            @dragover.prevent="onFilterDragOver(null, 'start', $event)"
-                            @drop.prevent.stop="onFiltersDrop($event, 'start')"
-                        ></div>
-                        <div
-                            class="filter-entry"
-                            v-for="filter in filters"
-                            :key="filter.id"
+                            class="filters"
+                            :class="{ reordering: draggedFilterId !== null }"
+                            @dragover.prevent
+                            @drop.prevent="onFiltersDrop"
+                            @dragleave="onFiltersDragLeave"
                         >
                             <div
-                                class="filter-row"
-                                :class="{
-                                    dragging: draggedFilterId === filter.id,
-                                    'drop-before': insertionTarget && insertionTarget.type === 'before' && insertionTarget.id === filter.id,
-                                    'drop-after': insertionTarget && insertionTarget.type === 'after' && insertionTarget.id === filter.id,
-                                }"
-                                @dragenter.prevent="onFilterDragOver(filter, 'before', $event)"
-                                @dragover.prevent="onFilterDragOver(filter, 'before', $event)"
-                                @drop.prevent.stop="onFilterDrop(filter, $event)"
+                                class="filter-drop-zone start"
+                                :class="{ active: insertionTarget && insertionTarget.type === 'start' }"
+                                @dragover.prevent="onFilterDragOver(null, 'start', $event)"
+                                @drop.prevent.stop="onFiltersDrop($event, 'start')"
+                            ></div>
+                            <div
+                                class="filter-entry"
+                                v-for="filter in filters"
+                                :key="filter.id"
                             >
-                                <span
-                                    class="drag-handle"
-                                    role="button"
-                                    tabindex="0"
-                                    :aria-label="`Drag ${filter.name} to reorder`"
-                                    aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-                                    title="Drag or press Alt+Up/Down to reorder"
-                                    draggable="true"
-                                    @click.stop
-                                    @keydown.alt.up.prevent="moveFilter(filter, -1, $event)"
-                                    @keydown.alt.down.prevent="moveFilter(filter, 1, $event)"
-                                    @dragstart="onFilterDragStart(filter, $event)"
-                                    @dragend="onFilterDragEnd"
+                                <div
+                                    class="filter-row"
+                                    :class="{
+                                        dragging: draggedFilterId === filter.id,
+                                        'drop-before': insertionTarget && insertionTarget.type === 'before' && insertionTarget.id === filter.id,
+                                        'drop-after': insertionTarget && insertionTarget.type === 'after' && insertionTarget.id === filter.id,
+                                    }"
+                                    @dragenter.prevent="onFilterDragOver(filter, 'before', $event)"
+                                    @dragover.prevent="onFilterDragOver(filter, 'before', $event)"
+                                    @drop.prevent.stop="onFilterDrop(filter, $event)"
                                 >
-                                    <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                        <path fill="currentColor" d="M4 10h16v2H4v-2zm0 4h16v2H4v-2z"/>
-                                    </svg>
-                                </span>
-                                <button
-                                    class="nav-item filter-item"
-                                    :class="{ active: isViewActive({ type: 'filter', id: filter.id }) }"
-                                    type="button"
-                                    @click="selectCustomFilter(filter)"
-                                >
-                                    <span class="nav-icon">
-                                        <span v-if="filter.icon" class="emoji-icon" aria-hidden="true">{{ filter.icon }}</span>
-                                        <svg v-else class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                            <path fill="currentColor" d="M10 18h4v-2h-4v2zm-7-14v2h18V4H3zm3 7h12V9H6v2z"/>
-                                        </svg>
-                                    </span>
-                                    <span class="nav-label">{{ filter.name }}</span>
-                                </button>
-                                <div class="filter-actions">
-                                    <button
-                                        class="icon-btn small"
-                                        type="button"
-                                        aria-label="Edit filter"
-                                        @click.stop="openEditFilter(filter)"
+                                    <span
+                                        class="drag-handle"
+                                        role="button"
+                                        tabindex="0"
+                                        :aria-label="`Drag ${filter.name} to reorder`"
+                                        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                                        title="Drag or press Alt+Up/Down to reorder"
+                                        draggable="true"
+                                        @click.stop
+                                        @keydown.alt.up.prevent="moveFilter(filter, -1, $event)"
+                                        @keydown.alt.down.prevent="moveFilter(filter, 1, $event)"
+                                        @dragstart="onFilterDragStart(filter, $event)"
+                                        @dragend="onFilterDragEnd"
                                     >
                                         <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                            <path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm2.92 2.83H5v-.92l9.06-9.06.92.92L5.92 20.08zM20.71 7.04a1.003 1.003 0 0 0 0-1.42L18.37 3.29a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.83z"/>
+                                            <path fill="currentColor" d="M4 10h16v2H4v-2zm0 4h16v2H4v-2z"/>
                                         </svg>
+                                    </span>
+                                    <button
+                                        class="nav-item filter-item"
+                                        :class="{ active: isViewActive({ type: 'filter', id: filter.id }) }"
+                                        type="button"
+                                        @click="selectCustomFilter(filter)"
+                                    >
+                                        <span class="nav-icon">
+                                            <span v-if="filter.icon" class="emoji-icon" aria-hidden="true">{{ filter.icon }}</span>
+                                            <svg v-else class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                                <path fill="currentColor" d="M10 18h4v-2h-4v2zm-7-14v2h18V4H3zm3 7h12V9H6v2z"/>
+                                            </svg>
+                                        </span>
+                                        <span class="nav-label">{{ filter.name }}</span>
                                     </button>
+                                    <div class="filter-actions">
+                                        <button
+                                            class="icon-btn small"
+                                            type="button"
+                                            aria-label="Edit filter"
+                                            @click.stop="openEditFilter(filter)"
+                                        >
+                                            <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                                <path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm2.92 2.83H5v-.92l9.06-9.06.92.92L5.92 20.08zM20.71 7.04a1.003 1.003 0 0 0 0-1.42L18.37 3.29a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.83z"/>
+                                            </svg>
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
+                            <div
+                                class="filter-drop-zone end"
+                                :class="{ active: insertionTarget && insertionTarget.type === 'end' }"
+                                @dragover.prevent="onFilterDragOver(null, 'end', $event)"
+                                @drop.prevent.stop="onFiltersDrop($event, 'end')"
+                            ></div>
                         </div>
-                        <div
-                            class="filter-drop-zone end"
-                            :class="{ active: insertionTarget && insertionTarget.type === 'end' }"
-                            @dragover.prevent="onFilterDragOver(null, 'end', $event)"
-                            @drop.prevent.stop="onFiltersDrop($event, 'end')"
-                        ></div>
-                    </div>
 
-                    <button class="nav-item add-filter" type="button" @click="openAddFilter">
-                        <span class="nav-icon">
-                            <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                <path fill="currentColor" d="M19 13H13v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
-                            </svg>
-                        </span>
-                        <span class="nav-label">Add filter</span>
-                    </button>
+                        <button class="nav-item add-filter" type="button" @click="openAddFilter">
+                            <span class="nav-icon">
+                                <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path fill="currentColor" d="M19 13H13v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+                                </svg>
+                            </span>
+                            <span class="nav-label">Add filter</span>
+                        </button>
+                    </div>
                 </div>
 
                 <div v-if="settingsAppLoaded.nav_projects" class="nav-section">
