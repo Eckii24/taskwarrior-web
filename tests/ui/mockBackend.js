@@ -265,6 +265,9 @@ function createMockBackend() {
             planner_start: 'today',
             planner_capacity: 0,
             completed_days: 30,
+            plan_evening_time: '17:00',
+            plan_week_day: 'sunday',
+            plan_week_done: '',
             nav_planner: true,
             nav_completed: true,
             nav_projects: true,
@@ -307,6 +310,11 @@ function createMockBackend() {
 
         if (pathname === '/api/settings' && method === 'PUT') {
             const body = init.body ? JSON.parse(String(init.body)) : {};
+            // Partial update (like the real backend) for the planning flow state.
+            if (body.reschedule_field === undefined && typeof body.plan_week_done === 'string') {
+                state.settings.plan_week_done = body.plan_week_done;
+                return jsonResponse({ success: true, settings: { ...state.settings } });
+            }
             if (typeof body.reschedule_field !== 'string' || !String(body.reschedule_field).trim()) {
                 return jsonResponse({ success: false, error: 'reschedule_field must include at least one value' }, { status: 400 });
             }
@@ -338,6 +346,9 @@ function createMockBackend() {
             state.settings.planner_days = plannerDays;
             if (['monday', 'today'].includes(body.planner_start)) state.settings.planner_start = body.planner_start;
             if ([0, 3, 4, 5, 6, 8, 10].includes(Number(body.planner_capacity))) state.settings.planner_capacity = Number(body.planner_capacity);
+            if (/^\d{2}:\d{2}$/.test(String(body.plan_evening_time || ''))) state.settings.plan_evening_time = body.plan_evening_time;
+            if (typeof body.plan_week_day === 'string' && body.plan_week_day) state.settings.plan_week_day = body.plan_week_day;
+            if (typeof body.plan_week_done === 'string') state.settings.plan_week_done = body.plan_week_done;
             if (Array.isArray(body.reschedule_presets) && body.reschedule_presets.length === 3) {
                 state.settings.reschedule_presets = body.reschedule_presets.map(({ label, value }) => ({ label, value }));
             }

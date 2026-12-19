@@ -67,6 +67,26 @@ const presetList = {
     serialize: (value) => JSON.stringify(value),
 };
 
+// Local time 'HH:MM'.
+const clockTime = (fallback) => ({
+    default: () => fallback,
+    parse(raw) {
+        const value = String(raw ?? '').trim();
+        return /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? { value } : { error: 'must be a time like 17:00' };
+    },
+    serialize: (value) => value,
+});
+
+// ISO week key ('2026-W52') or empty.
+const isoWeek = {
+    default: () => '',
+    parse(raw) {
+        const value = String(raw ?? '').trim();
+        return /^(\d{4}-W\d{2})?$/.test(value) ? { value } : { error: 'must be an ISO week like 2026-W52' };
+    },
+    serialize: (value) => value,
+};
+
 const flag = (fallback) => ({
     default: () => fallback,
     parse(raw) {
@@ -89,6 +109,12 @@ const APP_SETTINGS = {
     // Tasks per day before a planner day counts as overloaded (0 = off).
     planner_capacity: choice([0, 3, 4, 5, 6, 8, 10], 0),
     completed_days: choice([7, 30, 90], 30),
+    // Planning flows (docs/planning-flows.md): "close the day" hint from this time,
+    // "plan the week" hint from this weekday until the week is planned.
+    plan_evening_time: clockTime('17:00'),
+    plan_week_day: choice(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'], 'sunday'),
+    // State, not a preference: the ISO week the weekly planning last finished for.
+    plan_week_done: isoWeek,
     nav_planner: flag(true),
     nav_completed: flag(true),
     nav_projects: flag(true),

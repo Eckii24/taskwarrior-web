@@ -329,6 +329,14 @@ describe('Backend API (Bun fetch)', () => {
         expect((await request(app).put('/api/settings').send({ reschedule_presets: [presets[0], presets[1], { label: '', value: 'eom' }] })).status).toBe(400);
         expect((await request(app).put('/api/settings').send({ reschedule_presets: [presets[0], presets[1], { label: 'x', value: 3 }] })).status).toBe(400);
         expect((await request(app).put('/api/settings').send({ reschedule_presets: 'nope' })).status).toBe(400);
+
+        // Planning flows.
+        expect(getDefault.body.settings).toMatchObject({ plan_evening_time: '17:00', plan_week_day: 'sunday', plan_week_done: '' });
+        expect((await request(app).put('/api/settings').send({ plan_evening_time: '18:30', plan_week_day: 'monday', plan_week_done: '2026-W52' })).body.settings)
+            .toMatchObject({ plan_evening_time: '18:30', plan_week_day: 'monday', plan_week_done: '2026-W52' });
+        expect((await request(app).put('/api/settings').send({ plan_evening_time: '25:00' })).status).toBe(400);
+        expect((await request(app).put('/api/settings').send({ plan_week_day: 'someday' })).status).toBe(400);
+        expect((await request(app).put('/api/settings').send({ plan_week_done: 'W52' })).status).toBe(400);
     });
 
     test('projects API counts pending tasks per project', async () => {
