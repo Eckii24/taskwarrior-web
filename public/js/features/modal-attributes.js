@@ -1,6 +1,7 @@
 // Attribute chips in the add/edit modal.
 
 import { EDIT_DATE_FIELDS, resolveAbbreviatedAttr } from '../lib/attributes.js';
+import { resolvePresetValue } from '../lib/reschedule-presets.js';
 import { replaceRange } from '../lib/task-args.js';
 
 const DATE_LABELS = { due: 'Due', scheduled: 'Scheduled', wait: 'Wait', until: 'Until' };
@@ -74,9 +75,24 @@ export function createModalAttributesFeature() {
             applyModalDatePreset(preset) {
                 const attribute = this.modal.activeAttributeDropdown;
                 if (!EDIT_DATE_FIELDS.includes(attribute)) return;
-                this.modal.attributeInputValue = String(preset || '');
+                this.modal.attributeInputValue = resolvePresetValue(preset, this.modalPresetBase(attribute));
                 this.commitAttributeInput();
                 this.restoreDateAttributeFocus(attribute);
+            },
+
+            // What `{field}` in a preset refers to for a modal date field:
+            // - several tasks: the field itself, resolved per task by Taskwarrior;
+            // - an unchanged stored date: the field itself (keeps the stored time);
+            // - something typed or picked before: that expression ("tomorrow+1d");
+            // - nothing yet: today.
+            modalPresetBase(attribute) {
+                if (this.modal.type === 'edit-multi') return this.rescheduleFieldName();
+                const typed = String(this.modal.attributeInputValue ?? '').trim();
+                const initial = this.modal.attributeInitial;
+                const current = initial?.attribute === attribute && typed === initial.display ? String(initial.raw || '').trim() : typed;
+                if (!current) return '';
+                if (this.modal.type === 'edit' && current === this.modal.originalDates?.[attribute]) return attribute;
+                return current;
             },
 
             // Calendar picks only fill the input; confirm with Enter or the Set button.

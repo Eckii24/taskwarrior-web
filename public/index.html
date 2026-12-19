@@ -422,6 +422,18 @@
                                 </label>
                             </div>
                         </div>
+                        <div class="settings-row settings-row-wide">
+                            <div class="settings-text">
+                                <div id="settings-presets-label" class="settings-label">Quick date buttons</div>
+                                <div class="settings-hint">The first three buttons of every date picker. Value is a Taskwarrior date like <code>today</code>, <code>sonw</code> or <code>fri</code>; <code>{field}</code> is the task's current date, so <code>{field}+1d</code> moves it a day later (from today if it has none).</div>
+                            </div>
+                            <div class="settings-presets" role="group" aria-labelledby="settings-presets-label">
+                                <div v-for="(preset, index) in settingsAppDraft.reschedule_presets" :key="index" class="settings-preset">
+                                    <input type="text" class="text-input compact" v-model="preset.label" maxlength="20" :aria-label="`Button ${index + 1} label`" placeholder="Label" autocomplete="off">
+                                    <input type="text" class="text-input compact" v-model="preset.value" maxlength="40" :aria-label="`Button ${index + 1} value`" placeholder="{field}+1d" autocomplete="off" spellcheck="false">
+                                </div>
+                            </div>
+                        </div>
                         <div class="settings-row">
                             <div class="settings-text">
                                 <label class="settings-label" for="settings-plan-by">Plan by</label>

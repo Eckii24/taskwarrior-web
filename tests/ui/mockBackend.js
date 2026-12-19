@@ -255,6 +255,11 @@ function createMockBackend() {
          reports: ['next', 'today', 'all'],
         settings: {
             reschedule_field: 'due',
+            reschedule_presets: [
+                { label: 'Today', value: 'today' },
+                { label: 'Tomorrow', value: 'tomorrow' },
+                { label: 'Next week', value: 'sonw' },
+            ],
             planner_date_field: 'due',
             planner_days: 5,
             planner_start: 'today',
@@ -333,6 +338,9 @@ function createMockBackend() {
             state.settings.planner_days = plannerDays;
             if (['monday', 'today'].includes(body.planner_start)) state.settings.planner_start = body.planner_start;
             if ([0, 3, 4, 5, 6, 8, 10].includes(Number(body.planner_capacity))) state.settings.planner_capacity = Number(body.planner_capacity);
+            if (Array.isArray(body.reschedule_presets) && body.reschedule_presets.length === 3) {
+                state.settings.reschedule_presets = body.reschedule_presets.map(({ label, value }) => ({ label, value }));
+            }
             for (const key of ['nav_planner', 'nav_completed', 'nav_projects']) {
                 if (typeof body[key] === 'boolean') state.settings[key] = body[key];
             }

@@ -304,6 +304,31 @@ describe('Backend API (Bun fetch)', () => {
         expect((await request(app).put('/api/settings').send({ planner_start: 'sunday' })).status).toBe(400);
         expect((await request(app).put('/api/settings').send({ planner_start: 'today', planner_capacity: 5 })).body.settings).toMatchObject({ planner_start: 'today', planner_capacity: 5 });
         expect((await request(app).get('/api/settings')).body.settings.nav_planner).toBe(false);
+
+        // Quick date buttons: three { label, value } with a space-free date expression.
+        expect(getDefault.body.settings.reschedule_presets).toEqual([
+            { label: 'Today', value: 'today' },
+            { label: 'Tomorrow', value: 'tomorrow' },
+            { label: 'Next week', value: 'sonw' },
+        ]);
+        const presets = [
+            { label: ' Today ', value: 'today' },
+            { label: '+1 day', value: '{field}+1d' },
+            { label: '+1 week', value: ' {field}+1w ' },
+        ];
+        const savedPresets = await request(app).put('/api/settings').send({ reschedule_presets: presets });
+        expect(savedPresets.status).toBe(200);
+        expect(savedPresets.body.settings.reschedule_presets).toEqual([
+            { label: 'Today', value: 'today' },
+            { label: '+1 day', value: '{field}+1d' },
+            { label: '+1 week', value: '{field}+1w' },
+        ]);
+        expect((await request(app).get('/api/settings')).body.settings.reschedule_presets[1].value).toBe('{field}+1d');
+        expect((await request(app).put('/api/settings').send({ reschedule_presets: presets.slice(0, 2) })).status).toBe(400);
+        expect((await request(app).put('/api/settings').send({ reschedule_presets: [presets[0], presets[1], { label: 'x', value: 'due:today rc.hooks=0' }] })).status).toBe(400);
+        expect((await request(app).put('/api/settings').send({ reschedule_presets: [presets[0], presets[1], { label: '', value: 'eom' }] })).status).toBe(400);
+        expect((await request(app).put('/api/settings').send({ reschedule_presets: [presets[0], presets[1], { label: 'x', value: 3 }] })).status).toBe(400);
+        expect((await request(app).put('/api/settings').send({ reschedule_presets: 'nope' })).status).toBe(400);
     });
 
     test('projects API counts pending tasks per project', async () => {

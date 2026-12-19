@@ -1,11 +1,13 @@
 // Settings page: app settings, raw taskrc editor and taskrc color rules.
 
 import * as TaskColors from '../lib/task-colors.js';
+import { copyPresets } from '../lib/reschedule-presets.js';
 
 // Defaults until the first GET /api/settings answers. The backend (app-settings.js)
 // validates, normalizes and always sends every key; only the defaults live here.
 const DEFAULT_APP_SETTINGS = {
     reschedule_field: ['due'],
+    reschedule_presets: copyPresets(),
     planner_date_field: 'scheduled',
     planner_days: 5,
     planner_start: 'monday',
@@ -23,7 +25,13 @@ function normalizeAppSettings(raw = {}) {
         ...DEFAULT_APP_SETTINGS,
         ...raw,
         reschedule_field: fields.length > 0 ? fields : DEFAULT_APP_SETTINGS.reschedule_field,
+        reschedule_presets: copyPresets(raw.reschedule_presets),
     };
+}
+
+// Draft and loaded settings must not share the nested preset objects.
+function copyAppSettings(settings) {
+    return { ...settings, reschedule_presets: copyPresets(settings?.reschedule_presets) };
 }
 
 export function createSettingsFeature({ apiClient, queryService }) {
@@ -41,7 +49,7 @@ export function createSettingsFeature({ apiClient, queryService }) {
                 taskrcLoaded: false,
                 taskrcLoading: false,
                 taskrcLoadPromise: null,
-                settingsAppDraft: { ...DEFAULT_APP_SETTINGS },
+                settingsAppDraft: copyAppSettings(DEFAULT_APP_SETTINGS),
                 settingsAppLoaded: { ...DEFAULT_APP_SETTINGS },
             };
         },
@@ -101,7 +109,7 @@ export function createSettingsFeature({ apiClient, queryService }) {
             applyAppSettings(settings) {
                 const previous = this.settingsAppLoaded;
                 this.settingsAppLoaded = normalizeAppSettings(settings);
-                this.settingsAppDraft = { ...this.settingsAppLoaded };
+                this.settingsAppDraft = copyAppSettings(this.settingsAppLoaded);
                 // A view hidden in settings (or with a changed range) needs the list to follow.
                 if (!this.ensureSelectedViewAvailable() && previous.completed_days !== this.settingsAppLoaded.completed_days
                     && this.selectedView.type === 'completed') {
@@ -122,7 +130,7 @@ export function createSettingsFeature({ apiClient, queryService }) {
             },
 
             resetAppSettingsDraft() {
-                this.settingsAppDraft = { ...this.settingsAppLoaded };
+                this.settingsAppDraft = copyAppSettings(this.settingsAppLoaded);
             },
 
             isAppSettingsDirty() {

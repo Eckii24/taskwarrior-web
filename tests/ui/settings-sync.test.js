@@ -228,6 +228,31 @@ describe('Settings page, taskrc editor and sync', () => {
         expect(saveBtn.disabled).toBe(true);
     });
 
+    test('quick date buttons are edited on the settings page', async () => {
+        const backend = createMockBackend();
+        const { vm } = mountWithBackend(backend);
+        vm.openSettings();
+        await settle(vm);
+
+        const value = document.querySelector('.settings-view input[aria-label="Button 2 value"]');
+        expect(value.value).toBe('tomorrow');
+        value.value = '{field}+1d';
+        value.dispatchEvent(new Event('input'));
+        const label = document.querySelector('.settings-view input[aria-label="Button 2 label"]');
+        label.value = '+1 day';
+        label.dispatchEvent(new Event('input'));
+        await settle(vm);
+        // The draft has its own copies: the loaded settings stay untouched until saved.
+        expect(vm.settingsAppLoaded.reschedule_presets[1]).toEqual({ label: 'Tomorrow', value: 'tomorrow' });
+        expect(vm.settingsDirty).toBe(true);
+
+        await vm.saveAppSettings();
+        await settle(vm);
+        expect(backend.state.settings.reschedule_presets[1]).toEqual({ label: '+1 day', value: '{field}+1d' });
+        expect(vm.settingsAppLoaded.reschedule_presets[1]).toEqual({ label: '+1 day', value: '{field}+1d' });
+        expect(vm.settingsDirty).toBe(false);
+    });
+
     test('settings page hides navigation entries and saves everything with one button', async () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);

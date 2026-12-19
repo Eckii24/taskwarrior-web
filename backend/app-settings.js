@@ -30,6 +30,43 @@ const choice = (allowed, fallback) => ({
     serialize: (value) => String(value),
 });
 
+// The three quick-pick buttons of the date toolbar: { label, value } where value is a
+// Taskwarrior date expression and `{field}` stands for the field being changed.
+const DEFAULT_RESCHEDULE_PRESETS = [
+    { label: 'Today', value: 'today' },
+    { label: 'Tomorrow', value: 'tomorrow' },
+    { label: 'Next week', value: 'sonw' },
+];
+
+const presetList = {
+    default: () => DEFAULT_RESCHEDULE_PRESETS.map((preset) => ({ ...preset })),
+    parse(raw) {
+        let list = raw;
+        if (typeof raw === 'string') {
+            try {
+                list = JSON.parse(raw);
+            } catch {
+                return { error: 'must be a JSON list' };
+            }
+        }
+        if (!Array.isArray(list) || list.length !== DEFAULT_RESCHEDULE_PRESETS.length) {
+            return { error: `must be a list of ${DEFAULT_RESCHEDULE_PRESETS.length} presets` };
+        }
+        const presets = [];
+        for (const entry of list) {
+            if (typeof entry?.label !== 'string' || typeof entry?.value !== 'string') return { error: 'needs a label and a value per preset' };
+            const label = entry.label.trim();
+            const value = entry.value.trim();
+            if (!label || label.length > 20) return { error: 'label must have 1 to 20 characters' };
+            // One Taskwarrior argument: a date expression has no spaces.
+            if (!/^\S{1,40}$/.test(value)) return { error: 'value must have 1 to 40 characters and no spaces' };
+            presets.push({ label, value });
+        }
+        return { value: presets };
+    },
+    serialize: (value) => JSON.stringify(value),
+};
+
 const flag = (fallback) => ({
     default: () => fallback,
     parse(raw) {
@@ -43,6 +80,7 @@ const flag = (fallback) => ({
 
 const APP_SETTINGS = {
     reschedule_field: dateFieldList,
+    reschedule_presets: presetList,
     // Planning means "when will I do it" (scheduled); due stays the deadline.
     planner_date_field: choice(DATE_FIELDS, 'scheduled'),
     planner_days: choice([5, 7], 5),

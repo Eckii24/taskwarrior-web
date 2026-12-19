@@ -568,6 +568,47 @@ describe('Task actions: complete, delete, undo, reschedule, multi-select and bul
         expect(vm.toast.type).toBe('success');
     });
 
+    test('configured quick date buttons move dates relative to each task', async () => {
+        const backend = createMockBackend();
+        backend.state.settings.reschedule_presets = [
+            { label: 'Today', value: 'today' },
+            { label: '+1 day', value: '{field}+1d' },
+            { label: '+1 week', value: '{field}+1w' },
+        ];
+        backend.state.tasks.push(
+            { uuid: 'dated', description: 'Dated', status: 'pending', urgency: 2, due: '20261224T230000Z' },
+            { uuid: 'undated', description: 'Undated', status: 'pending', urgency: 1 },
+        );
+        const { vm } = mountWithBackend(backend);
+        await settle(vm);
+
+        vm.toggleReschedule('dated');
+        await settle(vm);
+        const popover = document.querySelector('.reschedule-pop');
+        expect(Array.from(popover.querySelectorAll('.reschedule-toolbar [aria-label]')).map((control) => control.getAttribute('aria-label')))
+            .toEqual(['Today', '+1 day ({field}+1d)', '+1 week ({field}+1w)', 'Calendar', 'Clear']);
+        expect(popover.querySelector('[aria-label="+1 day ({field}+1d)"]').textContent.trim()).toBe('+1 day');
+        popover.querySelector('[aria-label="+1 day ({field}+1d)"]').click();
+        await settle(vm);
+        expect(backend.state.tasks.find((t) => t.uuid === 'dated').due).toBe('due+1d');
+
+        await vm.applyReschedulePreset('undated', '{field}+1d');
+        await settle(vm);
+        expect(backend.state.tasks.find((t) => t.uuid === 'undated').due).toBe('today+1d');
+
+        // Bulk: each task follows its own date.
+        backend.state.tasks.find((t) => t.uuid === 'dated').due = '20261224T230000Z';
+        delete backend.state.tasks.find((t) => t.uuid === 'undated').due;
+        await vm.refreshCurrentPanel();
+        await settle(vm);
+        vm.selectedTaskUuids = new Set(['dated', 'undated']);
+        vm.rescheduleManyTasks();
+        await vm.applyMultiReschedulePreset('{field}+1w');
+        await settle(vm);
+        expect(backend.state.tasks.find((t) => t.uuid === 'dated').due).toBe('due+1w');
+        expect(backend.state.tasks.find((t) => t.uuid === 'undated').due).toBe('today+1w');
+    });
+
     test('reschedule custom date and other presets', async () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Due', status: 'pending', urgency: 1.5, due: 'today' });

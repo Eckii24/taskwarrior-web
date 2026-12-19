@@ -2,6 +2,7 @@
 
 import { localDateKey, pad2 } from '../lib/dates.js';
 import { sanitizeTaskCommandArg } from '../lib/task-args.js';
+import { presetModifications } from '../lib/reschedule-presets.js';
 import { isPendingTask } from '../lib/task-status.js';
 
 function todayKey() {
@@ -115,14 +116,7 @@ export function createMultiSelectFeature({ commandService }) {
                 const uuids = Array.from(this.selectedTaskUuids);
                 if (uuids.length === 0) return;
 
-                const key = String(preset || '').trim();
-                let value = '';
-                if (key === 'today') value = 'today';
-                else if (key === 'tomorrow') value = 'tomorrow';
-                else if (key === 'sonw') value = 'sonw';
-                else return;
-
-                await this.rescheduleMultipleTasks(uuids, value);
+                await this.rescheduleMultipleTasks(uuids, preset);
             },
 
             async applyMultiRescheduleCustom() {
@@ -159,11 +153,12 @@ export function createMultiSelectFeature({ commandService }) {
 
                 const fieldsRaw = Array.isArray(this.reschedule?.fields) ? this.reschedule.fields : [];
                 const fields = fieldsRaw.map((f) => String(f).trim()).filter(Boolean);
-                const modifications = fields.length > 0
-                    ? fields.map((f) => `${f}:${value}`)
-                    : [`due:${value}`];
+                const targetFields = fields.length > 0 ? fields : ['due'];
+                const tasks = Array.isArray(this.tasks) ? this.tasks : [];
+                // Tasks are modified one by one, so `{field}` can follow each task's own dates.
+                const modificationsFor = (uuid) => presetModifications(value, targetFields, tasks.find((task) => task?.uuid === uuid));
 
-                const { successCount, firstError } = await this.modifyTasksIndividually(uuids, modifications);
+                const { successCount, firstError } = await this.modifyTasksIndividually(uuids, modificationsFor);
 
                 this.showBulkResultToast(`Rescheduled ${successCount}/${uuids.length} tasks`, successCount, uuids.length, firstError);
                 // The overdue shortcut entered multi-select for this one action; leave it again.
@@ -172,11 +167,13 @@ export function createMultiSelectFeature({ commandService }) {
                 await this.refreshCurrentPanel();
             },
 
+            // `modifications`: one list for all tasks, or a function uuid -> list.
             async modifyTasksIndividually(uuids, modifications) {
                 let successCount = 0;
                 let firstError = '';
                 for (const uuid of uuids) {
-                    const result = await commandService.modifyTask(uuid, ...modifications);
+                    const args = typeof modifications === 'function' ? modifications(uuid) : modifications;
+                    const result = await commandService.modifyTask(uuid, ...args);
                     if (result?.success) successCount++;
                     else if (!firstError) firstError = String(result?.error || 'Unknown error').trim();
                 }

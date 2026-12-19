@@ -524,6 +524,47 @@ describe('Add/edit modal: attributes, dates, recurrence, relations, annotations,
         expect(updated.due).toBeUndefined();
     });
 
+    test('relative quick date buttons in the modal count from the current value', async () => {
+        const backend = createMockBackend();
+        backend.state.settings.reschedule_presets = [
+            { label: 'Today', value: 'today' },
+            { label: 'Tomorrow', value: 'tomorrow' },
+            { label: '+1 day', value: '{field}+1d' },
+        ];
+        backend.state.tasks.push({ uuid: 'uuid-1', description: 'Stored', status: 'pending', urgency: 1, due: '20261224T230000Z' });
+        const { vm } = mountWithBackend(backend);
+        await settle(vm);
+
+        const chip = (field) => document.querySelector(`[data-date-field="${field}"]`);
+        const plusDay = () => document.querySelector('.modal-form .attribute-dropdown [aria-label="+1 day ({field}+1d)"]');
+
+        // Add dialog: no date yet counts from today, a picked one from that pick.
+        vm.openAddTask();
+        await settle(vm);
+        chip('due').click();
+        await settle(vm);
+        plusDay().click();
+        await settle(vm);
+        expect(vm.modal.due).toBe('today+1d');
+        vm.modal.due = 'tomorrow';
+        chip('due').click();
+        await settle(vm);
+        plusDay().click();
+        await settle(vm);
+        expect(vm.modal.due).toBe('tomorrow+1d');
+        vm.closeModal();
+        await settle(vm);
+
+        // Edit dialog: an unchanged stored date is referenced by its field.
+        await vm.editTask('uuid-1');
+        await settle(vm);
+        chip('due').click();
+        await settle(vm);
+        plusDay().click();
+        await settle(vm);
+        expect(vm.modal.due).toBe('due+1d');
+    });
+
     test('modal date dropdown offers the same quick picks as the list reschedule popover', async () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);

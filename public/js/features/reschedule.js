@@ -1,5 +1,7 @@
 // Per-task reschedule popover (presets, custom date, field picker).
 
+import { presetModifications } from '../lib/reschedule-presets.js';
+
 export function createRescheduleFeature({ commandService }) {
     return {
         data() {
@@ -138,9 +140,9 @@ export function createRescheduleFeature({ commandService }) {
 
                 const fieldsRaw = Array.isArray(this.reschedule?.fields) ? this.reschedule.fields : [];
                 const fields = fieldsRaw.map((f) => String(f).trim()).filter(Boolean);
-                const modifications = fields.length > 0
-                    ? fields.map((f) => `${f}:${value}`)
-                    : [`due:${value}`];
+                // `{field}` in a preset refers to each field's current value of this task.
+                const task = (Array.isArray(this.tasks) ? this.tasks : []).find((candidate) => candidate?.uuid === uuid);
+                const modifications = presetModifications(value, fields.length > 0 ? fields : ['due'], task);
 
                 // Close right away; the list shows the new date after the refresh.
                 this.closeReschedule();
@@ -175,11 +177,8 @@ export function createRescheduleFeature({ commandService }) {
                     return await this.applyMultiReschedulePreset(preset);
                 }
 
-                const key = String(preset || '').trim();
-
-                if (key === 'today') return await this.rescheduleTask(taskUuid, 'today');
-                if (key === 'tomorrow') return await this.rescheduleTask(taskUuid, 'tomorrow');
-                if (key === 'sonw') return await this.rescheduleTask(taskUuid, 'sonw');
+                // The preset's value from the settings (a date expression, maybe with `{field}`).
+                return await this.rescheduleTask(taskUuid, preset);
             },
 
             async applyRescheduleCustom(taskUuid) {

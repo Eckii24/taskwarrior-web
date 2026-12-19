@@ -147,6 +147,20 @@ Click the "Edit" button on any task and use CLI syntax:
 - `-shopping` - Remove tag
 - `New description text` - Change description
 
+### Quick date buttons
+
+Every date picker starts with three quick buttons (default: Today, Tomorrow,
+Next week). Set their label and value under Settings → Dates. The value is a
+Taskwarrior date expression; `{field}` stands for the task's current date of the
+field being changed:
+
+- `fri`, `eom`, `today+3d` - absolute dates
+- `{field}+1d`, `{field}+1w` - move the current date one day / week later
+  (`due:due+1d`); a task without that date counts from today
+
+Buttons with the values `today`, `tomorrow` and `sonw` keep their icons, others
+show their label.
+
 ### Undo
 
 After a change that runs a single Taskwarrior command (done, mark pending,

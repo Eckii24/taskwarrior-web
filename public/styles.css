@@ -520,7 +520,18 @@ a:hover {
     font-weight: 800;
 }
 
-.settings-section > .settings-hint {
+.settings-section > .settings-presets {
+    display: grid;
+    gap: 8px;
+}
+
+.settings-preset {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+}
+
+.settings-hint {
     margin: -4px 0 12px;
 }
 
@@ -1044,6 +1055,25 @@ a:hover {
  .schedule-btn .svg-icon {
      width: 22px;
      height: 22px;
+ }
+
+ .schedule-btn > span {
+     display: inline-flex;
+     min-width: 0;
+ }
+
+ /* Custom presets without a known icon show their label. */
+ .schedule-btn-label {
+     font-size: 0.8rem;
+     font-weight: 600;
+     white-space: nowrap;
+     overflow: hidden;
+     text-overflow: ellipsis;
+     padding: 0 4px;
+ }
+
+ .schedule-text-btn {
+     min-width: 0;
  }
 
  .schedule-icon {
