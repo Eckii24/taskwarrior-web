@@ -1,6 +1,6 @@
 # Planungs-Abläufe: Tag abschließen, Tagescheck, Woche planen
 
-Stand: 2026-12-19, Ergebnis der Grilling-Session. Noch nicht umgesetzt.
+Stand: 2026-12-19, Ergebnis der Grilling-Session. Umgesetzt in der Web-App.
 
 ## Begriffe (alles nativ in Taskwarrior)
 
@@ -70,12 +70,13 @@ Dazu kommen Buttons für alle drei Abläufe im Planner-Header.
 - `plan_evening_time` (Standard `17:00`) und `plan_week_day` (Standard `sunday`)
 - serverseitiger Zustand `plan_week_done` mit dem ISO-Wochenschlüssel der zuletzt geplanten Woche
 
-## Technik (Vorschlag)
+## Technik
 
-- `public/js/lib/planning-flows.js`: reine Funktionen, die aus den geladenen Tasks die Schritte und die Zustände „Tag geplant“ und „Hinweis“ ableiten. Sie werden mit Tests abgedeckt.
-- `public/js/features/planning-flows.js` plus ein Komponente für die Flow-Karte und ein neuer View-Typ `flow`.
-- Es gibt eine einzige Abfrage `( +PENDING or +WAITING )` plus `status:completed end:today` für „Erledigt heute“. Die Einteilung in Schritte passiert im Client.
-- Umplanen, Fertig, Löschen und Undo laufen über die vorhandenen Command-Services.
+- `public/js/lib/planning-flows.js`: reine Regeln (Top 3, Verstöße, Tag geplant, Schritte, Hinweis, ISO-Wochen), getestet in `tests/ui/planning-flows-lib.test.js`.
+- `public/js/features/planning-flows.js` + `<planning-flow-card>`: Vollbild-Ansicht (Overlay über der App, unter Dialogen), Banner, Buttons im Planner-Header. UI-Tests in `tests/ui/planning-flows.test.js`.
+- Daten: `status:pending`, `+WAITING` und `status:completed end.after:today`, neu geladen nach jeder Änderung (`refreshCurrentPanel`).
+- Änderungen laufen als einzelne `task <uuid> mod …` mit `rc.recurrence.confirmation=no` (nur diese Instanz) und lassen sich per Undo-Toast zurücknehmen.
+- „Später“ im Banner gilt für den Tag und wird im Browser gemerkt (localStorage).
 
 ## Bewusst nicht enthalten
 

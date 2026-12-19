@@ -13,9 +13,11 @@ describe('UI test helpers', () => {
         expect(vm.tasks).toHaveLength(1);
         expect(backend.state.inflight).toBe(0);
 
-        let release;
+        // A refresh runs several task queries (list and planning hint): hold them all.
+        const held = [];
+        const release = () => held.splice(0).forEach((resolve) => resolve());
         backend.state.beforeFetch = async ({ pathname }) => {
-            if (pathname === '/api/task') await new Promise((resolve) => { release = resolve; });
+            if (pathname === '/api/task') await new Promise((resolve) => { held.push(resolve); });
             return null;
         };
         const loading = vm.refreshCurrentPanel();

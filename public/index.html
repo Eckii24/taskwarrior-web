@@ -367,6 +367,13 @@
                 <div class="pull-refresh-spinner"></div>
             </div>
             <section class="main-content" :class="{ 'pull-refresh-snapping': pullRefreshSnapping }" :style="pullRefreshContentStyle">
+                <div v-if="planningHintKind && !showTaskrc && !flow.open" class="planning-hint" role="status">
+                    <span class="planning-hint-text">{{ planningHintText(planningHintKind) }}</span>
+                    <span class="planning-hint-actions">
+                        <button class="btn small primary" type="button" @click="openPlanningFlow(planningHintKind)">{{ ({ week: 'Plan week', evening: 'Close day', day: 'Plan today' })[planningHintKind] }}</button>
+                        <button class="btn small" type="button" @click="dismissPlanningHint(planningHintKind)">Later</button>
+                    </span>
+                </div>
                 <div v-if="showTaskrc" class="settings-view">
                     <div class="tasks-heading">{{ currentTitle }}</div>
 
@@ -479,6 +486,26 @@
                         </div>
                     </section>
 
+                    <section class="settings-section" aria-labelledby="settings-planning-title">
+                        <h2 id="settings-planning-title" class="settings-section-title">Planning</h2>
+                        <div class="settings-row">
+                            <div class="settings-text">
+                                <label class="settings-label" for="settings-plan-evening">Close the day from</label>
+                                <div class="settings-hint">From this time a hint asks to close the day, until tomorrow has a Top 3.</div>
+                            </div>
+                            <input id="settings-plan-evening" type="time" class="text-input" v-model="settingsAppDraft.plan_evening_time" aria-label="Close the day from">
+                        </div>
+                        <div class="settings-row">
+                            <div class="settings-text">
+                                <label class="settings-label" for="settings-plan-week-day">Plan the week on</label>
+                                <div class="settings-hint">From this weekday a hint asks to plan the week until it is done (on Monday: the current week, otherwise the coming one).</div>
+                            </div>
+                            <select id="settings-plan-week-day" class="text-input" v-model="settingsAppDraft.plan_week_day" aria-label="Plan the week on">
+                                <option v-for="day in ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']" :key="day" :value="day">{{ day[0].toUpperCase() + day.slice(1) }}</option>
+                            </select>
+                        </div>
+                    </section>
+
                     <section class="settings-section" aria-labelledby="settings-completed-title">
                         <h2 id="settings-completed-title" class="settings-section-title">Completed</h2>
                         <div class="settings-row">
@@ -523,6 +550,11 @@
                                 <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 6l6 6-6 6-1.4-1.4 4.6-4.6-4.6-4.6z"/></svg>
                             </button>
                             <button v-if="planner.offset !== 0" class="btn small" type="button" @click="resetPlannerRange">Today</button>
+                        </div>
+                        <div v-if="!multiSelectMode" class="planner-flow-buttons" role="group" aria-label="Planning flows">
+                            <button class="control-btn" type="button" @click="openPlanningFlow('day')">Plan today</button>
+                            <button class="control-btn" type="button" @click="openPlanningFlow('evening')">Close day</button>
+                            <button class="control-btn" type="button" @click="openPlanningFlow('week')">Plan week</button>
                         </div>
                         <button v-if="overduePlannerTasks().length && !multiSelectMode" class="control-btn planner-carry-over" type="button" @click="carryOverOverdueTasks">
                             Move {{ overduePlannerTasks().length }} overdue to today
@@ -925,6 +957,104 @@
                 </div>
             </section>
         </main>
+
+        <!-- Planning flows (docs/planning-flows.md) -->
+        <section v-if="flow.open" class="flow-view" role="dialog" aria-modal="true" :aria-label="flowTitle()">
+            <header class="flow-header">
+                <div class="flow-heading">
+                    <div class="flow-title">{{ flowTitle() }}</div>
+                    <div class="flow-progress" aria-live="polite">Step {{ flow.stepIndex + 1 }} of {{ flow.steps.length }}</div>
+                </div>
+                <button class="icon-btn" type="button" aria-label="Close planning" title="Close" @click="closePlanningFlow">
+                    <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/></svg>
+                </button>
+            </header>
+            <div class="flow-steps" aria-hidden="true">
+                <span v-for="(step, index) in flow.steps" :key="step" class="flow-step-dot" :class="{ active: index === flow.stepIndex, past: index < flow.stepIndex }"></span>
+            </div>
+            <div class="flow-body">
+                <h2 class="flow-step-title">{{ flowStepTitle() }}</h2>
+                <p class="flow-step-hint">{{ flowStepHint() }}</p>
+
+                <template v-if="flowIsCardStep()">
+                    <template v-if="flowCurrentTask">
+                        <div class="flow-count" role="status">{{ flowStepTasks().length }} left</div>
+                        <planning-flow-card :key="flowCurrentTask.uuid" :task="flowCurrentTask"></planning-flow-card>
+                    </template>
+                    <div v-else class="flow-empty">All decided here.</div>
+                </template>
+
+                <template v-else-if="flowStep === 'done'">
+                    <ul class="flow-list">
+                        <li v-for="task in flowStepTasks()" :key="task.uuid" class="flow-row">
+                            <span v-if="flowTaskMeta(task).top" class="flow-badge flow-badge-top">Top 3</span>
+                            <span class="flow-row-text">{{ task.description }}</span>
+                        </li>
+                    </ul>
+                </template>
+
+                <template v-else-if="flowIsTopStep()">
+                    <div class="flow-count" role="status">{{ flowTopCount() }} / {{ flowTopLimit() }} picked</div>
+                    <ul v-if="flowStepTasks().length" class="flow-list">
+                        <li v-for="task in flowStepTasks()" :key="task.uuid" class="flow-row">
+                            <label class="flow-top-toggle">
+                                <input
+                                    type="checkbox"
+                                    :checked="flowTaskMeta(task).top"
+                                    :disabled="Boolean(busyTaskUuids[task.uuid]) || (!flowTaskMeta(task).top && flowTopCount() >= flowTopLimit())"
+                                    :aria-label="'Top 3: ' + task.description"
+                                    @change="flowToggleTop(task)"
+                                >
+                                <span class="flow-row-text" :class="{ 'flow-row-done': flowTaskMeta(task).done }">{{ task.description }}</span>
+                            </label>
+                            <span v-if="task.project" class="meta meta-project"><span class="meta-text">{{ task.project }}</span></span>
+                        </li>
+                    </ul>
+                    <div v-else class="flow-empty">Nothing planned for this day yet.</div>
+                    <div class="flow-backlog">
+                        <input type="search" class="text-input compact" v-model="flow.backlogQuery" placeholder="Plan more: search tasks" aria-label="Search tasks to plan" autocomplete="off">
+                        <ul class="flow-list">
+                            <li v-for="task in flowBacklogMatches()" :key="task.uuid" class="flow-row">
+                                <span class="flow-row-text">{{ task.description }}</span>
+                                <button class="btn small" type="button" :aria-label="'Plan ' + task.description" :disabled="Boolean(busyTaskUuids[task.uuid])" @click="flowPlanOnTopDay(task)">Plan</button>
+                            </li>
+                        </ul>
+                    </div>
+                </template>
+
+                <template v-else-if="flowStep === 'distribute'">
+                    <ul v-if="flowStepTasks().length" class="flow-list">
+                        <li v-for="task in flowStepTasks().slice(0, flow.distributeLimit)" :key="task.uuid" class="flow-row flow-distribute-row">
+                            <div class="flow-row-main">
+                                <span class="flow-row-text">{{ task.description }}</span>
+                                <span v-if="task.project" class="meta meta-project"><span class="meta-text">{{ task.project }}</span></span>
+                                <span v-if="flowTaskMeta(task).due" class="meta meta-deadline"><span class="meta-text">Due {{ flowTaskMeta(task).due }}</span></span>
+                            </div>
+                            <div class="flow-day-chips" role="group" :aria-label="'Plan ' + task.description">
+                                <button
+                                    v-for="day in flowWeekDays"
+                                    :key="day.day"
+                                    class="flow-day-chip"
+                                    :class="{ full: day.full }"
+                                    type="button"
+                                    :title="day.count + ' planned' + (day.full ? ' (limit reached)' : '')"
+                                    :disabled="Boolean(busyTaskUuids[task.uuid])"
+                                    @click="flowDistribute(task, day.day)"
+                                >{{ day.label }} <span class="flow-day-count">{{ day.count }}</span></button>
+                                <button class="flow-day-chip" type="button" :disabled="Boolean(busyTaskUuids[task.uuid])" @click="flowAct('someday', task)">Someday</button>
+                            </div>
+                        </li>
+                    </ul>
+                    <div v-else class="flow-empty">No unplanned tasks.</div>
+                    <button v-if="flowStepTasks().length > flow.distributeLimit" class="btn small" type="button" @click="flow.distributeLimit += 20">Show more</button>
+                </template>
+            </div>
+            <footer class="flow-footer">
+                <button class="btn" type="button" :disabled="flow.stepIndex === 0" @click="flowBack">Back</button>
+                <button v-if="!flowIsLastStep()" class="btn primary" type="button" @click="flowNext">Next</button>
+                <button v-else class="btn primary" type="button" @click="finishPlanningFlow">Finish</button>
+            </footer>
+        </section>
 
         <!-- Command modal (Add/Show/Execute/Search) -->
         <div class="modal-backdrop" v-if="modal.open" @click="tryCloseModal"></div>

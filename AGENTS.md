@@ -46,6 +46,11 @@ This file is guidance for agentic coding agents working in this repository.
   errors propagate to the router. Add the client method to `TaskApiClient`.
 - Single-task commands: use `runTaskCommand(uuid, { run, status, success, failure })`
   (busy state, optimistic status, toasts, refresh) instead of hand-rolled flows.
+- Planning flows (close the day, plan today, plan the week; `docs/planning-flows.md`):
+  rules in `js/lib/planning-flows.js`, the full-screen step view and hint banner in
+  `js/features/planning-flows.js` + `<planning-flow-card>`. They read
+  `status:pending`, `+WAITING` and today's completed tasks (`loadPlanningData`, also run
+  by `refreshCurrentPanel`). Top 3 = `+next` on the plan day, at most 3 per day.
 - List rendering: `<task-card>` (main list), `<planner-task-card>`, `<project-tree-node>`;
   components read shared state through `$root`.
 - After any change to tasks call `refreshCurrentPanel()`; it keeps the list in place
@@ -180,8 +185,9 @@ Frontend (`public/js/`):
 
 - UI tests:
   - jsdom is set up by the `tests/setup.js` preload; fetch is faked by `tests/ui/mockBackend.js`.
-  - One file per area (`views`, `planner`, `task-actions`, `task-modal`, `filters`,
-    `settings-sync`, `shell`, `taskrc-colors`, `query-and-lib`); pure helpers get their own file.
+  - One file per area (`views`, `planner`, `planning-flows`, `task-actions`, `task-modal`,
+    `filters`, `settings-sync`, `shell`, `taskrc-colors`, `query-and-lib`); pure helpers get
+    their own file.
   - Use `tests/ui/helpers.js`: `setupUiTest()` (fresh DOM/URL, fake timers, Berlin TZ,
     unmounts apps after each test), `mountWithBackend(backend)`, and `await settle(vm)`
     after every action: it waits until no mock request is in flight. Do not count ticks;

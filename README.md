@@ -161,6 +161,25 @@ field being changed:
 Buttons with the values `today`, `tomorrow` and `sonw` keep their icons, others
 show their label.
 
+### Planning flows
+
+Three guided flows help to plan with Taskwarrior's own data (details:
+`docs/planning-flows.md`):
+
+- **Close day** (evening): what got done, decide each task still open, pick
+  tomorrow's Top 3.
+- **Plan today** (fallback when the evening was skipped): overdue tasks, clean
+  up `+next`, pick today's Top 3.
+- **Plan week**: overdue, someday and resurfaced tasks, give unplanned tasks a
+  day of the week, review tasks postponed 5 times or more.
+
+The Top 3 of a day are the tasks tagged `+next` and scheduled that day, at most
+three per day. Someday means `wait:someday` (plan date and `+next` removed).
+Start a flow from the planner header or from the hint banner, which asks to
+plan the week (from a weekday), close the day (from a time, until tomorrow has
+a Top 3) or plan today (when something is overdue or today has no Top 3).
+Both are set under Settings → Planning.
+
 ### Postponed counter (Taskwarrior hook)
 
 `hooks/on-modify-postponed.py` counts in the numeric UDA `postponed` how often

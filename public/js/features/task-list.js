@@ -158,7 +158,8 @@ export function createTaskListFeature({ apiClient, queryService }) {
                 if (this.showTaskrc) return;
                 // Task changes can change project counts.
                 this.scheduleProjectsRefresh();
-                await this.loadTasksForSelection({ keepList: true });
+                // The planning hint and an open planning flow follow task changes too.
+                await Promise.all([this.loadTasksForSelection({ keepList: true }), this.loadPlanningData()]);
             },
 
             toggleGroupDropdown() {

@@ -3,6 +3,7 @@
 
 import { TaskApiClient } from './api/task-api-client.js';
 import { plannerTaskCard } from './components/planner-task-card.js';
+import { planningFlowCard } from './components/planning-flow-card.js';
 import { projectTreeNode } from './components/project-tree-node.js';
 import { taskCard } from './components/task-card.js';
 import { taskRelationBadges } from './components/task-relation-badges.js';
@@ -17,6 +18,7 @@ import { createModalAttributesFeature } from './features/modal-attributes.js';
 import { createModalFeature } from './features/modal.js';
 import { createMultiSelectFeature } from './features/multi-select.js';
 import { createPlannerFeature } from './features/planner.js';
+import { createPlanningFlowsFeature } from './features/planning-flows.js';
 import { createProjectsFeature } from './features/projects.js';
 import { createRescheduleFeature } from './features/reschedule.js';
 import { createSettingsFeature } from './features/settings.js';
@@ -50,6 +52,7 @@ const FEATURES = [
     createRescheduleFeature,
     createMultiSelectFeature,
     createPlannerFeature,
+    createPlanningFlowsFeature,
     createProjectsFeature,
     createFiltersFeature,
     createSettingsFeature,
@@ -92,6 +95,8 @@ export function createTaskwarriorApp({
             // Note: do not override any pre-set URL view params here.
 
             this.refreshProjects();
+            // Planning hint banner; does not block the first list.
+            this.loadPlanningData();
             await this.loadTasksForSelection();
         },
     });
@@ -99,6 +104,7 @@ export function createTaskwarriorApp({
     app.component('reschedule-toolbar', rescheduleToolbar);
     app.component('task-reschedule-control', taskRescheduleControl);
     app.component('planner-task-card', plannerTaskCard);
+    app.component('planning-flow-card', planningFlowCard);
     app.component('project-tree-node', projectTreeNode);
     app.component('task-card', taskCard);
     app.component('task-relation-badges', taskRelationBadges);
