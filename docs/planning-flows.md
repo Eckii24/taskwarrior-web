@@ -1,0 +1,84 @@
+# Planungs-Abläufe: Tag abschließen, Tagescheck, Woche planen
+
+Stand: 2026-12-19, Ergebnis der Grilling-Session. Noch nicht umgesetzt.
+
+## Begriffe (alles nativ in Taskwarrior)
+
+| Begriff | Definition |
+|---|---|
+| Plan-Datum | `scheduled` (Einstellung „Plan by“) |
+| Top 3 von Tag X | `+next` **und** `scheduled` am Tag X. Höchstens 3 pro Tag; die Web-App lässt keinen 4. zu (per CLI weiterhin möglich) |
+| +next-Verstoß | `+next` ohne `scheduled`, mit `scheduled` vor heute oder mehr als 3 am selben Tag |
+| Überfällig | pending, nicht wartend, `scheduled` vor heute |
+| Tag geplant | nichts überfällig **und** mindestens ein Top-3-Task heute; wird abgeleitet, kein gespeicherter Zustand |
+| Someday | `wait:someday`, dazu `scheduled:` und `-next` |
+| Aufgetaucht | pending, `wait` in den letzten 7 Tagen abgelaufen |
+| Dauer-Verschieber | `postponed` ≥ 5 (UDA, gepflegt von `hooks/on-modify-postponed.py`) |
+
+`+next` hebt die Urgency (Koeffizient 15). Top-3-Tasks stehen deshalb in nach Urgency sortierten Listen von selbst oben.
+
+## Karte (gemeinsam für alle Abläufe)
+
+Ein Task pro Karte mit großen Buttons, die am Handy mit einer Hand bedienbar sind:
+
+**Heute · Morgen · Datum… · Someday · Fertig · Löschen · Überspringen**
+
+- **Überspringen** ändert nichts: Der Task bleibt überfällig, und der Hinweis bleibt stehen.
+- **Bei einem `+next`-Task**, der auf einen anderen Tag wandert, fragt der Ablauf „Top 3 behalten?“. Hat der Zieltag schon 3, fällt `+next` weg, und die Karte sagt das.
+- **Ab `postponed` ≥ 5** zeigt die Karte ein Badge „5× verschoben“ und bietet zusätzlich **Zerlegen** an. Zerlegen öffnet den Add-Dialog mit vorbelegtem Projekt und Tags; der alte Task kann danach gelöscht werden.
+- Jede Aktion ist ein eigener Taskwarrior-Befehl und lässt sich über den bestehenden Undo-Toast zurücknehmen.
+
+## Abläufe
+
+Alle Abläufe laufen als **Vollbild-Schritte**: Oben steht der Fortschritt („Schritt 2/3“), darunter eine Karte oder Liste pro Schritt. Leere Schritte werden übersprungen. Jeder Ablauf lässt sich einzeln starten und jederzeit abbrechen.
+
+### Tag abschließen (abends)
+
+1. **Erledigt heute**: Liste der heute erledigten Tasks, Top 3 markiert.
+2. **Offen heute**: Unerledigte Tasks von heute als Karten. Top-3-Tasks werden wie alle anderen behandelt.
+3. **Top 3 für morgen**: Aus den für morgen geplanten Tasks bis zu 3 als `+next` wählen, mit Zähler „2/3“. Weitere Tasks lassen sich aus dem Backlog für morgen einplanen.
+
+### Tagescheck (morgens, nur als Fallback)
+
+Wird nur gebraucht, wenn der Tag noch nicht geplant ist, also der Abend ausgefallen ist.
+
+1. **Überfällig** als Karten.
+2. **+next aufräumen**: Verstöße einem Tag zuordnen oder `+next` entfernen. Beim ersten Lauf trifft das die 7 bestehenden `+next`-Tasks.
+3. **Top 3 für heute**: wählen, falls keine gesetzt sind, sonst nur bestätigen.
+
+### Woche planen (Desktop)
+
+1. **Überfällig** als Karten.
+2. **Someday + Aufgetauchte** sichten: zurückholen (einen Tag zuordnen), liegen lassen oder löschen.
+3. **Verteilen**: Der bestehende Planner zeigt die kommende Woche mit Backlog, Zähler pro Tag, Warnung über „Tasks per day“ und hervorgehobenen Deadlines.
+4. **Dauer-Verschieber** (`postponed` ≥ 5): zerlegen, Someday, löschen oder bewusst behalten.
+
+Am Ende merkt sich die App serverseitig, dass die kommende Woche geplant ist (ISO-Wochenschlüssel).
+
+## Hinweise (Banner, keine Push-Nachrichten, nur beim Öffnen der App)
+
+Es wird immer nur ein Banner gezeigt, und zwar das erste, das zutrifft:
+
+1. **Woche planen**: ab dem eingestellten Wochentag (Standard Sonntag), bis die kommende Woche als geplant gemerkt ist.
+2. **Tag abschließen**: ab der eingestellten Uhrzeit (Standard 17:00), solange morgen keine Top 3 hat.
+3. **Tag noch nicht geplant**: wenn der Tag nicht geplant ist.
+
+Dazu kommen Buttons für alle drei Abläufe im Planner-Header.
+
+## Neue Settings und Zustand
+
+- `plan_evening_time` (Standard `17:00`) und `plan_week_day` (Standard `sunday`)
+- serverseitiger Zustand `plan_week_done` mit dem ISO-Wochenschlüssel der zuletzt geplanten Woche
+
+## Technik (Vorschlag)
+
+- `public/js/lib/planning-flows.js`: reine Funktionen, die aus den geladenen Tasks die Schritte und die Zustände „Tag geplant“ und „Hinweis“ ableiten. Sie werden mit Tests abgedeckt.
+- `public/js/features/planning-flows.js` plus ein Komponente für die Flow-Karte und ein neuer View-Typ `flow`.
+- Es gibt eine einzige Abfrage `( +PENDING or +WAITING )` plus `status:completed end:today` für „Erledigt heute“. Die Einteilung in Schritte passiert im Client.
+- Umplanen, Fertig, Löschen und Undo laufen über die vorhandenen Command-Services.
+
+## Bewusst nicht enthalten
+
+- `estimate` und Zeitbudgets, weil sie nicht gepflegt werden
+- Tastaturkürzel
+- ein Triage-Modus in schedule (TUI): kommt erst, wenn die Web-Abläufe sitzen
