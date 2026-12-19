@@ -10,4 +10,19 @@ if [ -n "${TZ:-}" ]; then
 	fi
 fi
 
+# Link the bundled Taskwarrior hooks (e.g. the postponed counter) into the hooks
+# folder. An existing file of the same name is left alone; set
+# TASKWARRIOR_WEB_HOOKS=0 to skip this.
+if [ "${TASKWARRIOR_WEB_HOOKS:-1}" != "0" ]; then
+	hooks_dir="${TASKDATA:-$HOME/.task}/hooks"
+	for hook in /opt/taskwarrior-web/hooks/*; do
+		[ -f "$hook" ] || continue
+		mkdir -p "$hooks_dir"
+		target="$hooks_dir/$(basename "$hook")"
+		if [ ! -e "$target" ] && [ ! -L "$target" ]; then
+			ln -s "$hook" "$target"
+		fi
+	done
+fi
+
 exec "$@"

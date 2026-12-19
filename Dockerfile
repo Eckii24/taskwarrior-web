@@ -27,9 +27,10 @@ RUN git clone --branch "v${TASKWARRIOR_VERSION}" --depth 1 --recurse-submodules 
 # Final image: Bun runtime with Taskwarrior
 FROM oven/bun:1.3.14-debian
 
-# Taskwarrior runtime dependencies
+# Taskwarrior runtime dependencies (python3 runs the bundled hooks)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libuuid1 \
+    python3 \
     tzdata \
     && rm -rf /var/lib/apt/lists/*
 
@@ -50,6 +51,10 @@ RUN bun install --frozen-lockfile --production
 # Copy application files
 COPY backend ./backend
 COPY public ./public
+
+# Taskwarrior hooks, linked into the hooks folder by the entrypoint.
+COPY hooks /opt/taskwarrior-web/hooks
+RUN chmod +x /opt/taskwarrior-web/hooks/*
 
 # Expose port
 EXPOSE 3000

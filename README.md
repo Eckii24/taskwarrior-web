@@ -161,6 +161,28 @@ field being changed:
 Buttons with the values `today`, `tomorrow` and `sonw` keep their icons, others
 show their label.
 
+### Postponed counter (Taskwarrior hook)
+
+`hooks/on-modify-postponed.py` counts in the numeric UDA `postponed` how often
+a task was moved to a later day. It counts `scheduled` (or `due` for tasks
+without a scheduled date) only when a date that was already set moves to a
+later calendar day: first planning, pulling earlier, clearing and
+`wait:someday` do not count, recurring templates are skipped. It runs in
+Taskwarrior itself, so the CLI, schedule and the web app all count; hooks do
+not run on sync, so every client that reschedules needs the hook.
+
+- Docker: the image ships the hook and the entrypoint links it into
+  `$TASKDATA/hooks` (set `TASKWARRIOR_WEB_HOOKS=0` to skip).
+- Other clients: copy the file into your hooks folder (`hooks.location`,
+  default `~/.task/hooks`) and make it executable; needs `python3`.
+- Define the UDA in every taskrc to filter (`task postponed.above:2 list`) and
+  show it:
+
+```
+uda.postponed.type=numeric
+uda.postponed.label=Postponed
+```
+
 ### Undo
 
 After a change that runs a single Taskwarrior command (done, mark pending,
