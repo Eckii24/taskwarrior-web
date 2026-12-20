@@ -17,6 +17,7 @@ describe('Custom and built-in filters', () => {
         // Sidebar: plain rows with the same icon, no emoji and no drag handle.
         expect(document.querySelectorAll('.filter-row .drag-handle, .filter-row [draggable="true"]')).toHaveLength(0);
         expect(document.querySelector('.sidebar').textContent).not.toContain('🏠');
+        expect(document.querySelectorAll('#filter-list .filter-item .nav-icon')).toHaveLength(0);
         expect(Array.from(document.querySelectorAll('#filter-list .filter-item')).map((el) => el.textContent.trim())).toEqual(['Home', 'Work']);
 
         vm.openSettings();

@@ -92,7 +92,7 @@ export function createSettingsFeature({ apiClient, queryService }) {
         },
         methods: {
             navIcon(key) {
-                return NAV_ICONS[key] || NAV_ICONS.filter;
+                return NAV_ICONS[key] || '';
             },
 
             // Saves one app setting at once (view toolbars): applied optimistically,

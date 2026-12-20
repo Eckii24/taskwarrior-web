@@ -28,7 +28,6 @@ export const NAV_ICONS = {
     next: 'M12 2a10 10 0 1 0 10 10A10.02 10.02 0 0 0 12 2zm1 14.59L9.41 13 8 14.41 13 19.41l8-8L19.59 10z',
     all: 'M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h10v2H4v-2z',
     completed: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z',
-    filter: 'M10 18h4v-2h-4v2zm-7-14v2h18V4H3zm3 7h12V9H6v2z',
 };
 
 // Every entry once, in the stored order; unknown keys are dropped, missing ones appended.

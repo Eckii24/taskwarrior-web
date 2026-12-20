@@ -146,9 +146,6 @@
                                         type="button"
                                         @click="selectCustomFilter(filter)"
                                     >
-                                        <span class="nav-icon">
-                                            <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" :d="navIcon('filter')"/></svg>
-                                        </span>
                                         <span class="nav-label">{{ filter.name }}</span>
                                     </button>
                                     <button
@@ -316,9 +313,6 @@
                                     <button class="icon-btn small" type="button" data-move="1" :disabled="index === filters.length - 1" :aria-label="`Move ${filter.name} down`" title="Move down" @click="moveFilter(filter, 1, $event)">
                                         <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg>
                                     </button>
-                                </span>
-                                <span class="settings-list-icon" aria-hidden="true">
-                                    <svg class="svg-icon" viewBox="0 0 24 24"><path fill="currentColor" :d="navIcon('filter')"/></svg>
                                 </span>
                                 <div class="settings-text">
                                     <div class="settings-label">{{ filter.name }}</div>
