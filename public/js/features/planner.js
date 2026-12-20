@@ -10,6 +10,7 @@ import {
 import { buildProjectTree } from '../lib/project-tree.js';
 
 const BACKLOG_FILTER_DEBOUNCE_MS = 300;
+const PLANNER_MODE_KEY = 'taskwarrior-web.planner-mode';
 
 export function createPlannerFeature({ queryService, commandService }) {
     return {
@@ -51,6 +52,34 @@ export function createPlannerFeature({ queryService, commandService }) {
         methods: {
             selectPlanner() {
                 this.selectView({ type: 'planner' });
+            },
+
+            // 'week' (day columns) or 'month' (the calendar view): two modes of one planner.
+            plannerMode() {
+                return this.mainMode === 'calendar' ? 'month' : 'week';
+            },
+
+            // The Week | Month switch; the sidebar entry reopens the mode used last.
+            setPlannerMode(mode) {
+                try {
+                    globalThis.localStorage?.setItem(PLANNER_MODE_KEY, mode === 'month' ? 'month' : 'week');
+                } catch {
+                    // ignore (private mode, quota)
+                }
+                if (mode === this.plannerMode() && ['planner', 'calendar'].includes(this.mainMode) && !this.showTaskrc) return;
+                if (mode === 'month') this.selectCalendar();
+                else this.selectPlanner();
+            },
+
+            openPlanner() {
+                let mode = 'week';
+                try {
+                    mode = globalThis.localStorage?.getItem(PLANNER_MODE_KEY) === 'month' ? 'month' : 'week';
+                } catch {
+                    // ignore
+                }
+                if (mode === 'month') this.selectCalendar();
+                else this.selectPlanner();
             },
 
             plannerFieldName() {

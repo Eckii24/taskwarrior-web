@@ -20,11 +20,11 @@ const DEFAULT_APP_SETTINGS = {
     calendar_show: 'scheduled,due,wait',
     calendar_move: 'scheduled',
     nav_planner: true,
-    nav_calendar: true,
+    nav_search: true,
     nav_completed: true,
     nav_filters: true,
     nav_projects: true,
-    nav_order: 'planner,calendar,inbox,today,next,all,completed,filters,projects',
+    nav_order: 'search,planner,inbox,today,next,all,completed,filters,projects',
 };
 
 // reschedule_field arrives as a comma separated string and is edited as a list.
@@ -111,9 +111,16 @@ export function createSettingsFeature({ apiClient, queryService }) {
             },
 
             selectNavView(key) {
-                if (key === 'planner') this.selectPlanner();
-                else if (key === 'calendar') this.selectCalendar();
+                if (key === 'search') this.selectSearch();
+                else if (key === 'planner') this.openPlanner();
                 else if (key === 'completed') this.selectCompleted();
+            },
+
+            // The planner entry stays active in its Month mode (the calendar view).
+            navEntryActive(entry) {
+                if (entry.kind === 'builtin') return this.isViewActive({ type: 'builtin', key: entry.key });
+                if (entry.key === 'planner') return this.isViewActive({ type: 'planner' }) || this.isViewActive({ type: 'calendar' });
+                return this.isViewActive({ type: entry.key });
             },
 
             // Built-in filters keep their visibility with the filter, the rest in app settings.

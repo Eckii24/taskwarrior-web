@@ -4,9 +4,10 @@ Spezifikation aus der Grilling-Session vom 2026-12-20. Umgesetzt.
 
 ## Ort
 
-- Eigene Ansicht **Calendar** in der Seitenleiste.
-- Unter Settings → Sidebar lässt sie sich ausblenden (`nav_calendar`) und verschieben (`nav_order`), wie der Planner (`nav_planner`).
-- Die Toolbar ist wie die des Planners aufgebaut: Titel, Blättern, rechts das Menü **Planning** (startet einen Planungsablauf im Planner), darunter die Chips.
+- Der Monat ist der Modus **Month** des Planners (Umschalter **Week | Month** in der Toolbar), kein eigener Eintrag in der Seitenleiste. Der Eintrag „Planner“ öffnet den zuletzt benutzten Modus (localStorage `taskwarrior-web.planner-mode`).
+- Wird der Planner unter Settings → Sidebar ausgeblendet (`nav_planner`), verschwindet auch der Monat.
+- Intern bleibt er ein eigener View-Typ (`calendar`) mit eigener URL.
+- Die Toolbar ist die des Planners: Titel, Week | Month, Blättern, rechts das Menü **Planning** (startet einen Planungsablauf im Week-Modus), darunter die Chips.
 - Die URL merkt sich den Monat (`?viewType=calendar&month=2026-12`).
 
 ## Monat

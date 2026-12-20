@@ -309,9 +309,14 @@ describe('Task list: loading, sorting, rendering, search, grouping and view sele
         expect(vm.tasks.map((t) => t.uuid)).toEqual(['uuid-1']);
         expect(window.location.search).toContain('q=findme');
 
-        Array.from(document.querySelectorAll('.search-bar [aria-label="Search in"] button')).find((el) => el.textContent === 'All tasks').click();
+        // The toggle sits with the other buttons above the list.
+        const pendingToggle = document.querySelector('.tasks-controls .search-pending-toggle');
+        expect(pendingToggle.textContent.trim()).toBe('Pending only');
+        pendingToggle.click();
         await settle(vm);
         expect(vm.searchPendingOnly).toBe(false);
+        expect(pendingToggle.textContent.trim()).toBe('All tasks');
+        expect(pendingToggle.getAttribute('aria-pressed')).toBe('false');
         jest.advanceTimersByTime(1);
         await settle(vm);
         expect(vm.tasks.map((t) => t.uuid).sort()).toEqual(['uuid-1', 'uuid-2']);

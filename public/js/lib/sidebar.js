@@ -1,4 +1,4 @@
-// Sidebar entries below Add and Search: views, built-in filters and the two
+// Sidebar entries below Add: views, built-in filters and the two
 // sections, in the order of the `nav_order` app setting (backend/app-settings.js).
 
 // Built-in filters have fixed names; only their query and visibility change.
@@ -6,8 +6,8 @@ export const BUILTIN_LABELS = { inbox: 'Inbox', today: 'Today', next: 'Next', al
 
 // `kind`: view (opens a main view), builtin (built-in filter), section (list in the sidebar).
 export const NAV_ENTRIES = [
-    { key: 'planner', kind: 'view', label: 'Planner', hint: 'Plan tasks on the days ahead' },
-    { key: 'calendar', kind: 'view', label: 'Calendar', hint: 'Month calendar with tasks per day' },
+    { key: 'search', kind: 'view', label: 'Search', hint: 'Find tasks with a Taskwarrior filter' },
+    { key: 'planner', kind: 'view', label: 'Planner', hint: 'Plan the days ahead: week columns or the month' },
     { key: 'inbox', kind: 'builtin', label: BUILTIN_LABELS.inbox, hint: 'Built-in filter' },
     { key: 'today', kind: 'builtin', label: BUILTIN_LABELS.today, hint: 'Built-in filter' },
     { key: 'next', kind: 'builtin', label: BUILTIN_LABELS.next, hint: 'Built-in filter' },
@@ -21,8 +21,8 @@ const ENTRY_BY_KEY = Object.fromEntries(NAV_ENTRIES.map((entry) => [entry.key, e
 
 // 24×24 SVG paths, one per view and built-in filter.
 export const NAV_ICONS = {
+    search: 'M15.5 14h-.79l-.28-.27A6.5 6.5 0 1 0 14 15.5l.27.28v.79l5 5L20.5 19l-5-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
     planner: 'M3 4h18v2H3V4zm0 4h5v12H3V8zm7 0h4v12h-4V8zm6 0h5v12h-5V8z',
-    calendar: 'M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7zm-2 8h14v10H5V10zm2 2v2h2v-2H7zm4 0v2h2v-2h-2zm4 0v2h2v-2h-2zm-8 4v2h2v-2H7zm4 0v2h2v-2h-2z',
     inbox: 'M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z',
     today: 'M7 11h2v2H7v-2zm14-7v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h1V0h2v2h8V0h2v2h1a2 2 0 0 1 2 2zm-2 6H5v10h14V10z',
     next: 'M12 2a10 10 0 1 0 10 10A10.02 10.02 0 0 0 12 2zm1 14.59L9.41 13 8 14.41 13 19.41l8-8L19.59 10z',

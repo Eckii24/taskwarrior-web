@@ -55,8 +55,9 @@ This file is guidance for agentic coding agents working in this repository.
   backlog filter is a Taskwarrior filter (`runBacklogFilter`, debounced). They read
   `status:pending`, `+WAITING` and today's completed tasks (`loadPlanningData`, also run
   by `refreshCurrentPanel`). Top 3 = `+next` on the plan day, at most 3 per day.
-- Month calendar (`docs/calendar.md`): `js/features/calendar.js` (view type `calendar`,
-  mode `calendar`), pure logic in `js/lib/calendar.js` and `js/lib/recurrence.js`
+- Month calendar (`docs/calendar.md`): the planner's Month mode (Week | Month switch,
+  `setPlannerMode`/`openPlanner` in `js/features/planner.js`; no sidebar entry of its own):
+  `js/features/calendar.js` (view type `calendar`, mode `calendar`), pure logic in `js/lib/calendar.js` and `js/lib/recurrence.js`
   (interval parsing and previews for `recur` and `iter`). The Unplanned backlog is the
   shared `<planner-backlog>` component (planner and calendar).
 - List rendering: `<task-card>` (main list), `<planner-task-card>`, `<project-tree-node>`;

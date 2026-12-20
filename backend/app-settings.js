@@ -143,13 +143,14 @@ const APP_SETTINGS = {
     // Month calendar: the date types it shows and the dates a drag sets.
     calendar_show: choiceList(['scheduled', 'due', 'wait', 'recurring', 'completed'], 'scheduled,due,wait'),
     calendar_move: choiceList(['scheduled', 'due', 'wait'], 'scheduled'),
+    nav_search: flag(true),
+    // Also hides the month (the planner's Month mode).
     nav_planner: flag(true),
-    nav_calendar: flag(true),
     nav_completed: flag(true),
     nav_filters: flag(true),
     nav_projects: flag(true),
-    // Sidebar entries below Add and Search, top to bottom (views, built-in filters, sections).
-    nav_order: orderList(['planner', 'calendar', 'inbox', 'today', 'next', 'all', 'completed', 'filters', 'projects']),
+    // Sidebar entries below Add, top to bottom (views, built-in filters, sections).
+    nav_order: orderList(['search', 'planner', 'inbox', 'today', 'next', 'all', 'completed', 'filters', 'projects']),
 };
 
 // Normalized settings from stored rows; invalid stored values fall back to defaults.

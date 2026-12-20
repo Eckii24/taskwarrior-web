@@ -71,7 +71,7 @@ export const VIEW_TYPES = {
         inlineErrors: true,
         title: () => 'Search',
         query: (app) => `${app.lastSearch.pendingOnly ? '+PENDING ' : ''}${app.lastSearch.term || ''}`.trim(),
-        isAvailable: () => true,
+        isAvailable: (app) => app.settingsAppLoaded?.nav_search !== false,
         load(app, view, { queryService }) {
             if (!String(app.lastSearch.term || '').trim()) return { tasks: [], groups: [], emptyMessage: 'Type to search tasks.' };
             return queryService.getTasks(VIEW_TYPES.search.query(app), app.currentGroupBy);
@@ -108,9 +108,10 @@ export const VIEW_TYPES = {
 
     calendar: {
         mode: 'calendar',
-        title: () => 'Calendar',
+        // The planner's Month mode.
+        title: () => 'Planner',
         query: () => '+PENDING',
-        isAvailable: (app) => app.settingsAppLoaded?.nav_calendar !== false,
+        isAvailable: (app) => app.settingsAppLoaded?.nav_planner !== false,
         toUrl: (app) => (app.calendar?.month ? { viewType: 'calendar', month: app.calendar.month } : { viewType: 'calendar' }),
         fromUrl: (params) => ({ type: 'calendar', month: String(params.get('month') || '').trim() }),
         restore(app, view) {

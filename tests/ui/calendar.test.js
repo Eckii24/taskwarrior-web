@@ -109,7 +109,7 @@ describe('Calendar view', () => {
         expect(vm.toast.text).toBe('Choose under "Move sets" which dates a drop sets');
     });
 
-    test('months page and the calendar can be hidden in settings', async () => {
+    test('months page; Month is a mode of the planner and hides with it', async () => {
         const backend = createMockBackend();
         const { vm } = mountWithBackend(backend);
         await settle(vm);
@@ -124,10 +124,31 @@ describe('Calendar view', () => {
         await settle(vm);
         expect(vm.calendar.month).toBe(month);
 
-        expect(Array.from(document.querySelectorAll('.nav-item')).some((el) => el.textContent.includes('Calendar'))).toBe(true);
-        vm.settingsAppLoaded = { ...vm.settingsAppLoaded, nav_calendar: false };
+        // No Calendar entry of its own: the Planner entry stays active, Week | Month switches.
+        const navItem = (label) => Array.from(document.querySelectorAll('.sidebar .nav-item')).find((el) => el.textContent.trim() === label);
+        expect(navItem('Calendar')).toBeUndefined();
+        expect(navItem('Planner').classList.contains('active')).toBe(true);
+        const mode = (text) => Array.from(document.querySelectorAll('.planner-mode-switch button')).find((el) => el.textContent === text);
+        expect(mode('Month').getAttribute('aria-pressed')).toBe('true');
+        mode('Week').click();
         await settle(vm);
-        expect(Array.from(document.querySelectorAll('.nav-item')).some((el) => el.textContent.includes('Calendar'))).toBe(false);
+        expect(vm.mainMode).toBe('planner');
+        expect(mode('Week').getAttribute('aria-pressed')).toBe('true');
+        expect(window.localStorage.getItem('taskwarrior-web.planner-mode')).toBe('week');
+        mode('Month').click();
+        await settle(vm);
+        expect(vm.mainMode).toBe('calendar');
+        // The sidebar entry reopens the mode used last.
+        vm.selectBuiltin('next');
+        await settle(vm);
+        navItem('Planner').click();
+        await settle(vm);
+        expect(vm.mainMode).toBe('calendar');
+
+        vm.applyAppSettings({ ...backend.state.settings, nav_planner: false });
+        await settle(vm);
+        expect(navItem('Planner')).toBeUndefined();
+        expect(vm.selectedView.type).not.toBe('calendar');
     });
 
     test('the day panel closes with Escape; the Planning menu opens a flow in the planner', async () => {

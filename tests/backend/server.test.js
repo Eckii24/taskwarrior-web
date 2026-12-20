@@ -306,16 +306,16 @@ describe('Backend API (Bun fetch)', () => {
         expect((await request(app).get('/api/settings')).body.settings.nav_planner).toBe(false);
 
         // Calendar: sets of date types, kept in a fixed order, may be empty.
-        expect(getDefault.body.settings).toMatchObject({ calendar_show: 'scheduled,due,wait', calendar_move: 'scheduled', nav_calendar: true });
+        expect(getDefault.body.settings).toMatchObject({ calendar_show: 'scheduled,due,wait', calendar_move: 'scheduled' });
         expect((await request(app).put('/api/settings').send({ calendar_show: 'completed, due,due' })).body.settings.calendar_show).toBe('due,completed');
         expect((await request(app).put('/api/settings').send({ calendar_move: '' })).body.settings.calendar_move).toBe('');
         expect((await request(app).put('/api/settings').send({ calendar_move: 'completed' })).status).toBe(400);
 
         // Sidebar order: every entry once; missing ones keep their default place at the end.
-        expect(getDefault.body.settings).toMatchObject({ nav_filters: true, nav_order: 'planner,calendar,inbox,today,next,all,completed,filters,projects' });
+        expect(getDefault.body.settings).toMatchObject({ nav_search: true, nav_filters: true, nav_order: 'search,planner,inbox,today,next,all,completed,filters,projects' });
         expect((await request(app).put('/api/settings').send({ nav_order: 'projects, today,today' })).body.settings.nav_order)
-            .toBe('projects,today,planner,calendar,inbox,next,all,completed,filters');
-        expect((await request(app).put('/api/settings').send({ nav_order: 'search' })).status).toBe(400);
+            .toBe('projects,today,search,planner,inbox,next,all,completed,filters');
+        expect((await request(app).put('/api/settings').send({ nav_order: 'calendar' })).status).toBe(400);
 
         // Quick date buttons: three { label, value } with a space-free date expression.
         expect(getDefault.body.settings.reschedule_presets).toEqual([

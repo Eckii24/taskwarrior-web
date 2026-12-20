@@ -271,11 +271,11 @@ function createMockBackend() {
             calendar_show: 'scheduled,due,wait',
             calendar_move: 'scheduled',
             nav_planner: true,
-            nav_calendar: true,
+            nav_search: true,
             nav_completed: true,
             nav_filters: true,
             nav_projects: true,
-            nav_order: 'planner,calendar,inbox,today,next,all,completed,filters,projects',
+            nav_order: 'search,planner,inbox,today,next,all,completed,filters,projects',
         },
         taskrc: '# taskrc\n',
         nextTaskId: 1,
@@ -364,7 +364,7 @@ function createMockBackend() {
             for (const key of ['calendar_show', 'calendar_move', 'nav_order']) {
                 if (typeof body[key] === 'string') state.settings[key] = body[key];
             }
-            for (const key of ['nav_planner', 'nav_calendar', 'nav_completed', 'nav_filters', 'nav_projects']) {
+            for (const key of ['nav_search', 'nav_planner', 'nav_completed', 'nav_filters', 'nav_projects']) {
                 if (typeof body[key] === 'boolean') state.settings[key] = body[key];
             }
             if ([7, 30, 90].includes(Number(body.completed_days))) state.settings.completed_days = Number(body.completed_days);

@@ -111,25 +111,11 @@
                     <span class="nav-label">Add</span>
                 </button>
 
-                <button
-                    class="nav-item"
-                    :class="{ active: isViewActive({ type: 'search' }) }"
-                    type="button"
-                    @click="selectSearch"
-                >
-                    <span class="nav-icon">
-                        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.5 6.5 0 1 0 14 15.5l.27.28v.79l5 5L20.5 19l-5-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
-                        </svg>
-                    </span>
-                    <span class="nav-label">Search</span>
-                </button>
-
                 <template v-for="entry in sidebarEntries" :key="entry.key">
                     <button
                         v-if="entry.kind !== 'section'"
                         class="nav-item"
-                        :class="{ active: entry.kind === 'builtin' ? isViewActive({ type: 'builtin', key: entry.key }) : isViewActive({ type: entry.key }) }"
+                        :class="{ active: navEntryActive(entry) }"
                         type="button"
                         @click="entry.kind === 'builtin' ? selectBuiltin(entry.key) : selectNavView(entry.key)"
                     >
@@ -275,7 +261,7 @@
 
                     <section class="settings-section" aria-labelledby="settings-sidebar-title">
                         <h2 id="settings-sidebar-title" class="settings-section-title">Sidebar</h2>
-                        <div class="settings-hint">Order and visibility of the entries below Add and Search. Built-in filters show the tasks of their Taskwarrior query.</div>
+                        <div class="settings-hint">Order and visibility of the entries below Add. Built-in filters show the tasks of their Taskwarrior query.</div>
                         <ul class="settings-list" aria-label="Sidebar entries">
                             <li v-for="(entry, index) in settingsNavRows" :key="entry.key" class="settings-list-row" :data-nav-key="entry.key" :class="{ 'settings-row-hidden': !navEntryVisible(entry) }">
                                 <span class="settings-move" role="group" :aria-label="`Move ${entry.label}`">
@@ -475,6 +461,10 @@
                 <div v-else-if="mainMode === 'planner'" class="planner-view" :class="{ 'with-flow': flow.open, 'flow-backlog-focus': flowBacklogMode() !== '' }">
                     <div class="planner-heading-row view-toolbar">
                         <div class="tasks-heading">Planner</div>
+                        <div class="segmented planner-mode-switch" role="group" aria-label="Planner mode">
+                            <button type="button" :aria-pressed="plannerMode() === 'week'" @click="setPlannerMode('week')">Week</button>
+                            <button type="button" :aria-pressed="plannerMode() === 'month'" @click="setPlannerMode('month')">Month</button>
+                        </div>
                         <div class="planner-range" role="group" aria-label="Planner range">
                             <button class="icon-btn small" type="button" aria-label="Previous range" title="Previous" @click="shiftPlannerRange(-1)">
                                 <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15 6l-6 6 6 6 1.4-1.4-4.6-4.6 4.6-4.6z"/></svg>
@@ -651,7 +641,11 @@
                 <!-- Month calendar (docs/calendar.md) -->
                 <div v-else-if="mainMode === 'calendar'" class="calendar-view">
                     <div class="planner-heading-row view-toolbar">
-                        <div class="tasks-heading">Calendar</div>
+                        <div class="tasks-heading">Planner</div>
+                        <div class="segmented planner-mode-switch" role="group" aria-label="Planner mode">
+                            <button type="button" :aria-pressed="plannerMode() === 'week'" @click="setPlannerMode('week')">Week</button>
+                            <button type="button" :aria-pressed="plannerMode() === 'month'" @click="setPlannerMode('month')">Month</button>
+                        </div>
                         <div class="planner-range" role="group" aria-label="Calendar month">
                             <button class="icon-btn small" type="button" aria-label="Previous month" title="Previous month" @click="shiftCalendarMonth(-1)">
                                 <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15 6l-6 6 6 6 1.4-1.4-4.6-4.6 4.6-4.6z"/></svg>
@@ -780,6 +774,18 @@
                         <div class="tasks-heading">{{ currentTitle }}</div>
                         <div v-if="!showTaskrc" class="tasks-controls">
                             <button
+                                v-if="selectedView.type === 'search'"
+                                type="button"
+                                class="control-btn search-pending-toggle"
+                                :class="{ 'has-value': searchPendingOnly }"
+                                :aria-pressed="searchPendingOnly"
+                                title="Search only pending tasks, or all of them"
+                                @click="searchPendingOnly = !searchPendingOnly"
+                            >
+                                <svg class="control-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 18h4v-2h-4v2zm-7-14v2h18V4H3zm3 7h12V9H6v2z"/></svg>
+                                <span>{{ searchPendingOnly ? 'Pending only' : 'All tasks' }}</span>
+                            </button>
+                            <button
                                 type="button"
                                 class="control-btn"
                                 :class="{ active: multiSelectMode }"
@@ -890,10 +896,6 @@
                                     {{ suggestion }}
                                 </div>
                             </div>
-                        </div>
-                        <div class="segmented" role="group" aria-label="Search in">
-                            <button type="button" :aria-pressed="searchPendingOnly" @click="searchPendingOnly = true">Pending</button>
-                            <button type="button" :aria-pressed="!searchPendingOnly" @click="searchPendingOnly = false">All tasks</button>
                         </div>
                     </div>
 

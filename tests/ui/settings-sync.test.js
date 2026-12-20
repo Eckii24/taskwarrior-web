@@ -280,22 +280,38 @@ describe('Settings page, taskrc editor and sync', () => {
         expect(vm.settingsDirty).toBe(true);
         expect(document.querySelector('.settings-dirty').textContent).toBe('Unsaved changes');
         expect(Array.from(document.querySelectorAll('.settings-list[aria-label="Sidebar entries"] .settings-label')).map((el) => el.textContent))
-            .toEqual(['Planner', 'Calendar', 'Inbox', 'Today', 'Completed', 'Next', 'All', 'Filters', 'Projects']);
-        expect(toggle('Move Planner up').disabled).toBe(true);
+            .toEqual(['Search', 'Planner', 'Inbox', 'Today', 'Completed', 'Next', 'All', 'Filters', 'Projects']);
+        expect(toggle('Move Search up').disabled).toBe(true);
 
         save().click();
         await settle(vm);
         expect(backend.state.settings.nav_completed).toBe(false);
         expect(backend.state.builtinFilters.today.visible).toBe(false);
-        expect(backend.state.settings.nav_order).toBe('planner,calendar,inbox,today,completed,next,all,filters,projects');
+        expect(backend.state.settings.nav_order).toBe('search,planner,inbox,today,completed,next,all,filters,projects');
         expect(vm.toast.text).toBe('Saved settings');
         expect(vm.settingsDirty).toBe(false);
         expect(document.querySelector('.settings-save-bar')).toBeNull();
         expect(navLabels()).not.toContain('Completed');
         expect(navLabels()).not.toContain('Today');
-        expect(navLabels()).toEqual(['Add', 'Search', 'Planner', 'Calendar', 'Inbox', 'Next', 'All']);
+        expect(navLabels()).toEqual(['Add', 'Search', 'Planner', 'Inbox', 'Next', 'All']);
         // The hidden view is left for the default one.
         expect(vm.selectedView).toEqual({ type: 'builtin', key: 'next' });
+    });
+
+    test('Search is a sidebar entry like the others: it can move and hide', async () => {
+        const backend = createMockBackend();
+        backend.state.settings.nav_order = 'planner,inbox,search,today,next,all,completed,filters,projects';
+        const { vm } = mountWithBackend(backend);
+        await settle(vm);
+        const navLabels = () => Array.from(document.querySelectorAll('.sidebar-nav > .nav-item .nav-label')).map((el) => el.textContent.trim());
+        expect(navLabels().slice(0, 5)).toEqual(['Add', 'Planner', 'Inbox', 'Search', 'Today']);
+
+        vm.selectSearch();
+        await settle(vm);
+        vm.applyAppSettings({ ...backend.state.settings, nav_search: false });
+        await settle(vm);
+        expect(navLabels()).not.toContain('Search');
+        expect(vm.selectedView.type).not.toBe('search');
     });
 
     test('settings: load/save error paths show toast and keep loaded copy stable', async () => {
