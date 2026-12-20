@@ -5,7 +5,8 @@ Spezifikation aus der Grilling-Session vom 2026-12-20. Umgesetzt.
 ## Ort
 
 - Eigene Ansicht **Calendar** in der Seitenleiste.
-- Unter Settings → Sidebar lässt sie sich ausblenden (`nav_calendar`), wie der Planner (`nav_planner`).
+- Unter Settings → Sidebar lässt sie sich ausblenden (`nav_calendar`) und verschieben (`nav_order`), wie der Planner (`nav_planner`).
+- Die Toolbar ist wie die des Planners aufgebaut: Titel, Blättern, rechts das Menü **Planning** (startet einen Planungsablauf im Planner), darunter die Chips.
 - Die URL merkt sich den Monat (`?viewType=calendar&month=2026-12`).
 
 ## Monat
@@ -16,7 +17,7 @@ Spezifikation aus der Grilling-Session vom 2026-12-20. Umgesetzt.
   - oben farbige Zähler pro angezeigtem Typ
   - darunter die ersten 3 Einträge als kurze Zeilen in der Farbe ihres Typs, dann „+N more“
 - Am Handy zeigt die Zelle nur die Zähler.
-- Ein Klick auf einen Tag öffnet seine vollständige Liste: am Desktop als Seitenpanel, am Handy unter dem Monat.
+- Ein Klick auf einen Tag öffnet seine vollständige Liste: am Desktop als Overlay am rechten Rand, das den Monat nicht verschiebt (Esc oder × schließt es; beim Ziehen wird es blass und lässt Drops auf die Tage darunter durch), am Handy unter dem Monat.
 - Ein Klick auf einen Eintrag öffnet den Task.
 
 ## Typen („Show“, Mehrfachauswahl)

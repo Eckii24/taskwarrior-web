@@ -150,15 +150,12 @@ export function createModalFeature({ apiClient, commandService }) {
                     const name = String(this.modal.filterName || '');
                     const filter = String(this.modal.filterValue || '');
 
-                    const icon = String(this.modal.filterIcon || '');
-
                     const nameUnchanged = name === String(this.modal.originalFilterName || '');
                     const filterUnchanged = filter === String(this.modal.originalFilterValue || '');
-                    const iconUnchanged = icon === String(this.modal.originalFilterIcon || '');
 
-                    const emptyNew = !String(this.modal.filterId || '').trim() && !name.trim() && !filter.trim() && !icon.trim();
+                    const emptyNew = !String(this.modal.filterId || '').trim() && !name.trim() && !filter.trim();
 
-                    return emptyNew || (nameUnchanged && filterUnchanged && iconUnchanged);
+                    return emptyNew || (nameUnchanged && filterUnchanged);
                 }
 
                 // exec/other single input modals
@@ -216,7 +213,7 @@ export function createModalFeature({ apiClient, commandService }) {
             },
 
             openCommandModal(type) {
-                const baseModal = { open: true, type, value: '', output: '', taskId: null, filterId: null, filterName: '', filterValue: '', filterIcon: '' };
+                const baseModal = { open: true, type, value: '', output: '', taskId: null, filterId: null, filterName: '', filterValue: '' };
 
                 if (type === 'add') {
                     const defaults = this.getAddTaskDefaults();
@@ -287,7 +284,6 @@ export function createModalFeature({ apiClient, commandService }) {
                 this.modal.filterId = null;
                 this.modal.filterName = '';
                 this.modal.filterValue = '';
-                this.modal.filterIcon = '';
                 this.modal.description = '';
                 this.modal.project = '';
                 this.modal.tags = '';
@@ -311,7 +307,6 @@ export function createModalFeature({ apiClient, commandService }) {
                 this.modal.originalDates = null;
                 this.modal.originalFilterName = '';
                 this.modal.originalFilterValue = '';
-                this.modal.originalFilterIcon = '';
                 this.modal.activeAttributeDropdown = null;
                 this.modal.attributeInputValue = '';
                 this.resetCompletion();
@@ -487,11 +482,9 @@ export function createModalFeature({ apiClient, commandService }) {
                 if (type === 'filter') {
                     const name = String(this.modal.filterName || '').trim();
                     const filter = String(this.modal.filterValue || '').trim();
-                    const icon = String(this.modal.filterIcon || '').trim();
                     if (!name || !filter) return;
 
                     const payload = { name, filter };
-                    payload.icon = icon || null;
 
                     try {
                         if (this.modal.filterId) {
@@ -591,7 +584,6 @@ export function createModalFeature({ apiClient, commandService }) {
                     filterId: null,
                     filterName: '',
                     filterValue: '',
-                    filterIcon: '',
                     description: currentDescription,
                     project: currentProject,
                     tags: currentTags,

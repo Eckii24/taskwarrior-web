@@ -21,6 +21,7 @@
 // To add a view type, add a definition here and a nav entry; nothing else needs to branch on it.
 
 import { completedQuery, groupByCompletionDay } from '../lib/completed-stats.js';
+import { BUILTIN_LABELS } from '../lib/sidebar.js';
 
 export const URL_KEYS = ['viewType', 'viewKey', 'filterId', 'q', 'all', 'project', 'month'];
 
@@ -29,7 +30,7 @@ const filterFor = (app, view) => app.filters.find((entry) => Number(entry.id) ==
 
 export const VIEW_TYPES = {
     builtin: {
-        title: (app, view) => builtinFor(app, view)?.name || String(view.key || 'next'),
+        title: (app, view) => BUILTIN_LABELS[String(view.key || '').trim()] || String(view.key || 'next'),
         // An unknown key is passed through as a report name.
         query: (app, view) => {
             const builtin = builtinFor(app, view);

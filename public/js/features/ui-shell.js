@@ -1,10 +1,22 @@
-// App shell: drawer, toasts, global keyboard and click handling.
+// App shell: drawer, collapsible desktop sidebar, toasts, global keyboard and click handling.
+
+const SIDEBAR_STORAGE_KEY = 'taskwarrior-web.sidebar';
+
+function readSidebarCollapsed() {
+    try {
+        return JSON.parse(globalThis.localStorage?.getItem(SIDEBAR_STORAGE_KEY) || '{}').collapsed === true;
+    } catch {
+        return false;
+    }
+}
 
 export function createUiShellFeature() {
     return {
         data() {
             return {
                 drawerOpen: false,
+                // Desktop only: the sidebar slides away for more room (kept per browser).
+                sidebarCollapsed: readSidebarCollapsed(),
                 toast: {
                     text: '',
                     type: 'success',
@@ -42,6 +54,8 @@ export function createUiShellFeature() {
                 if (event.key === 'Escape') {
                     if (this.modal.open) {
                         this.tryCloseModal();
+                    } else if (this.calendar?.selectedDay) {
+                        this.calendar.selectedDay = '';
                     }
 
                     if (this.drawerOpen) this.toggleDrawer(false);
@@ -53,6 +67,15 @@ export function createUiShellFeature() {
 
             toggleDrawer(open) {
                 this.drawerOpen = Boolean(open);
+            },
+
+            toggleSidebarCollapsed() {
+                this.sidebarCollapsed = !this.sidebarCollapsed;
+                try {
+                    globalThis.localStorage?.setItem(SIDEBAR_STORAGE_KEY, JSON.stringify({ collapsed: this.sidebarCollapsed }));
+                } catch {
+                    // ignore (private mode, quota)
+                }
             },
 
             // `undo: true` adds an Undo button (see features/undo.js), `taskUuid` an

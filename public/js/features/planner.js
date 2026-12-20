@@ -62,10 +62,34 @@ export function createPlannerFeature({ queryService, commandService }) {
                 return dateKey(new Date());
             },
 
+            plannerDays() {
+                return Number(this.settingsAppLoaded?.planner_days) === 7 ? 7 : 5;
+            },
+
+            // Toolbar switch (5 or 7 days), saved as the app setting.
+            async setPlannerDays(days) {
+                if (days === this.plannerDays()) return;
+                const selected = this.planner.selectedDate;
+                if (!(await this.saveAppSetting('planner_days', days))) return;
+                if (!this.plannerDates().includes(selected)) this.planner.selectedDate = this.plannerDates()[0];
+            },
+
+            // "Plan by" choices; `until` only when chosen on the settings page.
+            plannerFieldChoices() {
+                const choices = ['scheduled', 'due', 'wait'];
+                return choices.includes(this.plannerFieldName()) ? choices : [...choices, this.plannerFieldName()];
+            },
+
+            // Toolbar choice of the date the planner reads and sets ("Plan by").
+            async setPlannerField(field) {
+                if (field === this.plannerFieldName()) return;
+                if (await this.saveAppSetting('planner_date_field', field)) await this.refreshCurrentPanel();
+            },
+
             plannerDates() {
                 return plannerRange({
                     start: this.settingsAppLoaded?.planner_start === 'monday' ? 'monday' : 'today',
-                    days: Number(this.settingsAppLoaded?.planner_days) === 7 ? 7 : 5,
+                    days: this.plannerDays(),
                     offset: this.planner.offset,
                     today: this.plannerTodayKey(),
                 });
@@ -227,12 +251,26 @@ export function createPlannerFeature({ queryService, commandService }) {
                 return projectFilterOf(this.planner.backlogQuery);
             },
 
-            // Clicking the selected project again removes it from the filter.
+            // Clicking the selected project again removes it from the filter. Either way the
+            // tree closes: the button above it shows the chosen project.
             setBacklogProject(path) {
                 const next = this.backlogProjectFilter() === path ? '' : path;
                 this.planner.backlogQuery = withProjectFilter(this.planner.backlogQuery, next);
+                this.planner.backlogTreeOpen = false;
                 // A click needs no debounce (after the query watcher scheduled one).
                 this.$nextTick(() => this.scheduleBacklogFilter(0));
+            },
+
+            backlogSortOptions() {
+                return [
+                    { value: 'urgency', label: 'Urgency' },
+                    { value: 'due', label: 'Deadline' },
+                    { value: 'project', label: 'Project', hint: 'Grouped by project' },
+                ];
+            },
+
+            backlogSortLabel() {
+                return this.backlogSortOptions().find((option) => option.value === this.planner.backlogSort)?.label || 'Urgency';
             },
 
             plannerBaseQuery() {

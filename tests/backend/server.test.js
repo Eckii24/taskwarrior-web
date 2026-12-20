@@ -311,6 +311,12 @@ describe('Backend API (Bun fetch)', () => {
         expect((await request(app).put('/api/settings').send({ calendar_move: '' })).body.settings.calendar_move).toBe('');
         expect((await request(app).put('/api/settings').send({ calendar_move: 'completed' })).status).toBe(400);
 
+        // Sidebar order: every entry once; missing ones keep their default place at the end.
+        expect(getDefault.body.settings).toMatchObject({ nav_filters: true, nav_order: 'planner,calendar,inbox,today,next,all,completed,filters,projects' });
+        expect((await request(app).put('/api/settings').send({ nav_order: 'projects, today,today' })).body.settings.nav_order)
+            .toBe('projects,today,planner,calendar,inbox,next,all,completed,filters');
+        expect((await request(app).put('/api/settings').send({ nav_order: 'search' })).status).toBe(400);
+
         // Quick date buttons: three { label, value } with a space-free date expression.
         expect(getDefault.body.settings.reschedule_presets).toEqual([
             { label: 'Today', value: 'today' },

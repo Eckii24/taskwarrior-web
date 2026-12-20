@@ -229,10 +229,15 @@ describe('Planning flows', () => {
         await settle(vm);
         vm.selectPlanner();
         await settle(vm);
-        button(document.querySelector('.planner-flow-buttons'), 'Plan week').click();
+        // The flows sit behind one "Planning" menu.
+        const menu = () => document.querySelector('.planner-view .planning-menu');
+        menu().querySelector('.menu-trigger').click();
+        await settle(vm);
+        expect(Array.from(menu().querySelectorAll('[role="menuitem"] .dropdown-item-label')).map((el) => el.textContent)).toEqual(['Plan today', 'Close the day', 'Plan the week']);
+        Array.from(menu().querySelectorAll('[role="menuitem"]')).find((el) => el.textContent.includes('Plan the week')).click();
         await settle(vm);
         expect(flowView().getAttribute('aria-label')).toBe('Plan the week');
-        expect(document.querySelector('.planner-flow-buttons')).toBeNull();
+        expect(menu()).toBeNull();
         flowView().querySelector('[aria-label="Close planning"]').click();
         await settle(vm);
         expect(flowView()).toBeNull();

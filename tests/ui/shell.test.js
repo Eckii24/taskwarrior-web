@@ -160,4 +160,51 @@ describe('App shell: drawer, keyboard, toasts, command input and completion', ()
         await settle(vm);
         expect(vm.toast).toEqual({ text: '', type: 'success', undo: false, taskUuid: '' });
     });
+
+    test('the desktop sidebar collapses and the choice is remembered', async () => {
+        const backend = createMockBackend();
+        const { vm } = mountWithBackend(backend);
+        await settle(vm);
+        expect(document.querySelector('.sidebar-expand')).toBeNull();
+
+        document.querySelector('.sidebar-collapse').click();
+        await settle(vm);
+        expect(document.querySelector('.sidebar').classList.contains('collapsed')).toBe(true);
+        expect(JSON.parse(window.localStorage.getItem('taskwarrior-web.sidebar'))).toEqual({ collapsed: true });
+
+        document.querySelector('.sidebar-expand').click();
+        await settle(vm);
+        expect(document.querySelector('.sidebar').classList.contains('collapsed')).toBe(false);
+        expect(document.querySelector('.sidebar-expand')).toBeNull();
+        expect(JSON.parse(window.localStorage.getItem('taskwarrior-web.sidebar'))).toEqual({ collapsed: false });
+    });
+
+    test('dropdown menus close on Escape and on a click elsewhere', async () => {
+        const backend = createMockBackend();
+        const { vm } = mountWithBackend(backend);
+        await settle(vm);
+        vm.selectPlanner();
+        await settle(vm);
+        const trigger = () => document.querySelector('.planner-backlog-sort .menu-trigger');
+        const menu = () => document.querySelector('.planner-backlog-sort [role="menu"]');
+
+        trigger().click();
+        await settle(vm);
+        expect(trigger().getAttribute('aria-expanded')).toBe('true');
+        // Focus starts on the current choice; arrows move it.
+        expect(document.activeElement.textContent).toContain('Urgency');
+        menu().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+        expect(document.activeElement.textContent).toContain('Deadline');
+        menu().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await settle(vm);
+        expect(menu()).toBeNull();
+        expect(document.activeElement).toBe(trigger());
+        expect(vm.planner.backlogSort).toBe('urgency');
+
+        trigger().click();
+        await settle(vm);
+        document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        await settle(vm);
+        expect(menu()).toBeNull();
+    });
 });

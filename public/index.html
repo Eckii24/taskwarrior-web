@@ -59,7 +59,7 @@
             @click="toggleDrawer(false)"
         ></div>
 
-        <aside id="app-sidebar" class="sidebar" :class="{ open: drawerOpen }" aria-label="Navigation">
+        <aside id="app-sidebar" class="sidebar" :class="{ open: drawerOpen, collapsed: sidebarCollapsed }" aria-label="Navigation">
             <div class="sidebar-header">
                 <div class="brand">
                     <img class="brand-icon" src="logo.png" alt="">
@@ -76,6 +76,17 @@
                         <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
                             <path fill="currentColor" d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.65 15.03 20 13.56 20 12c0-4.42-3.58-8-8-8zm-6.76 1.46L3.78 6.2A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8l-1.46-1.46z"/>
                         </svg>
+                    </button>
+                    <button
+                        class="icon-btn sidebar-collapse"
+                        type="button"
+                        aria-label="Collapse sidebar"
+                        title="Collapse sidebar"
+                        aria-controls="app-sidebar"
+                        aria-expanded="true"
+                        @click="toggleSidebarCollapsed"
+                    >
+                        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 4h2v16H3V4zm15.4 1.4L17 4l-8 8 8 8 1.4-1.4L11.8 12z"/></svg>
                     </button>
                     <button
                         class="icon-btn sidebar-close"
@@ -114,163 +125,35 @@
                     <span class="nav-label">Search</span>
                 </button>
 
-                <button
-                    v-if="settingsAppLoaded.nav_planner"
-                    class="nav-item"
-                    :class="{ active: isViewActive({ type: 'planner' }) }"
-                    type="button"
-                    @click="selectPlanner"
-                >
-                    <span class="nav-icon">📅</span>
-                    <span class="nav-label">Planner</span>
-                </button>
-
-                <button
-                    v-if="settingsAppLoaded.nav_calendar"
-                    class="nav-item"
-                    :class="{ active: isViewActive({ type: 'calendar' }) }"
-                    type="button"
-                    @click="selectCalendar"
-                >
-                    <span class="nav-icon">🗓️</span>
-                    <span class="nav-label">Calendar</span>
-                </button>
-
-                <button
-                    v-if="builtinFilters.inbox && builtinFilters.inbox.visible"
-                    class="nav-item"
-                    :class="{ active: isViewActive({ type: 'builtin', key: 'inbox' }) }"
-                    type="button"
-                    @click="selectBuiltin('inbox')"
-                >
-                    <span class="nav-icon">
-                        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path fill="currentColor" d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>
-                        </svg>
-                    </span>
-                    <span class="nav-label">{{ builtinFilters.inbox.name }}</span>
-                </button>
-
-                <button
-                    v-if="builtinFilters.today && builtinFilters.today.visible"
-                    class="nav-item"
-                    :class="{ active: isViewActive({ type: 'builtin', key: 'today' }) }"
-                    type="button"
-                    @click="selectBuiltin('today')"
-                >
-                    <span class="nav-icon">
-                        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path fill="currentColor" d="M7 11h2v2H7v-2zm14-7v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h1V0h2v2h8V0h2v2h1a2 2 0 0 1 2 2zm-2 6H5v10h14V10z"/>
-                        </svg>
-                    </span>
-                    <span class="nav-label">{{ builtinFilters.today.name }}</span>
-                </button>
-
-                <button
-                    v-if="builtinFilters.next && builtinFilters.next.visible"
-                    class="nav-item"
-                    :class="{ active: isViewActive({ type: 'builtin', key: 'next' }) }"
-                    type="button"
-                    @click="selectBuiltin('next')"
-                >
-                    <span class="nav-icon">
-                        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path fill="currentColor" d="M12 2a10 10 0 1 0 10 10A10.02 10.02 0 0 0 12 2zm1 14.59L9.41 13 8 14.41 13 19.41l8-8L19.59 10z"/>
-                        </svg>
-                    </span>
-                    <span class="nav-label">{{ builtinFilters.next.name }}</span>
-                </button>
-
-                <button
-                    v-if="builtinFilters.all && builtinFilters.all.visible"
-                    class="nav-item"
-                    :class="{ active: isViewActive({ type: 'builtin', key: 'all' }) }"
-                    type="button"
-                    @click="selectBuiltin('all')"
-                >
-                    <span class="nav-icon">
-                        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path fill="currentColor" d="M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h10v2H4v-2z"/>
-                        </svg>
-                    </span>
-                    <span class="nav-label">{{ builtinFilters.all.name }}</span>
-                </button>
-
-                <button
-                    v-if="settingsAppLoaded.nav_completed"
-                    class="nav-item"
-                    :class="{ active: isViewActive({ type: 'completed' }) }"
-                    type="button"
-                    @click="selectCompleted"
-                >
-                    <span class="nav-icon">
-                        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
-                        </svg>
-                    </span>
-                    <span class="nav-label">Completed</span>
-                </button>
-
-                <div class="nav-section">
+                <template v-for="entry in sidebarEntries" :key="entry.key">
                     <button
+                        v-if="entry.kind !== 'section'"
+                        class="nav-item"
+                        :class="{ active: entry.kind === 'builtin' ? isViewActive({ type: 'builtin', key: entry.key }) : isViewActive({ type: entry.key }) }"
                         type="button"
-                        class="nav-section-title nav-section-toggle"
-                        :aria-expanded="filtersSectionOpen"
-                        aria-controls="filter-list"
-                        @click="toggleFiltersSection"
+                        @click="entry.kind === 'builtin' ? selectBuiltin(entry.key) : selectNavView(entry.key)"
                     >
-                        <span>Filters</span>
-                        <svg class="project-chevron" :class="{ open: filtersSectionOpen }" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 6l6 6-6 6-1.4-1.4 4.6-4.6-4.6-4.6z"/></svg>
+                        <span class="nav-icon">
+                            <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" :d="navIcon(entry.key)"/></svg>
+                        </span>
+                        <span class="nav-label">{{ entry.label }}</span>
                     </button>
 
-                    <div v-if="filtersSectionOpen" id="filter-list">
-                        <div
-                            class="filters"
-                            :class="{ reordering: draggedFilterId !== null }"
-                            @dragover.prevent
-                            @drop.prevent="onFiltersDrop"
-                            @dragleave="onFiltersDragLeave"
+                    <div v-else-if="entry.key === 'filters'" class="nav-section">
+                        <button
+                            type="button"
+                            class="nav-section-title nav-section-toggle"
+                            :aria-expanded="filtersSectionOpen"
+                            aria-controls="filter-list"
+                            @click="toggleFiltersSection"
                         >
-                            <div
-                                class="filter-drop-zone start"
-                                :class="{ active: insertionTarget && insertionTarget.type === 'start' }"
-                                @dragover.prevent="onFilterDragOver(null, 'start', $event)"
-                                @drop.prevent.stop="onFiltersDrop($event, 'start')"
-                            ></div>
-                            <div
-                                class="filter-entry"
-                                v-for="filter in filters"
-                                :key="filter.id"
-                            >
-                                <div
-                                    class="filter-row"
-                                    :class="{
-                                        dragging: draggedFilterId === filter.id,
-                                        'drop-before': insertionTarget && insertionTarget.type === 'before' && insertionTarget.id === filter.id,
-                                        'drop-after': insertionTarget && insertionTarget.type === 'after' && insertionTarget.id === filter.id,
-                                    }"
-                                    @dragenter.prevent="onFilterDragOver(filter, 'before', $event)"
-                                    @dragover.prevent="onFilterDragOver(filter, 'before', $event)"
-                                    @drop.prevent.stop="onFilterDrop(filter, $event)"
-                                >
-                                    <span
-                                        class="drag-handle"
-                                        role="button"
-                                        tabindex="0"
-                                        :aria-label="`Drag ${filter.name} to reorder`"
-                                        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-                                        title="Drag or press Alt+Up/Down to reorder"
-                                        draggable="true"
-                                        @click.stop
-                                        @keydown.alt.up.prevent="moveFilter(filter, -1, $event)"
-                                        @keydown.alt.down.prevent="moveFilter(filter, 1, $event)"
-                                        @dragstart="onFilterDragStart(filter, $event)"
-                                        @dragend="onFilterDragEnd"
-                                    >
-                                        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                            <path fill="currentColor" d="M4 10h16v2H4v-2zm0 4h16v2H4v-2z"/>
-                                        </svg>
-                                    </span>
+                            <span>Filters</span>
+                            <svg class="project-chevron" :class="{ open: filtersSectionOpen }" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 6l6 6-6 6-1.4-1.4 4.6-4.6-4.6-4.6z"/></svg>
+                        </button>
+
+                        <div v-if="filtersSectionOpen" id="filter-list">
+                            <div class="filters">
+                                <div v-for="filter in filters" :key="filter.id" class="filter-row">
                                     <button
                                         class="nav-item filter-item"
                                         :class="{ active: isViewActive({ type: 'filter', id: filter.id }) }"
@@ -278,62 +161,52 @@
                                         @click="selectCustomFilter(filter)"
                                     >
                                         <span class="nav-icon">
-                                            <span v-if="filter.icon" class="emoji-icon" aria-hidden="true">{{ filter.icon }}</span>
-                                            <svg v-else class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                                <path fill="currentColor" d="M10 18h4v-2h-4v2zm-7-14v2h18V4H3zm3 7h12V9H6v2z"/>
-                                            </svg>
+                                            <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" :d="navIcon('filter')"/></svg>
                                         </span>
                                         <span class="nav-label">{{ filter.name }}</span>
                                     </button>
-                                    <div class="filter-actions">
-                                        <button
-                                            class="icon-btn small"
-                                            type="button"
-                                            aria-label="Edit filter"
-                                            @click.stop="openEditFilter(filter)"
-                                        >
-                                            <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                                <path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm2.92 2.83H5v-.92l9.06-9.06.92.92L5.92 20.08zM20.71 7.04a1.003 1.003 0 0 0 0-1.42L18.37 3.29a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.83z"/>
-                                            </svg>
-                                        </button>
-                                    </div>
+                                    <button
+                                        class="icon-btn small filter-edit"
+                                        type="button"
+                                        :aria-label="`Edit filter ${filter.name}`"
+                                        title="Edit filter"
+                                        @click.stop="openEditFilter(filter)"
+                                    >
+                                        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                            <path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm2.92 2.83H5v-.92l9.06-9.06.92.92L5.92 20.08zM20.71 7.04a1.003 1.003 0 0 0 0-1.42L18.37 3.29a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.83z"/>
+                                        </svg>
+                                    </button>
                                 </div>
                             </div>
-                            <div
-                                class="filter-drop-zone end"
-                                :class="{ active: insertionTarget && insertionTarget.type === 'end' }"
-                                @dragover.prevent="onFilterDragOver(null, 'end', $event)"
-                                @drop.prevent.stop="onFiltersDrop($event, 'end')"
-                            ></div>
+
+                            <button class="nav-item add-filter" type="button" @click="openAddFilter">
+                                <span class="nav-icon">
+                                    <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path fill="currentColor" d="M19 13H13v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
+                                    </svg>
+                                </span>
+                                <span class="nav-label">Add filter</span>
+                            </button>
                         </div>
-
-                        <button class="nav-item add-filter" type="button" @click="openAddFilter">
-                            <span class="nav-icon">
-                                <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path fill="currentColor" d="M19 13H13v6h-2v-6H5v-2h6V5h2v6h6v2z"/>
-                                </svg>
-                            </span>
-                            <span class="nav-label">Add filter</span>
-                        </button>
                     </div>
-                </div>
 
-                <div v-if="settingsAppLoaded.nav_projects" class="nav-section">
-                    <button
-                        type="button"
-                        class="nav-section-title nav-section-toggle"
-                        :aria-expanded="projectsSectionOpen"
-                        aria-controls="project-tree"
-                        @click="toggleProjectsSection"
-                    >
-                        <span>Projects</span>
-                        <svg class="project-chevron" :class="{ open: projectsSectionOpen }" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 6l6 6-6 6-1.4-1.4 4.6-4.6-4.6-4.6z"/></svg>
-                    </button>
-                    <ul v-if="projectsSectionOpen" id="project-tree" class="project-tree" aria-label="Projects">
-                        <project-tree-node v-for="node in projectTree" :key="node.path" :node="node"></project-tree-node>
-                        <li v-if="!projectTree.length" class="nav-empty">No projects with open tasks</li>
-                    </ul>
-                </div>
+                    <div v-else-if="entry.key === 'projects'" class="nav-section">
+                        <button
+                            type="button"
+                            class="nav-section-title nav-section-toggle"
+                            :aria-expanded="projectsSectionOpen"
+                            aria-controls="project-tree"
+                            @click="toggleProjectsSection"
+                        >
+                            <span>Projects</span>
+                            <svg class="project-chevron" :class="{ open: projectsSectionOpen }" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 6l6 6-6 6-1.4-1.4 4.6-4.6-4.6-4.6z"/></svg>
+                        </button>
+                        <ul v-if="projectsSectionOpen" id="project-tree" class="project-tree" aria-label="Projects">
+                            <project-tree-node v-for="node in projectTree" :key="node.path" :node="node"></project-tree-node>
+                            <li v-if="!projectTree.length" class="nav-empty">No projects with open tasks</li>
+                        </ul>
+                    </div>
+                </template>
             </nav>
 
             <div class="sidebar-footer">
@@ -369,6 +242,18 @@
         </aside>
 
         <main class="main" ref="mainScroller">
+            <button
+                v-if="sidebarCollapsed"
+                class="icon-btn sidebar-expand"
+                type="button"
+                aria-label="Show sidebar"
+                title="Show sidebar"
+                aria-controls="app-sidebar"
+                aria-expanded="false"
+                @click="toggleSidebarCollapsed"
+            >
+                <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 4h2v16h-2V4zM5.6 5.4 7 4l8 8-8 8-1.4-1.4 6.6-6.6z"/></svg>
+            </button>
             <div
                 class="pull-refresh-indicator"
                 :class="{ spinning: pullRefreshUi.refreshing, armed: pullRefreshUi.armed }"
@@ -390,76 +275,101 @@
 
                     <section class="settings-section" aria-labelledby="settings-sidebar-title">
                         <h2 id="settings-sidebar-title" class="settings-section-title">Sidebar</h2>
-                        <div v-for="entry in navSettingEntries" :key="entry.key" class="settings-row" :class="{ 'settings-row-hidden': !settingsAppDraft[entry.key] }">
-                            <div class="settings-text">
-                                <div class="settings-label">{{ entry.label }}</div>
-                                <div class="settings-hint">{{ entry.hint }}</div>
-                            </div>
-                            <button
-                                class="settings-switch"
-                                type="button"
-                                :aria-label="`${settingsAppDraft[entry.key] ? 'Hide' : 'Show'} ${entry.label}`"
-                                :aria-pressed="Boolean(settingsAppDraft[entry.key])"
-                                @click="settingsAppDraft[entry.key] = !settingsAppDraft[entry.key]"
-                            ></button>
-                        </div>
+                        <div class="settings-hint">Order and visibility of the entries below Add and Search. Built-in filters show the tasks of their Taskwarrior query.</div>
+                        <ul class="settings-list" aria-label="Sidebar entries">
+                            <li v-for="(entry, index) in settingsNavRows" :key="entry.key" class="settings-list-row" :data-nav-key="entry.key" :class="{ 'settings-row-hidden': !navEntryVisible(entry) }">
+                                <span class="settings-move" role="group" :aria-label="`Move ${entry.label}`">
+                                    <button class="icon-btn small" type="button" data-move="-1" :disabled="index === 0" :aria-label="`Move ${entry.label} up`" title="Move up" @click="moveNavSetting(entry.key, -1, $event)">
+                                        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg>
+                                    </button>
+                                    <button class="icon-btn small" type="button" data-move="1" :disabled="index === settingsNavRows.length - 1" :aria-label="`Move ${entry.label} down`" title="Move down" @click="moveNavSetting(entry.key, 1, $event)">
+                                        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg>
+                                    </button>
+                                </span>
+                                <span class="settings-list-icon" aria-hidden="true">
+                                    <svg class="svg-icon" viewBox="0 0 24 24"><path fill="currentColor" :d="entry.kind === 'section' ? 'M4 6h16v2H4V6zm0 5h16v2H4v-2zm0 5h16v2H4v-2z' : navIcon(entry.key)"/></svg>
+                                </span>
+                                <div class="settings-text">
+                                    <div class="settings-label">{{ entry.label }}</div>
+                                    <input
+                                        v-if="entry.kind === 'builtin' && settingsBuiltinDraft[entry.key]"
+                                        type="text"
+                                        class="text-input compact settings-filter-query"
+                                        v-model="settingsBuiltinDraft[entry.key].filter"
+                                        :aria-label="`${entry.label} filter query`"
+                                        :placeholder="entry.key === 'all' ? 'Empty: all tasks' : 'Taskwarrior filter'"
+                                        spellcheck="false"
+                                        autocomplete="off"
+                                        autocapitalize="off"
+                                    >
+                                    <div v-else class="settings-hint">{{ entry.hint }}</div>
+                                </div>
+                                <button
+                                    class="settings-switch"
+                                    type="button"
+                                    :aria-label="`${navEntryVisible(entry) ? 'Hide' : 'Show'} ${entry.label}`"
+                                    :aria-pressed="navEntryVisible(entry)"
+                                    @click="toggleNavEntry(entry)"
+                                ></button>
+                            </li>
+                        </ul>
                     </section>
 
-                    <section class="settings-section" aria-labelledby="settings-filters-title">
-                        <h2 id="settings-filters-title" class="settings-section-title">Built-in filters</h2>
-                        <div class="settings-hint">Rename a filter or change its Taskwarrior query. Hidden filters leave the sidebar.</div>
-                        <div class="settings-filter-head" aria-hidden="true">
-                            <span>Name</span><span>Query</span>
+                    <section class="settings-section" aria-labelledby="settings-custom-filters-title">
+                        <div class="settings-section-head">
+                            <h2 id="settings-custom-filters-title" class="settings-section-title">Filters</h2>
+                            <button class="btn small" type="button" @click="openAddFilter">Add filter</button>
                         </div>
-                        <div v-for="key in ['inbox', 'today', 'next', 'all']" :key="key" class="settings-filter-row" :class="{ 'settings-row-hidden': !settingsBuiltinDraft[key]?.visible }">
-                            <template v-if="settingsBuiltinDraft[key]">
-                                <input :aria-label="`${builtinFilters[key]?.name || key} filter name`" type="text" class="text-input settings-filter-name" v-model="settingsBuiltinDraft[key].name" :placeholder="key">
-                                <input :aria-label="`${builtinFilters[key]?.name || key} filter query`" type="text" class="text-input settings-filter-query" v-model="settingsBuiltinDraft[key].filter" :placeholder="key === 'all' ? 'Empty: all tasks' : 'Taskwarrior filter'" spellcheck="false" autocomplete="off" autocapitalize="off">
-                            </template>
-                            <button
-                                class="settings-switch"
-                                type="button"
-                                :aria-label="`${settingsBuiltinDraft[key]?.visible ? 'Hide' : 'Show'} ${builtinFilters[key]?.name || key} filter`"
-                                :aria-pressed="Boolean(settingsBuiltinDraft[key]?.visible)"
-                                @click="toggleBuiltinVisibility(key)"
-                            ></button>
-                        </div>
+                        <div class="settings-hint">Your saved filters in the sidebar's Filters section. Order and edits are saved at once.</div>
+                        <ul v-if="filters.length" class="settings-list" aria-label="Saved filters">
+                            <li v-for="(filter, index) in filters" :key="filter.id" class="settings-list-row" :data-filter-id="filter.id">
+                                <span class="settings-move" role="group" :aria-label="`Move ${filter.name}`">
+                                    <button class="icon-btn small" type="button" data-move="-1" :disabled="index === 0" :aria-label="`Move ${filter.name} up`" title="Move up" @click="moveFilter(filter, -1, $event)">
+                                        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.4 15.4 12 10.8l4.6 4.6L18 14l-6-6-6 6z"/></svg>
+                                    </button>
+                                    <button class="icon-btn small" type="button" data-move="1" :disabled="index === filters.length - 1" :aria-label="`Move ${filter.name} down`" title="Move down" @click="moveFilter(filter, 1, $event)">
+                                        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg>
+                                    </button>
+                                </span>
+                                <span class="settings-list-icon" aria-hidden="true">
+                                    <svg class="svg-icon" viewBox="0 0 24 24"><path fill="currentColor" :d="navIcon('filter')"/></svg>
+                                </span>
+                                <div class="settings-text">
+                                    <div class="settings-label">{{ filter.name }}</div>
+                                    <code class="settings-query">{{ filter.filter }}</code>
+                                </div>
+                                <button class="icon-btn small" type="button" :aria-label="`Edit filter ${filter.name}`" title="Edit" @click="openEditFilter(filter)">
+                                    <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm2.92 2.83H5v-.92l9.06-9.06.92.92L5.92 20.08zM20.71 7.04a1.003 1.003 0 0 0 0-1.42L18.37 3.29a1.003 1.003 0 0 0-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.83z"/></svg>
+                                </button>
+                            </li>
+                        </ul>
+                        <div v-else class="settings-empty">No saved filters yet.</div>
                     </section>
 
                     <section class="settings-section" aria-labelledby="settings-dates-title">
                         <h2 id="settings-dates-title" class="settings-section-title">Dates</h2>
-                        <div class="settings-row settings-row-wide">
-                            <div class="settings-text">
-                                <div id="settings-default-date-label" class="settings-label">Default date field</div>
-                                <div class="settings-hint">Set by the calendar button on tasks and by bulk reschedule; always shown in the add and edit dialog.</div>
-                            </div>
-                            <div class="settings-multi-chip" role="group" aria-labelledby="settings-default-date-label">
-                                <label v-for="field in ['due', 'scheduled', 'wait', 'until']" :key="field" class="settings-chip" :class="{ active: isRescheduleFieldSelected(field) }" :title="dateFieldHints[field]">
-                                    <input type="checkbox" :checked="isRescheduleFieldSelected(field)" @change="toggleRescheduleField(field)">
-                                    <span>{{ field }}</span>
-                                </label>
-                            </div>
-                        </div>
-                        <div class="settings-row settings-row-wide">
-                            <div class="settings-text">
-                                <div id="settings-presets-label" class="settings-label">Quick date buttons</div>
-                                <div class="settings-hint">The first three buttons of every date picker. Value is a Taskwarrior date like <code>today</code>, <code>sonw</code> or <code>fri</code>; <code>{field}</code> is the task's current date, so <code>{field}+1d</code> moves it a day later (from today if it has none).</div>
-                            </div>
-                            <div class="settings-presets" role="group" aria-labelledby="settings-presets-label">
-                                <div v-for="(preset, index) in settingsAppDraft.reschedule_presets" :key="index" class="settings-preset">
-                                    <input type="text" class="text-input compact" v-model="preset.label" maxlength="20" :aria-label="`Button ${index + 1} label`" placeholder="Label" autocomplete="off">
-                                    <input type="text" class="text-input compact" v-model="preset.value" maxlength="40" :aria-label="`Button ${index + 1} value`" placeholder="{field}+1d" autocomplete="off" spellcheck="false">
-                                </div>
-                            </div>
-                        </div>
                         <div class="settings-row">
                             <div class="settings-text">
-                                <label class="settings-label" for="settings-plan-by">Plan by</label>
-                                <div class="settings-hint">The field the planner reads and sets. Scheduled is when to work on a task; due stays the deadline.</div>
+                                <div id="settings-default-date-label" class="settings-label">Default date field</div>
+                                <div class="settings-hint">Set by the calendar button on tasks and by bulk reschedule; always shown in the add and edit dialog. Several can be on.</div>
                             </div>
-                            <select id="settings-plan-by" class="text-input" v-model="settingsAppDraft.planner_date_field" aria-label="Planner date field">
-                                <option v-for="field in ['scheduled', 'due', 'wait', 'until']" :key="field" :value="field">{{ field }}</option>
-                            </select>
+                            <div class="segmented" role="group" aria-labelledby="settings-default-date-label">
+                                <button v-for="field in ['due', 'scheduled', 'wait', 'until']" :key="field" type="button" :aria-pressed="isRescheduleFieldSelected(field)" :title="dateFieldHints[field]" @click="toggleRescheduleField(field)">{{ field[0].toUpperCase() + field.slice(1) }}</button>
+                            </div>
+                        </div>
+                        <div class="settings-row settings-row-stack">
+                            <div class="settings-text">
+                                <div id="settings-presets-label" class="settings-label">Quick date buttons</div>
+                                <div class="settings-hint">The first three buttons of every date picker. The date is a Taskwarrior date like <code>today</code>, <code>sonw</code> or <code>fri</code>; <code>{field}</code> is the task's current date, so <code>{field}+1d</code> moves it a day later (from today if it has none).</div>
+                            </div>
+                            <div class="settings-presets" role="group" aria-labelledby="settings-presets-label">
+                                <span class="settings-presets-head" aria-hidden="true">Label</span>
+                                <span class="settings-presets-head" aria-hidden="true">Date</span>
+                                <template v-for="(preset, index) in settingsAppDraft.reschedule_presets" :key="index">
+                                    <input type="text" class="text-input compact" v-model="preset.label" maxlength="20" :aria-label="`Button ${index + 1} label`" placeholder="Label" autocomplete="off">
+                                    <input type="text" class="text-input compact settings-mono" v-model="preset.value" maxlength="40" :aria-label="`Button ${index + 1} value`" placeholder="{field}+1d" autocomplete="off" spellcheck="false">
+                                </template>
+                            </div>
                         </div>
                     </section>
 
@@ -467,33 +377,44 @@
                         <h2 id="settings-planner-title" class="settings-section-title">Planner</h2>
                         <div class="settings-row">
                             <div class="settings-text">
-                                <label class="settings-label" for="settings-planner-days">Days</label>
-                                <div class="settings-hint">Day columns shown at once.</div>
+                                <div id="settings-plan-by-label" class="settings-label">Plan by</div>
+                                <div class="settings-hint">The date the planner reads and sets. Scheduled is when to work on a task; due stays the deadline. Also in the planner's toolbar.</div>
                             </div>
-                            <select id="settings-planner-days" class="text-input" v-model.number="settingsAppDraft.planner_days" aria-label="Planner days">
-                                <option :value="5">5 days</option>
-                                <option :value="7">7 days</option>
-                            </select>
+                            <div class="segmented" role="group" aria-labelledby="settings-plan-by-label">
+                                <button v-for="field in ['scheduled', 'due', 'wait', 'until']" :key="field" type="button" :aria-pressed="settingsAppDraft.planner_date_field === field" @click="settingsAppDraft.planner_date_field = field">{{ field[0].toUpperCase() + field.slice(1) }}</button>
+                            </div>
                         </div>
                         <div class="settings-row">
                             <div class="settings-text">
-                                <label class="settings-label" for="settings-planner-range">Range</label>
+                                <div id="settings-planner-days-label" class="settings-label">Days</div>
+                                <div class="settings-hint">Day columns shown at once. Also in the planner's toolbar.</div>
+                            </div>
+                            <div class="segmented" role="group" aria-labelledby="settings-planner-days-label">
+                                <button v-for="days in [5, 7]" :key="days" type="button" :aria-pressed="settingsAppDraft.planner_days === days" @click="settingsAppDraft.planner_days = days">{{ days }} days</button>
+                            </div>
+                        </div>
+                        <div class="settings-row">
+                            <div class="settings-text">
+                                <div id="settings-planner-range-label" class="settings-label">Range</div>
                                 <div class="settings-hint">Where the first column starts.</div>
                             </div>
-                            <select id="settings-planner-range" class="text-input" v-model="settingsAppDraft.planner_start" aria-label="Planner range">
-                                <option value="monday">Week from Monday</option>
-                                <option value="today">From today</option>
-                            </select>
+                            <div class="segmented" role="group" aria-labelledby="settings-planner-range-label">
+                                <button type="button" :aria-pressed="settingsAppDraft.planner_start === 'monday'" @click="settingsAppDraft.planner_start = 'monday'">Week from Monday</button>
+                                <button type="button" :aria-pressed="settingsAppDraft.planner_start === 'today'" @click="settingsAppDraft.planner_start = 'today'">From today</button>
+                            </div>
                         </div>
                         <div class="settings-row">
                             <div class="settings-text">
-                                <label class="settings-label" for="settings-planner-capacity">Tasks per day</label>
+                                <div class="settings-label">Tasks per day</div>
                                 <div class="settings-hint">Highlight days with more planned tasks.</div>
                             </div>
-                            <select id="settings-planner-capacity" class="text-input" v-model.number="settingsAppDraft.planner_capacity" aria-label="Planner capacity">
-                                <option :value="0">No limit</option>
-                                <option v-for="limit in [3, 4, 5, 6, 8, 10]" :key="limit" :value="limit">Warn above {{ limit }}</option>
-                            </select>
+                            <dropdown-menu
+                                v-model="settingsAppDraft.planner_capacity"
+                                :label="settingsAppDraft.planner_capacity ? `Warn above ${settingsAppDraft.planner_capacity}` : 'No limit'"
+                                :options="[{ value: 0, label: 'No limit' }, ...[3, 4, 5, 6, 8, 10].map((limit) => ({ value: limit, label: `Warn above ${limit}` }))]"
+                                aria-label="Tasks per day"
+                                align="right"
+                            ></dropdown-menu>
                         </div>
                     </section>
 
@@ -504,16 +425,20 @@
                                 <label class="settings-label" for="settings-plan-evening">Close the day from</label>
                                 <div class="settings-hint">From this time a hint asks to close the day, until tomorrow has a Top 3.</div>
                             </div>
-                            <input id="settings-plan-evening" type="time" class="text-input" v-model="settingsAppDraft.plan_evening_time" aria-label="Close the day from">
+                            <input id="settings-plan-evening" type="time" class="text-input compact settings-time" v-model="settingsAppDraft.plan_evening_time" aria-label="Close the day from">
                         </div>
                         <div class="settings-row">
                             <div class="settings-text">
-                                <label class="settings-label" for="settings-plan-week-day">Plan the week on</label>
+                                <div class="settings-label">Plan the week on</div>
                                 <div class="settings-hint">From this weekday a hint asks to plan the week until it is done (on Monday: the current week, otherwise the coming one).</div>
                             </div>
-                            <select id="settings-plan-week-day" class="text-input" v-model="settingsAppDraft.plan_week_day" aria-label="Plan the week on">
-                                <option v-for="day in ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']" :key="day" :value="day">{{ day[0].toUpperCase() + day.slice(1) }}</option>
-                            </select>
+                            <dropdown-menu
+                                v-model="settingsAppDraft.plan_week_day"
+                                :label="settingsAppDraft.plan_week_day[0].toUpperCase() + settingsAppDraft.plan_week_day.slice(1)"
+                                :options="['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map((day) => ({ value: day, label: day[0].toUpperCase() + day.slice(1) }))"
+                                aria-label="Plan the week on"
+                                align="right"
+                            ></dropdown-menu>
                         </div>
                     </section>
 
@@ -521,14 +446,12 @@
                         <h2 id="settings-completed-title" class="settings-section-title">Completed</h2>
                         <div class="settings-row">
                             <div class="settings-text">
-                                <label class="settings-label" for="settings-completed-days">Show the last</label>
+                                <div id="settings-completed-days-label" class="settings-label">Show the last</div>
                                 <div class="settings-hint">Time span of the Completed view and its counts.</div>
                             </div>
-                            <select id="settings-completed-days" class="text-input" v-model.number="settingsAppDraft.completed_days" aria-label="Completed range">
-                                <option :value="7">7 days</option>
-                                <option :value="30">30 days</option>
-                                <option :value="90">90 days</option>
-                            </select>
+                            <div class="segmented" role="group" aria-labelledby="settings-completed-days-label">
+                                <button v-for="days in [7, 30, 90]" :key="days" type="button" :aria-pressed="settingsAppDraft.completed_days === days" @click="settingsAppDraft.completed_days = days">{{ days }} days</button>
+                            </div>
                         </div>
                     </section>
 
@@ -550,7 +473,7 @@
                 </div>
 
                 <div v-else-if="mainMode === 'planner'" class="planner-view" :class="{ 'with-flow': flow.open, 'flow-backlog-focus': flowBacklogMode() !== '' }">
-                    <div class="planner-heading-row">
+                    <div class="planner-heading-row view-toolbar">
                         <div class="tasks-heading">Planner</div>
                         <div class="planner-range" role="group" aria-label="Planner range">
                             <button class="icon-btn small" type="button" aria-label="Previous range" title="Previous" @click="shiftPlannerRange(-1)">
@@ -562,17 +485,39 @@
                             </button>
                             <button v-if="planner.offset !== 0" class="btn small" type="button" @click="resetPlannerRange">Today</button>
                         </div>
-                        <div v-if="!multiSelectMode && !flow.open" class="planner-flow-buttons" role="group" aria-label="Planning flows">
-                            <button class="control-btn" type="button" @click="openPlanningFlow('day')">Plan today</button>
-                            <button class="control-btn" type="button" @click="openPlanningFlow('evening')">Close day</button>
-                            <button class="control-btn" type="button" @click="openPlanningFlow('week')">Plan week</button>
+                        <div class="view-toolbar-actions">
+                            <div class="segmented planner-days-switch" role="group" aria-label="Days shown">
+                                <button v-for="days in [5, 7]" :key="days" type="button" :aria-pressed="plannerDays() === days" @click="setPlannerDays(days)">{{ days }} days</button>
+                            </div>
+                            <button v-if="overduePlannerTasks().length && !multiSelectMode" class="control-btn planner-carry-over" type="button" @click="carryOverOverdueTasks">
+                                Move {{ overduePlannerTasks().length }} overdue to today
+                            </button>
+                            <dropdown-menu
+                                v-if="!multiSelectMode && !flow.open"
+                                class="planning-menu"
+                                label="Planning"
+                                :options="planningMenuOptions()"
+                                align="right"
+                                @select="openPlanningFlow"
+                            ></dropdown-menu>
+                            <button class="control-btn" :class="{ active: multiSelectMode }" type="button" @click="toggleMultiSelectMode">{{ multiSelectMode ? 'Done' : 'Select' }}</button>
+                            <label v-if="multiSelectMode && selectedTaskUuids.size" class="planner-plan-picker">Plan on <input type="date" class="text-input compact" @change="planSelectedOnDate($event.target.value); $event.target.value = ''"></label>
+                            <button v-if="multiSelectMode && selectedTaskUuids.size" class="control-btn danger" type="button" @click="unplanSelectedTasks">Unplan</button>
                         </div>
-                        <button v-if="overduePlannerTasks().length && !multiSelectMode" class="control-btn planner-carry-over" type="button" @click="carryOverOverdueTasks">
-                            Move {{ overduePlannerTasks().length }} overdue to today
-                        </button>
-                        <button class="control-btn" type="button" @click="toggleMultiSelectMode">{{ multiSelectMode ? 'Done' : 'Select' }}</button>
-                        <label v-if="multiSelectMode && selectedTaskUuids.size" class="planner-plan-picker">Plan on <input type="date" @change="planSelectedOnDate($event.target.value); $event.target.value = ''"></label>
-                        <button v-if="multiSelectMode && selectedTaskUuids.size" class="control-btn danger" type="button" @click="unplanSelectedTasks">Unplan</button>
+                    </div>
+                    <div class="view-options">
+                        <div class="calendar-chips" role="group" aria-label="Plan by">
+                            <span class="calendar-chips-label" title="The date the planner reads and a drop sets">Plan by</span>
+                            <button
+                                v-for="field in plannerFieldChoices()"
+                                :key="field"
+                                type="button"
+                                class="calendar-chip"
+                                :class="['type-' + field, { active: plannerFieldName() === field }]"
+                                :aria-pressed="plannerFieldName() === field"
+                                @click="setPlannerField(field)"
+                            ><span class="calendar-dot" aria-hidden="true"></span>{{ field[0].toUpperCase() + field.slice(1) }}</button>
+                        </div>
                     </div>
                     <!-- Planning flow step panel (docs/planning-flows.md) -->
                     <section v-if="flow.open" class="flow-panel" role="region" :aria-label="flowTitle()">
@@ -705,7 +650,7 @@
 
                 <!-- Month calendar (docs/calendar.md) -->
                 <div v-else-if="mainMode === 'calendar'" class="calendar-view">
-                    <div class="planner-heading-row">
+                    <div class="planner-heading-row view-toolbar">
                         <div class="tasks-heading">Calendar</div>
                         <div class="planner-range" role="group" aria-label="Calendar month">
                             <button class="icon-btn small" type="button" aria-label="Previous month" title="Previous month" @click="shiftCalendarMonth(-1)">
@@ -717,8 +662,18 @@
                             </button>
                             <button v-if="!calendarIsCurrentMonth()" class="btn small" type="button" @click="shiftCalendarMonth(0)">Today</button>
                         </div>
+                        <div class="view-toolbar-actions">
+                            <dropdown-menu
+                                v-if="settingsAppLoaded.nav_planner !== false"
+                                class="planning-menu"
+                                label="Planning"
+                                :options="planningMenuOptions()"
+                                align="right"
+                                @select="openPlanningFlow"
+                            ></dropdown-menu>
+                        </div>
                     </div>
-                    <div class="calendar-options">
+                    <div class="view-options calendar-options">
                         <div class="calendar-chips" role="group" aria-label="Show">
                             <span class="calendar-chips-label">Show</span>
                             <button
@@ -741,7 +696,7 @@
                                 :class="['type-' + type.key, { active: calendarMoves(type.key) }]"
                                 :aria-pressed="calendarMoves(type.key)"
                                 @click="toggleCalendarMove(type.key)"
-                            >{{ type.key }}</button>
+                            ><span class="calendar-dot" aria-hidden="true"></span>{{ type.label }}</button>
                         </div>
                     </div>
                     <div class="calendar-body" :class="{ 'with-day-panel': calendar.selectedDay }">
@@ -789,7 +744,7 @@
                         <aside
                             v-if="calendar.selectedDay"
                             class="calendar-day-panel"
-                            :class="{ 'planner-drop-target': planner.dragTarget === calendar.selectedDay }"
+                            :class="{ 'planner-drop-target': planner.dragTarget === calendar.selectedDay, 'calendar-dragging': Boolean(planner.draggedUuid) }"
                             :aria-label="calendarDayLabel(calendar.selectedDay)"
                             @dragover.prevent="onPlannerDragOver(calendar.selectedDay)"
                             @dragleave="onPlannerDragLeave(calendar.selectedDay, $event)"
@@ -809,7 +764,9 @@
                                         <span>{{ entry.task.description }}</span>
                                     </div>
                                     <planner-task-card v-else :task="entry.task">
-                                        <span class="calendar-type-badge" :class="'type-' + entry.type">{{ calendarTypeLabel(entry.type) }}</span>
+                                        <span class="calendar-type-badges">
+                                            <span v-for="type in entry.types" :key="type" class="calendar-type-badge" :class="'type-' + type">{{ calendarTypeLabel(type) }}</span>
+                                        </span>
                                     </planner-task-card>
                                 </template>
                             </div>
@@ -934,10 +891,10 @@
                                 </div>
                             </div>
                         </div>
-                        <label class="checkbox-row">
-                            <input type="checkbox" v-model="searchPendingOnly">
-                            Only pending
-                        </label>
+                        <div class="segmented" role="group" aria-label="Search in">
+                            <button type="button" :aria-pressed="searchPendingOnly" @click="searchPendingOnly = true">Pending</button>
+                            <button type="button" :aria-pressed="!searchPendingOnly" @click="searchPendingOnly = false">All tasks</button>
+                        </div>
                     </div>
 
                     <div v-if="!multiSelectMode && overdueTasks.length" class="overdue-banner" role="status">
@@ -1707,43 +1664,6 @@
                 <div v-else-if="modal.type === 'filter'" class="field">
                     <label>Name</label>
                     <input aria-label="Filter name" ref="modalNameInput" type="text" v-model="modal.filterName" class="text-input" placeholder="My filter">
-
-                    <label>Icon</label>
-                    <div class="emoji-picker">
-                        <button
-                            type="button"
-                            class="emoji-choice"
-                            :class="{ active: !modal.filterIcon }"
-                            @click="modal.filterIcon = ''"
-                        >
-                            None
-                        </button>
-                        <button
-                            v-for="emoji in emojiPicker.filterIcons"
-                            :key="emoji"
-                            type="button"
-                            class="emoji-choice"
-                            :class="{ active: modal.filterIcon === emoji }"
-                            @click="modal.filterIcon = emoji"
-                            :aria-label="`Use icon ${emoji}`"
-                        >
-                            {{ emoji }}
-                        </button>
-                    </div>
-                    <div class="emoji-input-row">
-                        <input
-                            type="text"
-                            class="text-input emoji-icon-input"
-                            v-model="modal.filterIcon"
-                            placeholder="Type/paste an emoji"
-                            inputmode="text"
-                            autocomplete="off"
-                            aria-label="Custom emoji icon"
-                        >
-                        <div class="emoji-hint">
-                            Tip: Windows <code>Win</code>+<code>.</code> (or <code>Win</code>+<code>;</code>), macOS <code>Ctrl</code>+<code>Cmd</code>+<code>Space</code>, Linux often <code>Ctrl</code>+<code>Shift</code>+<code>U</code> then hex.
-                        </div>
-                    </div>
 
                     <label>Filter</label>
                     <input

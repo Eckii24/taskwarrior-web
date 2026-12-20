@@ -42,6 +42,19 @@ const choiceList = (allowed, fallback) => ({
     serialize: (value) => value,
 });
 
+// An order of all allowed keys, stored comma separated. Unknown keys are refused;
+// missing ones keep their default place at the end.
+const orderList = (allowed) => ({
+    default: () => allowed.join(','),
+    parse(raw) {
+        if (typeof raw !== 'string') return { error: 'must be a comma separated string' };
+        const values = Array.from(new Set(raw.split(',').map((value) => value.trim()).filter(Boolean)));
+        if (values.some((value) => !allowed.includes(value))) return { error: `may only contain ${allowed.join(', ')}` };
+        return { value: [...values, ...allowed.filter((value) => !values.includes(value))].join(',') };
+    },
+    serialize: (value) => value,
+});
+
 // The three quick-pick buttons of the date toolbar: { label, value } where value is a
 // Taskwarrior date expression and `{field}` stands for the field being changed.
 const DEFAULT_RESCHEDULE_PRESETS = [
@@ -133,7 +146,10 @@ const APP_SETTINGS = {
     nav_planner: flag(true),
     nav_calendar: flag(true),
     nav_completed: flag(true),
+    nav_filters: flag(true),
     nav_projects: flag(true),
+    // Sidebar entries below Add and Search, top to bottom (views, built-in filters, sections).
+    nav_order: orderList(['planner', 'calendar', 'inbox', 'today', 'next', 'all', 'completed', 'filters', 'projects']),
 };
 
 // Normalized settings from stored rows; invalid stored values fall back to defaults.

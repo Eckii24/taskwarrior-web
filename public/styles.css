@@ -152,16 +152,6 @@ a:hover {
     height: 20px;
 }
 
-.emoji-icon {
-    width: 20px;
-    height: 20px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 18px;
-    line-height: 1;
-}
-
 .brand-icon {
     object-fit: cover;
 }
@@ -345,108 +335,9 @@ a:hover {
     margin: 6px 10px;
 }
 
-.filter-entry {
-    display: block;
-}
-
-.filter-row {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    border-radius: 12px;
-}
-
-.filter-row.dragging {
-    opacity: 0.45;
-}
-
-.filter-row.drop-before::before,
-.filter-row.drop-after::after {
-    content: '';
-    position: absolute;
-    right: 8px;
-    left: 8px;
-    height: 3px;
-    border-radius: 3px;
-    background: var(--accent);
-    box-shadow: 0 0 0 3px rgba(203, 166, 247, 0.2);
-    pointer-events: none;
-}
-
-.filter-row.drop-before::before {
-    top: -4px;
-}
-
-.filter-row.drop-after::after {
-    bottom: -4px;
-}
-
-.filter-drop-zone {
-    height: 0;
-    margin: 0 10px;
-    border-radius: 8px;
-    transition: height 120ms ease, background 120ms ease;
-}
-
-.filter-drop-zone.active {
-    height: 14px;
-    background: rgba(203, 166, 247, 0.38);
-    outline: 1px dashed rgba(203, 166, 247, 0.8);
-}
-
-.filter-drop-zone.start {
-    margin-top: 0;
-}
-
-.filter-drop-zone.end {
-    margin-top: 2px;
-    margin-bottom: 4px;
-}
-
-.drag-handle {
-    width: 36px;
-    height: 36px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: grab;
-    color: var(--muted);
-    border-radius: 10px;
-    flex: 0 0 auto;
-    touch-action: none;
-}
-
-.drag-handle .svg-icon {
-    width: 18px;
-    height: 18px;
-}
-
-.drag-handle:hover,
-.drag-handle:focus-visible {
-    color: var(--text);
-    background: var(--hover);
-    outline: none;
-}
-
-.drag-handle:active {
-    cursor: grabbing;
-}
-
 .filter-item {
     flex: 1;
     min-height: 44px;
-}
-
-.filter-actions {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.filter-actions .icon-btn.small {
-    width: 36px;
-    height: 36px;
 }
 
 .add-filter {
@@ -520,17 +411,6 @@ a:hover {
     font-weight: 800;
 }
 
-.settings-section > .settings-presets {
-    display: grid;
-    gap: 8px;
-}
-
-.settings-preset {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 8px;
-}
-
 .settings-hint {
     margin: -4px 0 12px;
 }
@@ -567,13 +447,6 @@ a:hover {
     display: block;
     color: var(--text);
     font-weight: 600;
-}
-
-.settings-row select.text-input {
-    flex: 0 0 auto;
-    width: auto;
-    min-width: 170px;
-    font-family: inherit;
 }
 
 .settings-hint {
@@ -662,59 +535,6 @@ a:hover {
 .settings-switch:focus-visible {
     outline: 2px solid var(--ctp-lavender);
     outline-offset: 2px;
-}
-
-/* Built-in filters: name, query, shown. */
-.settings-filter-head,
-.settings-filter-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 44px;
-    grid-template-areas: "name query switch";
-    gap: 8px;
-    align-items: center;
-}
-
-.settings-filter-head {
-    margin-bottom: 6px;
-    color: var(--muted);
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-}
-
-.settings-filter-row {
-    margin-bottom: 8px;
-}
-
-.settings-filter-row:last-child {
-    margin-bottom: 0;
-}
-
-.settings-filter-name { grid-area: name; }
-.settings-filter-query { grid-area: query; }
-.settings-filter-row .settings-switch { grid-area: switch; }
-
-.settings-filter-query {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
-}
-
-@media (max-width: 640px) {
-    .settings-filter-head {
-        display: none;
-    }
-
-    .settings-filter-row {
-        grid-template-columns: minmax(0, 1fr) 44px;
-        grid-template-areas:
-            "name switch"
-            "query query";
-        margin-bottom: 14px;
-    }
-
-    .settings-row select.text-input {
-        flex: 1 1 100%;
-    }
 }
 
 .settings-actions {
@@ -1262,55 +1082,6 @@ a:hover {
     outline: none;
 }
 
-.emoji-picker {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    align-items: center;
-    border: none;
-    background: transparent;
-    border-radius: 12px;
-    padding: 6px 0;
-}
-
-.emoji-choice {
-    border: none;
-    background: transparent;
-    color: var(--text);
-    border-radius: 10px;
-    padding: 8px 10px;
-    cursor: pointer;
-    line-height: 1;
-}
-
-.emoji-choice.active {
-    background: rgba(180, 190, 254, 0.12);
-}
-
-.emoji-input-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-}
-
-.emoji-icon-input {
-    flex: 0 0 220px;
-    max-width: 320px;
-}
-
-.emoji-hint {
-    flex: 1 1 320px;
-    color: var(--muted);
-    font-size: 0.85rem;
-    line-height: 1.35;
-}
-
-.emoji-hint code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
-    font-size: 0.85em;
-}
-
  .text-input.compact {
      padding: 8px 10px;
      border-radius: 10px;
@@ -1320,14 +1091,6 @@ a:hover {
 .text-input:focus {
     outline: none;
     border-color: rgba(180, 190, 254, 0.7);
-}
-
-.checkbox-row {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    margin-top: 6px;
-    color: var(--text);
 }
 
 .modal-footer {
@@ -2048,8 +1811,7 @@ textarea:disabled {
 .btn,
 .control-btn,
 .attribute-btn,
-.schedule-btn,
-.emoji-choice {
+.schedule-btn {
     transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
 }
 
@@ -2499,8 +2261,7 @@ textarea:disabled {
     }
 
     .attribute-btn,
-    .schedule-btn,
-    .emoji-choice {
+    .schedule-btn {
         min-height: 44px;
     }
 
@@ -2630,7 +2391,6 @@ textarea:disabled {
         max-width: none;
     }
 }
-}
 
 /* Live search above the task list */
 .search-bar {
@@ -2648,11 +2408,6 @@ textarea:disabled {
 
 .search-input-wrap .text-input {
     margin-bottom: 0;
-}
-
-.search-bar .checkbox-row {
-    margin-top: 0;
-    white-space: nowrap;
 }
 
 /* Overdue hint above the task list */
@@ -3040,12 +2795,6 @@ button.project-toggle:hover {
     margin: 0;
 }
 
-.planner-backlog-sort {
-    flex: 0 0 auto;
-    width: auto;
-    margin: 0;
-}
-
 .plan-choices {
     display: flex;
     flex-wrap: wrap;
@@ -3065,7 +2814,6 @@ button.project-toggle:hover {
     .planner-heading-row { gap: 8px; }
     .planner-range { flex: 1 0 100%; justify-content: space-between; }
     .planner-range-label { flex: 1 1 auto; min-width: 0; }
-    .planner-heading-row > .control-btn { flex: 1 1 auto; justify-content: center; }
 
     .planner-date-strip {
         display: flex;
@@ -3154,11 +2902,6 @@ button.project-toggle:hover {
 }
 
 /* Planning flows (docs/planning-flows.md) */
-.settings-row input[type="time"].text-input {
-    flex: 0 0 auto;
-    width: auto;
-    min-width: 170px;
-}
 
 .planning-hint {
     display: flex;
@@ -3174,8 +2917,7 @@ button.project-toggle:hover {
     color: var(--text);
 }
 
-.planning-hint-actions,
-.planner-flow-buttons {
+.planning-hint-actions {
     display: inline-flex;
     flex-wrap: wrap;
     gap: 8px;
@@ -3646,4 +3388,467 @@ button.project-toggle:hover {
     .calendar-weekdays span { padding: 4px 2px; text-align: center; }
     .calendar-day-panel { max-height: none; }
     .calendar-options { gap: 8px; }
+}
+
+/* ------------------------------------------------------------------------
+   Layout: wider content, collapsible desktop sidebar
+   ------------------------------------------------------------------------ */
+.main-content {
+    max-width: 1280px;
+}
+
+.settings-view {
+    max-width: 920px;
+}
+
+.sidebar-collapse,
+.sidebar-expand {
+    display: none;
+}
+
+@media (min-width: 900px) {
+    /* The month needs every pixel; the planner already spans the width. */
+    .main-content:has(.calendar-view) {
+        max-width: none;
+    }
+
+    .sidebar-collapse {
+        display: inline-flex;
+    }
+
+    /* The root element is Vue's mount container (no bindings): the class sits on the sidebar. */
+    .app-shell:has(> .sidebar.collapsed) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sidebar.collapsed {
+        display: none;
+    }
+
+    .sidebar.collapsed ~ .main {
+        grid-column: 1;
+    }
+
+    .sidebar.collapsed ~ .main .main-content {
+        padding-left: 66px;
+    }
+
+    .sidebar-expand {
+        position: fixed;
+        top: 28px;
+        left: 16px;
+        z-index: 12;
+        display: inline-flex;
+        background: var(--panel-elevated);
+        box-shadow: var(--shadow-soft);
+    }
+}
+
+/* Sidebar filters: plain rows; the edit button shows on hover or focus. */
+.filter-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.filter-row .filter-edit {
+    flex: 0 0 auto;
+    border-color: transparent;
+    color: var(--muted);
+    opacity: 0;
+    transition: opacity 120ms ease;
+}
+
+.filter-row:hover .filter-edit,
+.filter-row:focus-within .filter-edit {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .filter-row .filter-edit {
+        opacity: 0.7;
+    }
+}
+
+/* ------------------------------------------------------------------------
+   Shared controls: segmented choice, dropdown menu
+   ------------------------------------------------------------------------ */
+.segmented {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: rgba(17, 17, 27, 0.28);
+}
+
+.segmented > button {
+    appearance: none;
+    min-height: 30px;
+    padding: 4px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease;
+}
+
+.segmented > button:hover {
+    background: var(--hover);
+    color: var(--text);
+}
+
+.segmented > button[aria-pressed="true"] {
+    background: rgba(203, 166, 247, 0.22);
+    box-shadow: inset 0 0 0 1px rgba(203, 166, 247, 0.5);
+    color: var(--text);
+}
+
+.segmented > button:focus-visible {
+    outline: 2px solid var(--ctp-lavender);
+    outline-offset: 1px;
+}
+
+.menu-wrap {
+    position: relative;
+    display: inline-flex;
+}
+
+.menu-trigger {
+    min-height: 38px;
+}
+
+.menu-chevron {
+    width: 16px;
+    height: 16px;
+    margin-right: -4px;
+    opacity: 0.7;
+}
+
+.menu-dropdown {
+    position: absolute;
+    top: 100%;
+    z-index: 40;
+    display: grid;
+    gap: 2px;
+    min-width: 200px;
+    margin-top: 6px;
+    padding: 6px;
+}
+
+.menu-dropdown.align-left {
+    left: 0;
+}
+
+.menu-dropdown.align-right {
+    right: 0;
+}
+
+.menu-dropdown .dropdown-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    min-height: 36px;
+    white-space: nowrap;
+}
+
+.dropdown-item-hint {
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 400;
+}
+
+/* ------------------------------------------------------------------------
+   Planner and calendar: one toolbar layout
+   ------------------------------------------------------------------------ */
+.view-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+}
+
+.view-toolbar .tasks-heading {
+    flex: 0 0 auto;
+    margin: 4px 4px 4px 2px;
+}
+
+.view-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.view-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+}
+
+.planner-view .type-scheduled { --type-color: var(--ctp-mauve); }
+.planner-view .type-due { --type-color: var(--ctp-red); }
+.planner-view .type-wait { --type-color: var(--ctp-blue); }
+.planner-view .type-until { --type-color: var(--ctp-peach); }
+
+.planner-plan-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.planner-plan-picker .text-input {
+    width: auto;
+    margin: 0;
+}
+
+/* A column layout instead of grid rows: the day columns take the room that is left. */
+.planner-view {
+    display: flex;
+    flex-direction: column;
+}
+
+.planner-view > * {
+    flex: 0 0 auto;
+}
+
+.planner-view > .planner-columns {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.planner-backlog-sort {
+    flex: 0 0 auto;
+}
+
+/* The day's list floats over the month on wider screens: the grid keeps its size.
+   While dragging it fades and lets drops through to the days below. */
+@media (min-width: 641px) {
+    .calendar-body.with-day-panel {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .calendar-day-panel {
+        position: fixed;
+        top: 16px;
+        right: 16px;
+        bottom: 16px;
+        z-index: 25;
+        width: min(400px, calc(100vw - 32px));
+        max-height: none;
+        border-style: solid;
+        border-color: rgba(180, 190, 254, 0.24);
+        background: var(--panel-elevated);
+        box-shadow: var(--shadow);
+        transition: opacity 150ms ease;
+        animation: calendar-panel-in 160ms ease;
+    }
+
+    .calendar-day-panel.calendar-dragging {
+        opacity: 0.2;
+        pointer-events: none;
+    }
+}
+
+@keyframes calendar-panel-in {
+    from {
+        opacity: 0;
+        transform: translateX(16px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .calendar-day-panel {
+        animation: none;
+    }
+}
+
+.calendar-type-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+.calendar-type-badges .calendar-type-badge {
+    margin-top: 0;
+}
+
+/* ------------------------------------------------------------------------
+   Settings page
+   ------------------------------------------------------------------------ */
+.settings-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.settings-section-head .settings-section-title {
+    margin: 0;
+}
+
+.settings-list {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.settings-list-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+}
+
+.settings-list-row + .settings-list-row {
+    border-top: 1px solid var(--line);
+}
+
+.settings-move {
+    display: inline-flex;
+    flex: 0 0 auto;
+    gap: 2px;
+}
+
+.settings-move .icon-btn {
+    width: 28px;
+    height: 28px;
+    border-color: transparent;
+    color: var(--muted);
+}
+
+.settings-move .icon-btn:hover:not(:disabled) {
+    color: var(--text);
+}
+
+.settings-move .icon-btn:disabled {
+    opacity: 0.2;
+}
+
+.settings-list-icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    color: var(--muted);
+}
+
+.settings-list-row .settings-text {
+    display: grid;
+    flex: 1 1 auto;
+    gap: 4px;
+}
+
+.settings-list-row .settings-hint {
+    margin: 0;
+}
+
+.settings-row-hidden .settings-list-icon {
+    opacity: 0.5;
+}
+
+.settings-filter-query,
+.settings-mono,
+.settings-query {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+}
+
+.settings-filter-query {
+    max-width: 560px;
+    margin: 0;
+    font-size: 0.86rem;
+}
+
+.settings-query {
+    color: var(--muted);
+    font-size: 0.82rem;
+    overflow-wrap: anywhere;
+}
+
+.settings-empty {
+    padding-top: 10px;
+    color: var(--muted);
+}
+
+.settings-row-stack {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.settings-row-stack .settings-text {
+    flex: 0 0 auto;
+}
+
+.settings-presets {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px 8px;
+    max-width: 560px;
+}
+
+.settings-presets-head {
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.settings-presets .text-input {
+    margin: 0;
+}
+
+.settings-row .settings-time {
+    flex: 0 0 auto;
+    width: 130px;
+    margin: 0;
+}
+
+@media (max-width: 640px) {
+    .settings-move .icon-btn {
+        width: 34px;
+        height: 34px;
+    }
+
+    .settings-row .segmented {
+        flex: 1 1 100%;
+    }
+
+    .settings-row .segmented > button {
+        flex: 1 1 auto;
+    }
+}
+
+/* Phones: the toolbar actions get a row of their own, evenly wide. */
+@media (max-width: 640px) {
+    .view-toolbar-actions {
+        flex: 1 1 100%;
+        margin-left: 0;
+    }
+
+    .view-toolbar-actions > .control-btn,
+    .view-toolbar-actions > .menu-wrap,
+    .view-toolbar-actions > .segmented {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+
+    .view-toolbar-actions .menu-trigger,
+    .view-toolbar-actions .segmented > button {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+
+    .view-options {
+        gap: 8px;
+    }
 }

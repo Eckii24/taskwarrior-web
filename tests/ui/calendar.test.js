@@ -91,7 +91,7 @@ describe('Calendar view', () => {
         await drop('mover', day);
         expect(byUuid(backend, 'mover')).toMatchObject({ scheduled: day, due: today() });
 
-        chip('Move sets', 'due').click();
+        chip('Move sets', 'Due').click();
         await settle(vm);
         expect(backend.state.settings.calendar_move).toBe('scheduled,due');
         await drop('mover', addDays(day, 1));
@@ -101,9 +101,9 @@ describe('Calendar view', () => {
         await drop('loose', day);
         expect(byUuid(backend, 'loose')).toMatchObject({ scheduled: day, due: day });
 
-        chip('Move sets', 'scheduled').click();
+        chip('Move sets', 'Scheduled').click();
         await settle(vm);
-        chip('Move sets', 'due').click();
+        chip('Move sets', 'Due').click();
         await settle(vm);
         await drop('mover', day);
         expect(vm.toast.text).toBe('Choose under "Move sets" which dates a drop sets');
@@ -128,5 +128,31 @@ describe('Calendar view', () => {
         vm.settingsAppLoaded = { ...vm.settingsAppLoaded, nav_calendar: false };
         await settle(vm);
         expect(Array.from(document.querySelectorAll('.nav-item')).some((el) => el.textContent.includes('Calendar'))).toBe(false);
+    });
+
+    test('the day panel closes with Escape; the Planning menu opens a flow in the planner', async () => {
+        const backend = createMockBackend();
+        const day = otherDay();
+        backend.state.tasks.push(task('twice', { due: day, wait: day }));
+        const { vm } = mountWithBackend(backend);
+        await settle(vm);
+        vm.selectCalendar();
+        await settle(vm);
+
+        cell(day).querySelector('.calendar-day-number').click();
+        await settle(vm);
+        // One card with both dates as badges.
+        expect(Array.from(document.querySelectorAll('.calendar-day-panel .calendar-type-badge')).map((el) => el.textContent)).toEqual(['Due', 'Wait']);
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await settle(vm);
+        expect(document.querySelector('.calendar-day-panel')).toBeNull();
+
+        document.querySelector('.calendar-view .planning-menu .menu-trigger').click();
+        await settle(vm);
+        Array.from(document.querySelectorAll('.calendar-view .planning-menu [role="menuitem"]')).find((el) => el.textContent.includes('Plan today')).click();
+        await settle(vm);
+        expect(vm.mainMode).toBe('planner');
+        expect(vm.flow.open).toBe(true);
+        expect(vm.flow.kind).toBe('day');
     });
 });

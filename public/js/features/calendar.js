@@ -8,7 +8,7 @@ import { addDays, dateKey } from '../lib/planner.js';
 
 const listOf = (value) => String(value ?? '').split(',').map((entry) => entry.trim()).filter(Boolean);
 
-export function createCalendarFeature({ apiClient, queryService, commandService }) {
+export function createCalendarFeature({ queryService, commandService }) {
     return {
         data() {
             return {
@@ -66,18 +66,9 @@ export function createCalendarFeature({ apiClient, queryService, commandService 
             },
 
             // Both choices are app settings, so phone and desktop share them.
-            async saveCalendarSetting(key, values) {
+            saveCalendarSetting(key, values) {
                 const value = CALENDAR_TYPES.map((type) => type.key).filter((type) => values.includes(type)).join(',');
-                const previous = this.settingsAppLoaded[key];
-                this.settingsAppLoaded = { ...this.settingsAppLoaded, [key]: value };
-                const result = await apiClient.updateSettings({ [key]: value });
-                if (!result?.success) {
-                    this.settingsAppLoaded = { ...this.settingsAppLoaded, [key]: previous };
-                    this.showToast(result?.error || 'Failed to save the calendar setting', 'error');
-                    return false;
-                }
-                this.settingsAppDraft = { ...this.settingsAppDraft, [key]: value };
-                return true;
+                return this.saveAppSetting(key, value, 'Failed to save the calendar setting');
             },
 
             async toggleCalendarShow(type) {

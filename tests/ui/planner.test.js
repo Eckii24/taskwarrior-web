@@ -282,7 +282,7 @@ describe('Planner view', () => {
         await filterBy('');
         expect(backlog()).toEqual(['Write report', 'Call bank', 'Water plants']);
 
-        // Project tree: clicking a project filters by it, clicking it again clears it.
+        // Project tree: clicking a project filters by it and closes the tree; clicking it again clears it.
         document.querySelector('.planner-backlog-projects').click();
         await settle(vm);
         const projectButton = (name) => Array.from(document.querySelectorAll('.backlog-project-tree .project-item')).find((btn) => btn.title === name);
@@ -293,6 +293,10 @@ describe('Planner view', () => {
         await settle(vm);
         expect(vm.planner.backlogQuery).toBe('project:Work');
         expect(backlog()).toEqual(['Write report']);
+        expect(document.querySelector('.backlog-project-tree')).toBeNull();
+        expect(document.querySelector('.planner-backlog-projects').textContent).toBe('Work');
+        document.querySelector('.planner-backlog-projects').click();
+        await settle(vm);
         projectButton('Work').click();
         await settle(vm);
         jest.advanceTimersByTime(300);
@@ -300,9 +304,16 @@ describe('Planner view', () => {
         expect(vm.planner.backlogQuery).toBe('');
         expect(backlog()).toEqual(['Write report', 'Call bank', 'Water plants']);
 
-        // By project: collapsible groups, tasks without a project last.
-        vm.planner.backlogSort = 'project';
+        // By project (sort menu): collapsible groups, tasks without a project last.
+        const sortMenu = document.querySelector('.planner-backlog-sort .menu-trigger');
+        expect(sortMenu.textContent.trim()).toBe('Sort: Urgency');
+        sortMenu.click();
         await settle(vm);
+        Array.from(document.querySelectorAll('.planner-backlog-sort [role="menuitemradio"]')).find((el) => el.textContent.includes('Project')).click();
+        await settle(vm);
+        expect(vm.planner.backlogSort).toBe('project');
+        expect(document.querySelector('.planner-backlog-sort [role="menu"]')).toBeNull();
+        expect(sortMenu.textContent.trim()).toBe('Sort: Project');
         expect(backlog()).toEqual(['Water plants', 'Write report', 'Call bank']);
         const groupHeaders = () => Array.from(document.querySelectorAll('.planner-backlog-group-header'));
         expect(groupHeaders().map((el) => el.firstChild.textContent)).toEqual(['Home.Garden', 'Work', 'No project']);
@@ -443,5 +454,43 @@ describe('Planner view', () => {
         vm.settingsAppLoaded = { ...vm.settingsAppLoaded, planner_date_field: 'wait' };
         await vm.loadPlanner();
         expect(seen).toContain('( +PENDING or +WAITING ) export');
+    });
+
+    test('toolbar switches between 5 and 7 days and the date it plans by', async () => {
+        const backend = createMockBackend();
+        backend.state.settings = { ...backend.state.settings, planner_date_field: 'scheduled', planner_days: 5 };
+        const { vm } = mountWithBackend(backend);
+        await settle(vm);
+        vm.selectPlanner();
+        await settle(vm);
+        const dates = vm.plannerDates();
+        backend.state.tasks.push(
+            { uuid: 'sched', description: 'By schedule', status: 'pending', urgency: 1, scheduled: dates[1] },
+            { uuid: 'due', description: 'By deadline', status: 'pending', urgency: 1, due: dates[2] },
+        );
+        await vm.refreshCurrentPanel();
+        await settle(vm);
+        const columnOf = (uuid) => document.querySelector(`.planner-columns [data-task-uuid="${uuid}"]`)?.closest('.planner-day-column');
+        const segment = (text) => Array.from(document.querySelectorAll('.planner-days-switch button')).find((el) => el.textContent.trim() === text);
+        const chip = (text) => Array.from(document.querySelectorAll('.view-options [aria-label="Plan by"] .calendar-chip')).find((el) => el.textContent.trim() === text);
+
+        expect(document.querySelectorAll('.planner-columns .planner-day-column:not(.planner-before-today):not(.planner-later)')).toHaveLength(5);
+        expect(segment('5 days').getAttribute('aria-pressed')).toBe('true');
+        segment('7 days').click();
+        await settle(vm);
+        expect(backend.state.settings.planner_days).toBe(7);
+        expect(document.querySelectorAll('.planner-columns .planner-day-column:not(.planner-before-today):not(.planner-later)')).toHaveLength(7);
+        expect(segment('7 days').getAttribute('aria-pressed')).toBe('true');
+
+        expect(columnOf('sched')).toBeTruthy();
+        expect(columnOf('due')).toBeFalsy();
+        expect(chip('Scheduled').getAttribute('aria-pressed')).toBe('true');
+        chip('Due').click();
+        await settle(vm);
+        expect(backend.state.settings.planner_date_field).toBe('due');
+        expect(columnOf('due')).toBeTruthy();
+        expect(columnOf('sched')).toBeFalsy();
+        // The settings page draft follows, so it shows no unsaved change.
+        expect(vm.settingsDirty).toBe(false);
     });
 });

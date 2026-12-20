@@ -272,21 +272,28 @@ describe('Settings page, taskrc editor and sync', () => {
 
         const toggle = (label) => document.querySelector(`.settings-view button[aria-label="${label}"]`);
         toggle('Hide Completed').click();
-        toggle('Hide Today filter').click();
+        toggle('Hide Today').click();
+        // Every sidebar entry is one row of one list, reordered with up/down buttons.
+        toggle('Move Completed up').click();
+        toggle('Move Completed up').click();
         await settle(vm);
         expect(vm.settingsDirty).toBe(true);
         expect(document.querySelector('.settings-dirty').textContent).toBe('Unsaved changes');
-        expect(document.querySelector('[aria-label="Completed range"]')).toBeTruthy();
+        expect(Array.from(document.querySelectorAll('.settings-list[aria-label="Sidebar entries"] .settings-label')).map((el) => el.textContent))
+            .toEqual(['Planner', 'Calendar', 'Inbox', 'Today', 'Completed', 'Next', 'All', 'Filters', 'Projects']);
+        expect(toggle('Move Planner up').disabled).toBe(true);
 
         save().click();
         await settle(vm);
         expect(backend.state.settings.nav_completed).toBe(false);
         expect(backend.state.builtinFilters.today.visible).toBe(false);
+        expect(backend.state.settings.nav_order).toBe('planner,calendar,inbox,today,completed,next,all,filters,projects');
         expect(vm.toast.text).toBe('Saved settings');
         expect(vm.settingsDirty).toBe(false);
         expect(document.querySelector('.settings-save-bar')).toBeNull();
         expect(navLabels()).not.toContain('Completed');
         expect(navLabels()).not.toContain('Today');
+        expect(navLabels()).toEqual(['Add', 'Search', 'Planner', 'Calendar', 'Inbox', 'Next', 'All']);
         // The hidden view is left for the default one.
         expect(vm.selectedView).toEqual({ type: 'builtin', key: 'next' });
     });

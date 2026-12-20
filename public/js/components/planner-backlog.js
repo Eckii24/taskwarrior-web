@@ -66,11 +66,15 @@ export const plannerBacklog = {
                     :aria-expanded="root.planner.backlogTreeOpen"
                     @click="root.planner.backlogTreeOpen = !root.planner.backlogTreeOpen"
                 >{{ root.backlogProjectFilter() || 'Projects' }}</button>
-                <select class="text-input compact planner-backlog-sort" v-model="root.planner.backlogSort" aria-label="Sort unplanned tasks">
-                    <option value="urgency">Urgency</option>
-                    <option value="due">Deadline</option>
-                    <option value="project">By project</option>
-                </select>
+                <dropdown-menu
+                    class="planner-backlog-sort"
+                    v-model="root.planner.backlogSort"
+                    :label="'Sort: ' + root.backlogSortLabel()"
+                    :options="root.backlogSortOptions()"
+                    aria-label="Sort unplanned tasks"
+                    align="right"
+                    icon="M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z"
+                ></dropdown-menu>
             </div>
             <div v-if="root.planner.backlogFilterError" class="planner-backlog-error" role="alert">{{ root.planner.backlogFilterError }}</div>
             <ul v-if="root.planner.backlogTreeOpen" class="backlog-project-tree" aria-label="Filter by project">

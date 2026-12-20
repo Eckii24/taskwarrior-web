@@ -1,4 +1,4 @@
-// Built-in and custom filters: CRUD, visibility and drag/keyboard reordering.
+// Built-in and custom filters: CRUD, visibility and reordering (on the settings page).
 
 const BUILTIN_KEYS = ['today', 'inbox', 'next', 'all'];
 const SECTION_STORAGE_KEY = 'taskwarrior-web.filters';
@@ -23,26 +23,14 @@ export function createFiltersFeature({ apiClient }) {
             };
             return {
                 builtinFilters,
-                // Editable copy for the settings page (visibility, name, query).
+                // Editable copy for the settings page (visibility, query; names are fixed).
                 settingsBuiltinDraft: Object.fromEntries(BUILTIN_KEYS.map((key) => {
-                    const { visible, name, filter } = builtinFilters[key];
-                    return [key, { visible, name, filter }];
+                    const { visible, filter } = builtinFilters[key];
+                    return [key, { visible, filter }];
                 })),
                 filters: [],
                 filtersSectionOpen: readSectionOpen(),
-                draggedFilterId: null,
-                insertionTarget: null,
-                emojiPicker: {
-                    filterIcons: ['⭐️', '🏠', '💼', '📌', '🧠', '🛒', '📅', '✅', '🔥', '🧹', '💡', '🧾', '📚', '🔁', '🎯', '🧰', '🔒', '🌱', '💤', '🧪'],
-                },
             };
-        },
-        computed: {
-            modalFilterIconLabel() {
-                if (this.modal?.type !== 'filter') return '';
-                const raw = String(this.modal?.filterIcon || '').trim();
-                return raw || 'None';
-            },
         },
         methods: {
             async refreshBuiltinFilters() {
@@ -66,7 +54,6 @@ export function createFiltersFeature({ apiClient }) {
 
                             draft[key] = {
                                 visible: next[key].visible,
-                                name: next[key].name,
                                 filter: next[key].filter,
                             };
                         }
@@ -101,7 +88,6 @@ export function createFiltersFeature({ apiClient }) {
                 const draft = this.settingsBuiltinDraft[key];
                 if (!current || !draft) return false;
                 return Boolean(draft.visible) !== Boolean(current.visible)
-                    || String(draft.name ?? '').trim() !== current.name
                     || String(draft.filter ?? '').trim() !== current.filter;
             },
 
@@ -115,7 +101,6 @@ export function createFiltersFeature({ apiClient }) {
 
                         const payload = {
                             visible: Boolean(draft.visible),
-                            name: String(draft.name ?? '').trim(),
                             filter: String(draft.filter ?? '').trim(),
                         };
 
@@ -159,7 +144,6 @@ export function createFiltersFeature({ apiClient }) {
                     if (!current) continue;
                     next[key] = {
                         visible: current.visible,
-                        name: current.name,
                         filter: current.filter,
                     };
                 }
@@ -175,10 +159,8 @@ export function createFiltersFeature({ apiClient }) {
                     filterId: null,
                     filterName: '',
                     filterValue: '',
-                    filterIcon: '',
                     originalFilterName: '',
                     originalFilterValue: '',
-                    originalFilterIcon: '',
                 };
                 this.resetCompletion();
                 this.$nextTick(() => {
@@ -189,7 +171,6 @@ export function createFiltersFeature({ apiClient }) {
             openEditFilter(filter) {
                 const name = filter?.name ? String(filter.name) : '';
                 const value = filter?.filter ? String(filter.filter) : '';
-                const icon = filter?.icon ? String(filter.icon) : '';
 
                 this.modal = {
                     open: true,
@@ -199,10 +180,8 @@ export function createFiltersFeature({ apiClient }) {
                     filterId: filter.id,
                     filterName: name,
                     filterValue: value,
-                    filterIcon: icon,
                     originalFilterName: name,
                     originalFilterValue: value,
-                    originalFilterIcon: icon,
                 };
                 this.resetCompletion();
                 this.$nextTick(() => {
@@ -241,77 +220,6 @@ export function createFiltersFeature({ apiClient }) {
                 }
             },
 
-            getDraggedFilterId(event) {
-                const stateId = Number(this.draggedFilterId);
-                if (Number.isFinite(stateId) && stateId > 0) return stateId;
-
-                const dt = event?.dataTransfer;
-                if (!dt || typeof dt.getData !== 'function') return null;
-
-                const raw = dt.getData('text/plain');
-                const parsed = Number(raw);
-                if (!Number.isFinite(parsed) || parsed <= 0) return null;
-                return parsed;
-            },
-
-            onFilterDragStart(filter, event) {
-                const id = Number(filter?.id);
-                if (!Number.isFinite(id) || id <= 0) return;
-
-                this.draggedFilterId = id;
-
-                const dt = event?.dataTransfer;
-                if (!dt) return;
-
-                try {
-                    dt.effectAllowed = 'move';
-                    // Firefox needs explicit data to enable drag.
-                    if (typeof dt.setData === 'function') {
-                        dt.setData('text/plain', String(id));
-                    }
-                } catch {
-                    // ignore
-                }
-            },
-
-            onFilterDragOver(filter, position, event) {
-                if (!this.draggedFilterId) return;
-
-                if (position === 'before') {
-                    const id = Number(filter?.id);
-                    if (!Number.isFinite(id) || id <= 0) return;
-
-                    const rect = event?.currentTarget?.getBoundingClientRect?.();
-                    const isRow = event?.currentTarget?.classList?.contains('filter-row');
-                    const dropAfter = isRow && rect && Number.isFinite(event?.clientY)
-                        && event.clientY >= rect.top + rect.height / 2;
-                    this.insertionTarget = { type: dropAfter ? 'after' : 'before', id };
-                    return;
-                }
-
-                if (position === 'start') {
-                    this.insertionTarget = { type: 'start' };
-                    return;
-                }
-
-                if (position === 'end') {
-                    this.insertionTarget = { type: 'end' };
-                }
-            },
-
-            onFiltersDragLeave(event) {
-                if (event?.relatedTarget && typeof event.relatedTarget.closest === 'function') {
-                    const stillInside = event.relatedTarget.closest('.filters');
-                    if (stillInside) return;
-                }
-                this.insertionTarget = null;
-            },
-
-            onFilterDragEnd() {
-                this.draggedFilterId = null;
-                this.insertionTarget = null;
-            },
-
             async persistFilterReorder(nextFilters) {
                 const list = Array.isArray(nextFilters) ? nextFilters : [];
                 if (list.length === 0) return;
@@ -329,45 +237,10 @@ export function createFiltersFeature({ apiClient }) {
                 }
             },
 
-            async onFilterDrop(targetFilter, event) {
-                const draggedId = this.getDraggedFilterId(event);
-                const targetId = Number(targetFilter?.id);
-                if (!draggedId || !Number.isFinite(targetId) || draggedId === targetId) {
-                    this.onFilterDragEnd();
-                    return;
-                }
-
-                const current = this.filters.slice();
-                const fromIndex = current.findIndex((f) => f.id === draggedId);
-                const targetIndex = current.findIndex((f) => f.id === targetId);
-                if (fromIndex === -1 || targetIndex === -1) {
-                    this.onFilterDragEnd();
-                    return;
-                }
-
-                const rect = event?.currentTarget?.getBoundingClientRect?.();
-                const dropAfter = rect && Number.isFinite(event?.clientY)
-                    ? event.clientY >= rect.top + rect.height / 2
-                    : false;
-                const [moved] = current.splice(fromIndex, 1);
-                let insertIndex = targetIndex;
-                if (fromIndex < targetIndex) insertIndex -= 1;
-                if (dropAfter) insertIndex += 1;
-                current.splice(insertIndex, 0, moved);
-
-                if (current.every((filter, index) => filter.id === this.filters[index]?.id)) {
-                    this.onFilterDragEnd();
-                    return;
-                }
-
-                this.filters = current;
-                this.onFilterDragEnd();
-                await this.persistFilterReorder(current);
-            },
-
-            // Keyboard alternative to dragging (Alt+ArrowUp/ArrowDown on the drag handle).
+            // Up/down buttons on the settings page; saved at once. Focus stays on a move
+            // button of the moved row.
             async moveFilter(filter, delta, event) {
-                const handle = event?.currentTarget;
+                const button = event?.currentTarget;
                 const current = this.filters.slice();
                 const fromIndex = current.findIndex((f) => f.id === filter?.id);
                 const toIndex = fromIndex + delta;
@@ -377,38 +250,11 @@ export function createFiltersFeature({ apiClient }) {
                 current.splice(toIndex, 0, moved);
                 this.filters = current;
                 this.$nextTick(() => {
-                    if (handle?.isConnected && document.activeElement !== handle) handle.focus();
+                    const row = document.querySelector(`[data-filter-id="${filter.id}"]`);
+                    const same = row?.querySelector(`[data-move="${delta}"]`);
+                    const target = same && !same.disabled ? same : row?.querySelector('[data-move]:not(:disabled)');
+                    if (button && target && document.activeElement !== target) target.focus();
                 });
-                await this.persistFilterReorder(current);
-            },
-
-            async onFiltersDrop(event, position = 'end') {
-                const draggedId = this.getDraggedFilterId(event);
-                if (!draggedId) {
-                    this.onFilterDragEnd();
-                    return;
-                }
-
-                const normalized = position === 'start' ? 'start' : 'end';
-                const current = this.filters.slice();
-                const fromIndex = current.findIndex((f) => f.id === draggedId);
-                if (fromIndex === -1) {
-                    this.onFilterDragEnd();
-                    return;
-                }
-
-                const toIndex = normalized === 'start' ? 0 : current.length;
-                const [moved] = current.splice(fromIndex, 1);
-                const adjustedIndex = fromIndex < toIndex ? toIndex - 1 : toIndex;
-                current.splice(adjustedIndex, 0, moved);
-
-                if (current.every((filter, index) => filter.id === this.filters[index]?.id)) {
-                    this.onFilterDragEnd();
-                    return;
-                }
-
-                this.filters = current;
-                this.onFilterDragEnd();
                 await this.persistFilterReorder(current);
             },
         },

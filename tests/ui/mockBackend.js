@@ -273,7 +273,9 @@ function createMockBackend() {
             nav_planner: true,
             nav_calendar: true,
             nav_completed: true,
+            nav_filters: true,
             nav_projects: true,
+            nav_order: 'planner,calendar,inbox,today,next,all,completed,filters,projects',
         },
         taskrc: '# taskrc\n',
         nextTaskId: 1,
@@ -313,11 +315,13 @@ function createMockBackend() {
 
         if (pathname === '/api/settings' && method === 'PUT') {
             const body = init.body ? JSON.parse(String(init.body)) : {};
-            // Partial update (like the real backend) for the planning flow state and the calendar choices.
+            // Partial update (like the real backend) for the planning flow state and the view toolbars.
             if (body.reschedule_field === undefined) {
                 for (const key of ['plan_week_done', 'calendar_show', 'calendar_move']) {
                     if (typeof body[key] === 'string') state.settings[key] = body[key];
                 }
+                if ([5, 7].includes(body.planner_days)) state.settings.planner_days = body.planner_days;
+                if (['scheduled', 'due', 'wait', 'until'].includes(body.planner_date_field)) state.settings.planner_date_field = body.planner_date_field;
                 return jsonResponse({ success: true, settings: { ...state.settings } });
             }
             if (typeof body.reschedule_field !== 'string' || !String(body.reschedule_field).trim()) {
@@ -357,10 +361,10 @@ function createMockBackend() {
             if (Array.isArray(body.reschedule_presets) && body.reschedule_presets.length === 3) {
                 state.settings.reschedule_presets = body.reschedule_presets.map(({ label, value }) => ({ label, value }));
             }
-            for (const key of ['calendar_show', 'calendar_move']) {
+            for (const key of ['calendar_show', 'calendar_move', 'nav_order']) {
                 if (typeof body[key] === 'string') state.settings[key] = body[key];
             }
-            for (const key of ['nav_planner', 'nav_calendar', 'nav_completed', 'nav_projects']) {
+            for (const key of ['nav_planner', 'nav_calendar', 'nav_completed', 'nav_filters', 'nav_projects']) {
                 if (typeof body[key] === 'boolean') state.settings[key] = body[key];
             }
             if ([7, 30, 90].includes(Number(body.completed_days))) state.settings.completed_days = Number(body.completed_days);

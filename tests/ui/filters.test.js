@@ -5,34 +5,36 @@ const { mountWithBackend, settle, setupUiTest, taskArgsText } = require('./helpe
 describe('Custom and built-in filters', () => {
     setupUiTest();
 
-    test('filter drag handle reorders with Alt+ArrowUp/ArrowDown', async () => {
+    test('settings page reorders saved filters with up/down buttons, the sidebar has no handles', async () => {
         const backend = createMockBackend();
         backend.state.filters.push(
-            { id: 1, name: 'Home', filter: 'project:Home', order: 0 },
+            { id: 1, name: 'Home', filter: 'project:Home', order: 0, icon: '🏠' },
             { id: 2, name: 'Work', filter: 'project:Work', order: 1 },
         );
         const { vm } = mountWithBackend(backend);
         await settle(vm);
 
-        const handleFor = (name) => document.querySelector(`.filter-row .drag-handle[aria-label="Drag ${name} to reorder"]`);
-        const press = (el, key, altKey) => el.dispatchEvent(new KeyboardEvent('keydown', { key, altKey, bubbles: true }));
+        // Sidebar: plain rows with the same icon, no emoji and no drag handle.
+        expect(document.querySelectorAll('.filter-row .drag-handle, .filter-row [draggable="true"]')).toHaveLength(0);
+        expect(document.querySelector('.sidebar').textContent).not.toContain('🏠');
+        expect(Array.from(document.querySelectorAll('#filter-list .filter-item')).map((el) => el.textContent.trim())).toEqual(['Home', 'Work']);
 
-        press(handleFor('Work'), 'ArrowUp', false);
+        vm.openSettings();
         await settle(vm);
-        expect(vm.filters.map((f) => f.name)).toEqual(['Home', 'Work']);
+        const button = (label) => document.querySelector(`.settings-view button[aria-label="${label}"]`);
+        expect(button('Move Home up').disabled).toBe(true);
+        expect(button('Move Work down').disabled).toBe(true);
 
-        handleFor('Work').focus();
-        press(handleFor('Work'), 'ArrowUp', true);
+        button('Move Work up').focus();
+        button('Move Work up').click();
         await settle(vm);
         expect(vm.filters.map((f) => f.name)).toEqual(['Work', 'Home']);
         expect(backend.state.filters.slice().sort((a, b) => a.order - b.order).map((f) => f.name)).toEqual(['Work', 'Home']);
-        expect(document.activeElement).toBe(handleFor('Work'));
+        expect(Array.from(document.querySelectorAll('#filter-list .filter-item')).map((el) => el.textContent.trim())).toEqual(['Work', 'Home']);
+        // "Up" is now disabled for Work: focus moves to its other button.
+        expect(document.activeElement).toBe(button('Move Work down'));
 
-        press(handleFor('Work'), 'ArrowUp', true);
-        await settle(vm);
-        expect(vm.filters.map((f) => f.name)).toEqual(['Work', 'Home']);
-
-        press(handleFor('Work'), 'ArrowDown', true);
+        button('Move Work down').click();
         await settle(vm);
         expect(vm.filters.map((f) => f.name)).toEqual(['Home', 'Work']);
     });
@@ -50,20 +52,16 @@ describe('Custom and built-in filters', () => {
         vm.openAddFilter();
         vm.modal.filterName = 'Home';
         vm.modal.filterValue = 'project:Home status:pending';
-        vm.modal.filterIcon = '🏠';
         await vm.submitModal();
         await settle(vm);
 
         vm.openAddFilter();
         vm.modal.filterName = 'Work';
         vm.modal.filterValue = 'project:Work status:pending';
-        vm.modal.filterIcon = '💼';
         await vm.submitModal();
         await settle(vm);
 
         expect(vm.filters.map((f) => f.name)).toEqual(['Home', 'Work']);
-        expect(vm.filters.map((f) => f.icon)).toEqual(['🏠', '💼']);
-        expect(document.body.textContent).toContain('🏠');
 
         const homeFilterId = vm.filters[0].id;
         const workFilterId = vm.filters[1].id;
@@ -71,71 +69,27 @@ describe('Custom and built-in filters', () => {
         expect(Number.isFinite(workFilterId)).toBe(true);
         expect(homeFilterId).not.toBe(workFilterId);
 
-        const dataTransfer = {
-            _data: {},
-            setData: jest.fn(function (type, value) {
-                this._data[type] = value;
-            }),
-            getData: jest.fn(function (type) {
-                return this._data[type] || '';
-            }),
-        };
-
-        // Reorder: drag Work above Home
-        vm.onFilterDragStart({ id: workFilterId }, { dataTransfer });
-        await vm.onFilterDrop({ id: homeFilterId }, { dataTransfer });
+        // Reorder: Work above Home
+        await vm.moveFilter(vm.filters[1], -1);
         await settle(vm);
-
-        // Ensure reorder endpoint was called
         expect(fetchSpy).toHaveBeenCalledWith(
             '/api/filters/reorder',
             expect.objectContaining({ method: 'PUT' }),
         );
 
-        // Ensure drag handles exist in DOM
-        const dragHandles = Array.from(document.querySelectorAll('.filter-row .drag-handle'));
-        expect(dragHandles).toHaveLength(2);
-        expect(dragHandles[0].getAttribute('draggable')).toBe('true');
-        expect(dragHandles[0].tagName).toBe('SPAN');
-
-        const startDropZone = document.querySelector('.filters .filter-drop-zone.start');
-        expect(startDropZone).toBeTruthy();
-        expect(document.querySelectorAll('.filter-entry .filter-drop-zone')).toHaveLength(0);
-
-        // Ensure order persists after refresh
+        // The order persists after a refresh.
         await vm.refreshFilters();
         await settle(vm);
-
         expect(vm.filters.map((f) => f.id)).toEqual([workFilterId, homeFilterId]);
         expect(vm.filters.map((f) => f.name)).toEqual(['Work', 'Home']);
-
-        // A no-op drop must clear the drag state instead of leaving its handle highlighted.
-        vm.onFilterDragStart({ id: workFilterId }, { dataTransfer });
-        await vm.onFilterDrop({ id: workFilterId }, { dataTransfer });
-        expect(vm.draggedFilterId).toBe(null);
-        expect(vm.insertionTarget).toBe(null);
-
-        // Dropping on lower half of a row inserts after it, not at list end.
-        vm.onFilterDragStart({ id: workFilterId }, { dataTransfer });
-        await vm.onFilterDrop({ id: homeFilterId }, {
-            dataTransfer,
-            clientY: 75,
-            currentTarget: {
-                getBoundingClientRect: () => ({ top: 0, height: 100 }),
-            },
-        });
-        await settle(vm);
-        expect(vm.filters.map((f) => f.id)).toEqual([homeFilterId, workFilterId]);
 
         // Edit a non-active filter
         const workFilter = vm.filters.find((filter) => filter.id === workFilterId);
         vm.openEditFilter(workFilter);
         vm.modal.filterName = 'Work2';
-        vm.modal.filterIcon = '🧠';
         await vm.submitModal();
         await settle(vm);
         expect(vm.filters.find((filter) => filter.id === workFilterId).name).toBe('Work2');
-        expect(vm.filters.find((filter) => filter.id === workFilterId).icon).toBe('🧠');
 
         // Edit active filter triggers reload
         vm.selectCustomFilter(vm.filters[0]);
@@ -166,7 +120,7 @@ describe('Custom and built-in filters', () => {
         expect(vm.builtinFilters.inbox.visible).toBe(false);
     });
 
-    test('settings page edits built-in filter names and queries', async () => {
+    test('settings page edits built-in filter queries; their names are fixed', async () => {
         const backend = createMockBackend();
         backend.state.tasks.push(
             { uuid: 'uuid-1', description: 'Iterating', status: 'iterative', urgency: 2 },
@@ -183,35 +137,38 @@ describe('Custom and built-in filters', () => {
         expect(vm.isBuiltinDraftDirty()).toBe(false);
         query.value = '+PENDING';
         query.dispatchEvent(new Event('input'));
-        const name = document.querySelector('input[aria-label="Next filter name"]');
-        name.value = 'Up next';
-        name.dispatchEvent(new Event('input'));
+        expect(document.querySelector('input[aria-label="Next filter name"]')).toBeNull();
         expect(vm.isBuiltinDraftDirty()).toBe(true);
 
         await vm.saveBuiltinFilters();
         await settle(vm);
-        expect(backend.state.builtinFilters.next).toMatchObject({ name: 'Up next', filter: '+PENDING' });
+        expect(backend.state.builtinFilters.next).toMatchObject({ filter: '+PENDING' });
         expect(vm.isBuiltinDraftDirty()).toBe(false);
 
+        // A name stored by an older version is not shown.
+        backend.state.builtinFilters.next.name = 'Up next';
+        await vm.refreshBuiltinFilters();
         vm.selectBuiltin('next');
         await settle(vm);
-        expect(vm.currentTitle).toBe('Up next');
+        expect(vm.currentTitle).toBe('Next');
         expect(vm.tasks.map((task) => task.uuid)).toEqual(['uuid-1']);
     });
 
-    test('filter modal treats an icon change as unsaved', async () => {
+    test('filter modal has no icon field and keeps a stored icon', async () => {
         const backend = createMockBackend();
+        backend.state.filters.push({ id: 5, name: 'F', filter: 'project:x', order: 0, icon: '🏠' });
         const { vm } = mountWithBackend(backend);
         await settle(vm);
 
-        vm.openEditFilter({ id: 1, name: 'F', filter: 'project:x', icon: '' });
+        vm.openEditFilter(vm.filters[0]);
+        await settle(vm);
+        expect(document.querySelector('.emoji-picker, [aria-label="Custom emoji icon"]')).toBeNull();
         expect(vm.isModalUnchangedOrEmpty()).toBe(true);
-        vm.modal.filterIcon = '🏠';
+        vm.modal.filterName = 'G';
         expect(vm.isModalUnchangedOrEmpty()).toBe(false);
-
-        vm.openAddFilter();
-        vm.modal.filterIcon = '🏠';
-        expect(vm.isModalUnchangedOrEmpty()).toBe(false);
+        await vm.submitModal();
+        await settle(vm);
+        expect(backend.state.filters[0]).toMatchObject({ name: 'G', icon: '🏠' });
     });
 
     test('failed built-in visibility save resyncs settings from the server', async () => {
@@ -232,7 +189,7 @@ describe('Custom and built-in filters', () => {
         expect(vm.settingsBuiltinDraft.next.visible).toBe(true);
     });
 
-    test('built-in filters: Today view, rename, and hide', async () => {
+    test('built-in filters: Today view and hide', async () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'Due today', status: 'pending', due: 'today', urgency: 10 });
         backend.state.tasks.push({ uuid: 'uuid-2', description: 'Due tomorrow', status: 'pending', due: 'tomorrow', urgency: 9 });
@@ -341,9 +298,8 @@ describe('Custom and built-in filters', () => {
         expect(vm.toast.type).toBe('error');
         expect(checkbox.checked).toBe(false);
 
-        // Reorder filters in-memory then attempt to persist -> should refresh from backend order.
-        vm.draggedFilterId = 11;
-        await vm.onFilterDrop({ id: 10 });
+        // A refused reorder reloads the backend order.
+        await vm.moveFilter(vm.filters[1], -1);
         await settle(vm);
 
         // Backend order is unchanged (A then B).

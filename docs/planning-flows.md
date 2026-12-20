@@ -78,7 +78,7 @@ Es wird immer nur ein Banner gezeigt, und zwar das erste, das zutrifft:
 2. **Tag abschließen**: ab der eingestellten Uhrzeit (Standard 17:00), solange morgen keine Top 3 hat.
 3. **Tag noch nicht geplant**: wenn der Tag nicht geplant ist.
 
-Dazu kommen Buttons für alle drei Abläufe im Planner-Header.
+Dazu startet das Menü **Planning** in der Toolbar von Planner und Kalender jeden der drei Abläufe.
 
 ## Neue Settings und Zustand
 
@@ -88,7 +88,7 @@ Dazu kommen Buttons für alle drei Abläufe im Planner-Header.
 ## Technik
 
 - `public/js/lib/planning-flows.js`: reine Regeln (Top 3, Verstöße, Tag geplant, Schritte, Hinweis, ISO-Wochen), getestet in `tests/ui/planning-flows-lib.test.js`.
-- `public/js/features/planning-flows.js` + `<planning-flow-card>`: Schritt-Panel im Planner, Banner, Buttons im Planner-Header, Top-3-Stern auf `<planner-task-card>` (Slot für die Aktionen des Schritts auf Backlog-Karten). Backlog-Filter, Gruppen und Projektbaum (`<backlog-project-node>`) in `public/js/features/planner.js`. UI-Tests in `tests/ui/planning-flows.test.js`.
+- `public/js/features/planning-flows.js` + `<planning-flow-card>`: Schritt-Panel im Planner, Banner, Planning-Menü (`planningMenuOptions`, `<dropdown-menu>`), Top-3-Stern auf `<planner-task-card>` (Slot für die Aktionen des Schritts auf Backlog-Karten). Backlog-Filter, Gruppen und Projektbaum (`<backlog-project-node>`) in `public/js/features/planner.js`. UI-Tests in `tests/ui/planning-flows.test.js`.
 - Daten: `status:pending`, `+WAITING` und `status:completed end.after:today`, neu geladen nach jeder Änderung (`refreshCurrentPanel`).
 - Änderungen laufen als einzelne `task <uuid> mod …` mit `rc.recurrence.confirmation=no` (nur diese Instanz) und lassen sich per Undo-Toast zurücknehmen.
 - „Später“ im Banner gilt für den Tag und wird im Browser gemerkt (localStorage).

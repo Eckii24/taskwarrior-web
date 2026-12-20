@@ -2,6 +2,7 @@
 
 import * as TaskColors from '../lib/task-colors.js';
 import { copyPresets } from '../lib/reschedule-presets.js';
+import { moveNavEntry, NAV_ICONS, orderedNavEntries } from '../lib/sidebar.js';
 
 // Defaults until the first GET /api/settings answers. The backend (app-settings.js)
 // validates, normalizes and always sends every key; only the defaults live here.
@@ -21,7 +22,9 @@ const DEFAULT_APP_SETTINGS = {
     nav_planner: true,
     nav_calendar: true,
     nav_completed: true,
+    nav_filters: true,
     nav_projects: true,
+    nav_order: 'planner,calendar,inbox,today,next,all,completed,filters,projects',
 };
 
 // reschedule_field arrives as a comma separated string and is edited as a list.
@@ -60,13 +63,14 @@ export function createSettingsFeature({ apiClient, queryService }) {
             };
         },
         computed: {
-            navSettingEntries() {
-                return [
-                    { key: 'nav_planner', label: 'Planner', hint: 'Plan tasks on the days ahead' },
-                    { key: 'nav_calendar', label: 'Calendar', hint: 'Month calendar with tasks per day' },
-                    { key: 'nav_completed', label: 'Completed', hint: 'Recently completed tasks and counts' },
-                    { key: 'nav_projects', label: 'Projects', hint: 'Project tree with open task counts' },
-                ];
+            // Visible sidebar entries in their order (saved settings).
+            sidebarEntries() {
+                return orderedNavEntries(this.settingsAppLoaded.nav_order).filter((entry) => this.navEntryVisible(entry, false));
+            },
+
+            // Every sidebar entry in the draft's order, for the settings page.
+            settingsNavRows() {
+                return orderedNavEntries(this.settingsAppDraft.nav_order);
             },
 
             dateFieldHints() {
@@ -87,6 +91,61 @@ export function createSettingsFeature({ apiClient, queryService }) {
             },
         },
         methods: {
+            navIcon(key) {
+                return NAV_ICONS[key] || NAV_ICONS.filter;
+            },
+
+            // Saves one app setting at once (view toolbars): applied optimistically,
+            // rolled back with a toast when the backend refuses it.
+            async saveAppSetting(key, value, failure = 'Failed to save the setting') {
+                const previous = this.settingsAppLoaded[key];
+                this.settingsAppLoaded = { ...this.settingsAppLoaded, [key]: value };
+                const result = await apiClient.updateSettings({ [key]: value });
+                if (!result?.success) {
+                    this.settingsAppLoaded = { ...this.settingsAppLoaded, [key]: previous };
+                    this.showToast(result?.error || failure, 'error');
+                    return false;
+                }
+                this.settingsAppDraft = { ...this.settingsAppDraft, [key]: value };
+                return true;
+            },
+
+            selectNavView(key) {
+                if (key === 'planner') this.selectPlanner();
+                else if (key === 'calendar') this.selectCalendar();
+                else if (key === 'completed') this.selectCompleted();
+            },
+
+            // Built-in filters keep their visibility with the filter, the rest in app settings.
+            navEntryVisible(entry, draft = true) {
+                if (entry.kind === 'builtin') {
+                    const source = draft ? this.settingsBuiltinDraft : this.builtinFilters;
+                    return Boolean(source[entry.key]?.visible);
+                }
+                return Boolean((draft ? this.settingsAppDraft : this.settingsAppLoaded)[`nav_${entry.key}`]);
+            },
+
+            toggleNavEntry(entry) {
+                if (entry.kind === 'builtin') {
+                    this.toggleBuiltinVisibility(entry.key);
+                    return;
+                }
+                const key = `nav_${entry.key}`;
+                this.settingsAppDraft[key] = !this.settingsAppDraft[key];
+            },
+
+            // Moves a row and keeps keyboard focus on the button that was used.
+            moveNavSetting(key, delta, event) {
+                const button = event?.currentTarget;
+                this.settingsAppDraft.nav_order = moveNavEntry(this.settingsAppDraft.nav_order, key, delta);
+                this.$nextTick(() => {
+                    const row = document.querySelector(`[data-nav-key="${key}"]`);
+                    const same = row?.querySelector(`[data-move="${delta}"]`);
+                    const target = same && !same.disabled ? same : row?.querySelector('[data-move]:not(:disabled)');
+                    if (button && target && document.activeElement !== target) target.focus();
+                });
+            },
+
             openSettings() {
                 this.beginTaskLoad();
                 this.showTaskrc = true;

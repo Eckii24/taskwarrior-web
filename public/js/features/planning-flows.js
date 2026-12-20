@@ -156,6 +156,15 @@ export function createPlanningFlowsFeature({ apiClient, queryService, commandSer
                 return { today: this.plannerTodayKey(), now: Math.max(this.planning.clock, Date.now()), field: this.plannerFieldName() };
             },
 
+            // The "Planning" menu of the planner and calendar toolbars.
+            planningMenuOptions() {
+                return [
+                    { value: 'day', label: 'Plan today', hint: 'Overdue, +next, Top 3 for today' },
+                    { value: 'evening', label: 'Close the day', hint: 'What is left today, Top 3 for tomorrow' },
+                    { value: 'week', label: 'Plan the week', hint: 'Overdue, someday, spread the backlog' },
+                ];
+            },
+
             planningHintText(kind) {
                 return HINT_TEXTS[kind] || '';
             },

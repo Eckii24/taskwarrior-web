@@ -33,7 +33,9 @@ This file is guidance for agentic coding agents working in this repository.
 ## Extending
 
 - New main view: add a definition to `js/views/view-types.js` (and its URL keys to
-  `URL_KEYS`), a `selectX()` wrapper calling `selectView()`, and a nav entry. Do not
+  `URL_KEYS`), a `selectX()` wrapper calling `selectView()`, and a sidebar entry in
+  `js/lib/sidebar.js` (`NAV_ENTRIES`, icon, the key in `nav_order` and a `nav_x` flag in
+  `backend/app-settings.js`, `selectNavView()`). Do not
   branch on `selectedView.type` for behavior; ask the registry (`viewTypeOf(view)`,
   `isViewActive(view)`). Only a panel that belongs to one view (search bar, completed
   stats) checks the type in the template.
@@ -59,6 +61,11 @@ This file is guidance for agentic coding agents working in this repository.
   shared `<planner-backlog>` component (planner and calendar).
 - List rendering: `<task-card>` (main list), `<planner-task-card>`, `<project-tree-node>`;
   components read shared state through `$root`.
+- Controls: choices with few options are a `.segmented` group of `aria-pressed` buttons;
+  longer lists and action menus use `<dropdown-menu>` (v-model for a choice, `@select`
+  for actions). No native `<select>`. Planner and calendar share the toolbar layout
+  (`.view-toolbar`, `.view-options`); a toolbar choice is saved at once with
+  `saveAppSetting(key, value)`.
 - After any change to tasks call `refreshCurrentPanel()`; it keeps the list in place
   and refreshes the project counts.
 - Bun tests live in `tests/`:
