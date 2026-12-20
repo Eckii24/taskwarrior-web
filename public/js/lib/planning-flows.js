@@ -5,6 +5,7 @@
 
 import { localDateKey, normalizeTaskDate } from './dates.js';
 import { addDays } from './planner.js';
+import { isPendingTask } from './task-status.js';
 
 export const TOP_TAG = 'next';
 export const TOP_LIMIT = 3;
@@ -37,9 +38,10 @@ export function isSomeday(task) {
     return String(task?.wait || '').startsWith('9999');
 }
 
-// Pending and not waiting: Taskwarrior 3 keeps waiting tasks as pending with a future wait.
+// Pending (or iterative, Taskwarrior 3.6 iter:) and not waiting: Taskwarrior 3 keeps
+// waiting tasks as pending with a future wait.
 export function isOpen(task, now) {
-    if (String(task?.status || '') !== 'pending') return false;
+    if (!isPendingTask(task)) return false;
     const wait = taskTime(task.wait);
     return wait === null || wait <= now;
 }
@@ -102,7 +104,7 @@ export function openTodayTasks(tasks, ctx) {
 export function somedayReviewTasks(tasks, ctx) {
     const since = addDays(ctx.today, -RESURFACED_DAYS);
     // Taskwarrior 3 exports waiting tasks as pending; older versions as waiting.
-    const someday = tasks.filter((task) => ['pending', 'waiting'].includes(String(task?.status || '')) && isSomeday(task));
+    const someday = tasks.filter((task) => (isPendingTask(task) || task?.status === 'waiting') && isSomeday(task));
     const resurfaced = tasks.filter((task) => isOpen(task, ctx.now) && task.wait && localDateKey(task.wait) >= since);
     return [...byUrgency(someday), ...byUrgency(resurfaced)];
 }

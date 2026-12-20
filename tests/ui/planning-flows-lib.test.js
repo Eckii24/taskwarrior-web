@@ -7,12 +7,14 @@ const ctx = { today: '2026-12-16', now: new Date('2026-12-16T15:00:00Z').getTime
 const task = (uuid, extra = {}) => ({ uuid, description: uuid, status: 'pending', urgency: 1, ...extra });
 
 describe('planning flow helpers', () => {
-    test('open excludes waiting, someday and done tasks', () => {
+    test('open: pending or iterative, not waiting, someday or done', () => {
         expect(lib.isOpen(task('a'), ctx.now)).toBe(true);
         expect(lib.isOpen(task('w', { wait: at('2026-12-20') }), ctx.now)).toBe(false);
         expect(lib.isOpen(task('s', { wait: '99991230T000000Z' }), ctx.now)).toBe(false);
         expect(lib.isOpen(task('r', { wait: at('2026-12-10') }), ctx.now)).toBe(true);
         expect(lib.isOpen(task('d', { status: 'completed' }), ctx.now)).toBe(false);
+        // Taskwarrior 3.6 iterative tasks (iter:) are open like pending ones.
+        expect(lib.isOpen(task('i', { status: 'iterative', iter: 'weekly' }), ctx.now)).toBe(true);
         expect(lib.isSomeday(task('s', { wait: '99991230T000000Z' }))).toBe(true);
     });
 

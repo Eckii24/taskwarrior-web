@@ -3,6 +3,7 @@
 // Rules: docs/planning-flows.md, pure logic: lib/planning-flows.js.
 
 import { addDays } from '../lib/planner.js';
+import { isPendingTask } from '../lib/task-status.js';
 import {
     FLOWS, TOP_LIMIT, flowSteps, hasTopTag, isOpen, isSomeday, isoWeekKey, planDay, planningHint,
     stepTasks, targetWeekStart, topIsFull, topTasks, weekDays,
@@ -159,11 +160,11 @@ export function createPlanningFlowsFeature({ apiClient, queryService, commandSer
                 return HINT_TEXTS[kind] || '';
             },
 
-            // Pending, waiting and today's completed tasks: everything the flows and the hint need.
+            // Pending, iterative (Taskwarrior 3.6 iter:), waiting and today's completed tasks: everything the flows and the hint need.
             async loadPlanningData() {
                 const loadId = ++this.planning.loadId;
                 try {
-                    const queries = ['status:pending', '+WAITING', 'status:completed end.after:today'];
+                    const queries = ['status:pending', 'status:iterative', '+WAITING', 'status:completed end.after:today'];
                     const results = await Promise.all(queries.map((query) => queryService.getTasks(query)));
                     if (loadId !== this.planning.loadId) return;
                     const byUuid = new Map();
@@ -449,7 +450,7 @@ export function createPlanningFlowsFeature({ apiClient, queryService, commandSer
 
             // Planned today or later, or already +next (to take it off).
             canTopTask(task) {
-                if (String(task?.status || '') !== 'pending') return false;
+                if (!isPendingTask(task)) return false;
                 const day = planDay(task, this.planningCtx());
                 return hasTopTag(task) || Boolean(day && day >= this.planningCtx().today);
             },
