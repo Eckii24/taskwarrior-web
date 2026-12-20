@@ -47,8 +47,10 @@ This file is guidance for agentic coding agents working in this repository.
 - Single-task commands: use `runTaskCommand(uuid, { run, status, success, failure })`
   (busy state, optimistic status, toasts, refresh) instead of hand-rolled flows.
 - Planning flows (close the day, plan today, plan the week; `docs/planning-flows.md`):
-  rules in `js/lib/planning-flows.js`, the full-screen step view and hint banner in
-  `js/features/planning-flows.js` + `<planning-flow-card>`. They read
+  rules in `js/lib/planning-flows.js`, the step panel inside the planner, the hint
+  banner and the Top 3 star in `js/features/planning-flows.js` + `<planning-flow-card>`;
+  backlog cards get step actions through `<planner-task-card>`'s slot. The planner
+  backlog filter is a Taskwarrior filter (`runBacklogFilter`, debounced). They read
   `status:pending`, `+WAITING` and today's completed tasks (`loadPlanningData`, also run
   by `refreshCurrentPanel`). Top 3 = `+next` on the plan day, at most 3 per day.
 - List rendering: `<task-card>` (main list), `<planner-task-card>`, `<project-tree-node>`;

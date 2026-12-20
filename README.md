@@ -175,6 +175,16 @@ Three guided flows help to plan with Taskwarrior's own data (details:
 
 The Top 3 of a day are the tasks tagged `+next` and scheduled that day, at most
 three per day. Someday means `wait:someday` (plan date and `+next` removed).
+A flow runs inside the planner: a step panel above the day columns, while the
+Unplanned backlog below offers the step's actions (day buttons, Someday and
+Keep while distributing the week; "Plan today/tomorrow" while picking a Top 3).
+The star on a planner card adds or removes it from its day's Top 3; day headers
+show `★ 2/3`.
+
+The backlog filter is a Taskwarrior filter (like the search, with the same
+completion), e.g. `+phone due.before:eow`. "Projects" narrows it with a project
+tree, "By project" groups it into collapsible projects.
+
 Start a flow from the planner header or from the hint banner, which asks to
 plan the week (from a weekday), close the day (from a time, until tomorrow has
 a Top 3) or plan today (when something is overdue or today has no Top 3).

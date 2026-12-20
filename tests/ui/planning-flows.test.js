@@ -19,7 +19,8 @@ function quietBackend() {
 const task = (uuid, extra = {}) => ({ uuid, description: uuid, status: 'pending', urgency: 1, ...extra });
 const byUuid = (backend, uuid) => backend.state.tasks.find((t) => t.uuid === uuid);
 const button = (root, text) => Array.from(root.querySelectorAll('button')).find((btn) => btn.textContent.trim() === text);
-const flowView = () => document.querySelector('.flow-view');
+const flowView = () => document.querySelector('.flow-panel');
+const stepTitle = () => flowView().querySelector('.flow-progress').textContent;
 
 describe('Planning flows', () => {
     setupUiTest();
@@ -55,6 +56,7 @@ describe('Planning flows', () => {
             task('finished', { status: 'completed', end: today(), scheduled: today(), tags: ['next'] }),
             task('left', { scheduled: today(), urgency: 5 }),
             task('planned', { scheduled: tomorrow() }),
+            task('spare', { urgency: 2 }),
         );
         const { vm } = mountWithBackend(backend);
         await settle(vm);
@@ -62,7 +64,9 @@ describe('Planning flows', () => {
         await vm.openPlanningFlow('evening');
         await settle(vm);
         expect(vm.flow.steps).toEqual(['done', 'open', 'top-tomorrow']);
-        expect(flowView().querySelector('.flow-step-title').textContent).toBe('Done today');
+        // The flow runs in the planner.
+        expect(vm.mainMode).toBe('planner');
+        expect(stepTitle()).toBe('Step 1 of 3: Done today');
         expect(flowView().querySelector('.flow-list').textContent).toContain('finished');
 
         button(flowView(), 'Next').click();
@@ -78,12 +82,18 @@ describe('Planning flows', () => {
 
         button(flowView(), 'Next').click();
         await settle(vm);
-        expect(flowView().querySelector('.flow-step-title').textContent).toBe("Tomorrow's Top 3");
+        expect(stepTitle()).toBe("Step 3 of 3: Tomorrow's Top 3");
         const toggle = flowView().querySelector('input[aria-label="Top 3: left"]');
         toggle.click();
         await settle(vm);
         expect(byUuid(backend, 'left').tags).toEqual(['next']);
         expect(flowView().querySelector('.flow-count').textContent).toBe('1 / 3 picked');
+
+        // Plan more from the backlog below; it then is a candidate.
+        button(document.querySelector('.planner-unplanned [data-task-uuid="spare"]'), 'Plan tomorrow').click();
+        await settle(vm);
+        expect(byUuid(backend, 'spare').scheduled).toBe(tomorrow());
+        expect(flowView().querySelector('input[aria-label="Top 3: spare"]')).toBeTruthy();
 
         button(flowView(), 'Finish').click();
         await settle(vm);
@@ -157,6 +167,8 @@ describe('Planning flows', () => {
             task('loose', { urgency: 3, due: addDays(today(), 10) }),
             task('dodger', { scheduled: addDays(today(), 3), postponed: '6.000000' }),
             task('parked', { status: 'waiting', wait: '99991230T000000Z' }),
+            task('kept', { urgency: 1, project: 'Home' }),
+            task('now', { urgency: 2 }),
         );
         const { vm } = mountWithBackend(backend);
         await settle(vm);
@@ -172,11 +184,23 @@ describe('Planning flows', () => {
         button(flowView(), 'Next').click();
         await settle(vm);
         const monday = targetWeekStart(today(), 'sunday');
-        const chips = flowView().querySelectorAll('.flow-distribute-row .flow-day-chip');
-        expect(chips).toHaveLength(8);
-        chips[0].click();
+        // The planner shows the planned week; the backlog is grouped by project.
+        expect(vm.plannerDates()).toContain(monday);
+        expect(vm.planner.backlogSort).toBe('project');
+        const chips = (uuid) => Array.from(document.querySelectorAll(`.planner-unplanned [data-task-uuid="${uuid}"] .flow-day-chip`));
+        // Today (planning before the week), seven days, Someday, Keep.
+        expect(chips('loose')).toHaveLength(10);
+        expect(chips('loose')[0].textContent.trim()).toBe('Today');
+        chips('loose')[1].click();
         await settle(vm);
         expect(byUuid(backend, 'loose').scheduled).toBe(monday);
+        chips('now')[0].click();
+        await settle(vm);
+        expect(byUuid(backend, 'now').scheduled).toBe(today());
+        chips('kept').find((chip) => chip.textContent.trim() === 'Keep').click();
+        await settle(vm);
+        expect(document.querySelector('.planner-unplanned [data-task-uuid="kept"]')).toBeNull();
+        expect(byUuid(backend, 'kept').scheduled).toBeUndefined();
 
         button(flowView(), 'Next').click();
         await settle(vm);
@@ -188,10 +212,15 @@ describe('Planning flows', () => {
         vm.closeModal();
         await settle(vm);
 
+        // Kept tasks are back after the distribute step.
+        expect(document.querySelector('.planner-unplanned [data-task-uuid="kept"]')).toBeTruthy();
         button(flowView(), 'Finish').click();
         await settle(vm);
         expect(backend.state.settings.plan_week_done).toBe(isoWeekKey(monday));
         expect(vm.toast.text).toBe('Week planned');
+        // The planner range and backlog sort from before come back.
+        expect(vm.planner.offset).toBe(0);
+        expect(vm.planner.backlogSort).toBe('urgency');
     });
 
     test('planner header starts the flows', async () => {
@@ -203,8 +232,47 @@ describe('Planning flows', () => {
         button(document.querySelector('.planner-flow-buttons'), 'Plan week').click();
         await settle(vm);
         expect(flowView().getAttribute('aria-label')).toBe('Plan the week');
-        document.querySelector('.flow-view [aria-label="Close planning"]').click();
+        expect(document.querySelector('.planner-flow-buttons')).toBeNull();
+        flowView().querySelector('[aria-label="Close planning"]').click();
         await settle(vm);
         expect(flowView()).toBeNull();
+
+        // Leaving the planner ends a flow.
+        await vm.openPlanningFlow('day');
+        await settle(vm);
+        expect(flowView()).toBeTruthy();
+        vm.selectBuiltin('next');
+        await settle(vm);
+        expect(vm.flow.open).toBe(false);
+    });
+
+    test('Top 3 star on planner cards: +next on the plan day, at most 3 per day', async () => {
+        const backend = quietBackend();
+        backend.state.settings.planner_days = 5;
+        backend.state.settings.planner_start = 'today';
+        backend.state.tasks.push(
+            task('t1', { scheduled: today(), tags: ['next'] }),
+            task('t2', { scheduled: today(), tags: ['next'] }),
+            task('t3', { scheduled: today() }),
+            task('t4', { scheduled: today() }),
+            task('loose'),
+        );
+        const { vm } = mountWithBackend(backend);
+        await settle(vm);
+        vm.selectPlanner();
+        await settle(vm);
+
+        const star = (uuid) => document.querySelector(`.planner-columns [data-task-uuid="${uuid}"] .planner-top-toggle`);
+        expect(document.querySelector('.planner-unplanned [data-task-uuid="loose"] .planner-top-toggle')).toBeNull();
+        expect(document.querySelector('.planner-columns .planner-top-count').textContent).toBe('★ 2/3');
+        star('t3').click();
+        await settle(vm);
+        expect(byUuid(backend, 't3').tags).toEqual(['next']);
+        expect(star('t3').getAttribute('aria-pressed')).toBe('true');
+        expect(star('t4').disabled).toBe(true);
+        star('t1').click();
+        await settle(vm);
+        expect(byUuid(backend, 't1').tags).toEqual([]);
+        expect(star('t4').disabled).toBe(false);
     });
 });

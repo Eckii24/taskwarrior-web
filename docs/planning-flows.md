@@ -30,13 +30,22 @@ Ein Task pro Karte mit großen Buttons, die am Handy mit einer Hand bedienbar si
 
 ## Abläufe
 
-Alle Abläufe laufen als **Vollbild-Schritte**: Oben steht der Fortschritt („Schritt 2/3“), darunter eine Karte oder Liste pro Schritt. Leere Schritte werden übersprungen. Jeder Ablauf lässt sich einzeln starten und jederzeit abbrechen.
+Alle Abläufe laufen **im Planner**: Ein Schritt-Panel über den Tagesspalten zeigt den Fortschritt („Schritt 2/3“) und eine Karte oder Liste pro Schritt. Der Unplanned-Backlog darunter bietet die Aktionen des Schritts an. Leere Schritte werden übersprungen. Jeder Ablauf lässt sich einzeln starten und jederzeit abbrechen. Wer den Planner verlässt, beendet den Ablauf. Danach gelten wieder der vorherige Zeitraum und die vorherige Sortierung.
+
+Der Backlog ist der gemeinsame Ort zum Finden:
+
+- Der Filter ist ein Taskwarrior-Filter wie bei der Suche, mit Autovervollständigung.
+- „Projects“ öffnet einen Projektbaum, ein Klick filtert auf das Projekt.
+- „By project“ gruppiert in einklappbare Projekte.
+- Der Filter bleibt stehen, wenn ein Task eingeplant wird.
+
+Der Stern auf einer Planner-Karte setzt oder entfernt `+next` für den Plantag (hartes Limit 3), die Tagesköpfe zeigen „★ 2/3“.
 
 ### Tag abschließen (abends)
 
 1. **Erledigt heute**: Liste der heute erledigten Tasks, Top 3 markiert.
 2. **Offen heute**: Unerledigte Tasks von heute als Karten. Top-3-Tasks werden wie alle anderen behandelt.
-3. **Top 3 für morgen**: Aus den für morgen geplanten Tasks bis zu 3 als `+next` wählen, mit Zähler „2/3“. Weitere Tasks lassen sich aus dem Backlog für morgen einplanen.
+3. **Top 3 für morgen**: Aus den für morgen geplanten Tasks bis zu 3 als `+next` wählen, mit Zähler „2/3“. Weitere Tasks lassen sich aus dem Backlog („Plan tomorrow“) für morgen einplanen.
 
 ### Tagescheck (morgens, nur als Fallback)
 
@@ -50,7 +59,13 @@ Wird nur gebraucht, wenn der Tag noch nicht geplant ist, also der Abend ausgefal
 
 1. **Überfällig** als Karten.
 2. **Someday + Aufgetauchte** sichten: zurückholen (einen Tag zuordnen), liegen lassen oder löschen.
-3. **Verteilen**: Der bestehende Planner zeigt die kommende Woche mit Backlog, Zähler pro Tag, Warnung über „Tasks per day“ und hervorgehobenen Deadlines.
+3. **Verteilen**: Der Planner zeigt die kommende Woche, der Backlog ist nach Projekt gruppiert. Jede Backlog-Karte hat:
+   - Tag-Buttons mit Zähler pro Tag und Warnung über „Tasks per day“
+   - „Today“, wenn vor der Woche geplant wird (z. B. sonntags)
+   - „Someday“
+   - „Keep“: bewusst ungeplant lassen, nur für diesen Lauf ausgeblendet
+
+   Erledigen geht über die Checkbox der Karte, Einplanen auch per Drag and Drop.
 4. **Dauer-Verschieber** (`postponed` ≥ 5): zerlegen, Someday, löschen oder bewusst behalten.
 
 Am Ende merkt sich die App serverseitig, dass die kommende Woche geplant ist (ISO-Wochenschlüssel).
@@ -73,7 +88,7 @@ Dazu kommen Buttons für alle drei Abläufe im Planner-Header.
 ## Technik
 
 - `public/js/lib/planning-flows.js`: reine Regeln (Top 3, Verstöße, Tag geplant, Schritte, Hinweis, ISO-Wochen), getestet in `tests/ui/planning-flows-lib.test.js`.
-- `public/js/features/planning-flows.js` + `<planning-flow-card>`: Vollbild-Ansicht (Overlay über der App, unter Dialogen), Banner, Buttons im Planner-Header. UI-Tests in `tests/ui/planning-flows.test.js`.
+- `public/js/features/planning-flows.js` + `<planning-flow-card>`: Schritt-Panel im Planner, Banner, Buttons im Planner-Header, Top-3-Stern auf `<planner-task-card>` (Slot für die Aktionen des Schritts auf Backlog-Karten). Backlog-Filter, Gruppen und Projektbaum (`<backlog-project-node>`) in `public/js/features/planner.js`. UI-Tests in `tests/ui/planning-flows.test.js`.
 - Daten: `status:pending`, `+WAITING` und `status:completed end.after:today`, neu geladen nach jeder Änderung (`refreshCurrentPanel`).
 - Änderungen laufen als einzelne `task <uuid> mod …` mit `rc.recurrence.confirmation=no` (nur diese Instanz) und lassen sich per Undo-Toast zurücknehmen.
 - „Später“ im Banner gilt für den Tag und wird im Browser gemerkt (localStorage).

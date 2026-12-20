@@ -3177,26 +3177,42 @@ button.project-toggle:hover {
     gap: 8px;
 }
 
-.flow-view {
-    position: fixed;
-    inset: 0;
-    z-index: 35;
+.flow-panel {
     display: flex;
     flex-direction: column;
-    background: var(--ctp-base);
+    gap: 8px;
+    min-height: 0;
+    max-height: 42vh;
+    padding: 10px 12px;
+    border: 1px solid rgba(203, 166, 247, 0.45);
+    border-radius: var(--radius);
+    background: rgba(203, 166, 247, 0.06);
     color: var(--text);
 }
 
 .flow-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 14px 16px 8px;
+    gap: 8px 12px;
+}
+
+.flow-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+}
+
+.flow-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
 }
 
 .flow-title {
-    font-size: 1.15rem;
+    font-size: 1.05rem;
     font-weight: 700;
 }
 
@@ -3210,7 +3226,6 @@ button.project-toggle:hover {
 .flow-steps {
     display: flex;
     gap: 6px;
-    padding: 0 16px;
 }
 
 .flow-step-dot {
@@ -3230,20 +3245,16 @@ button.project-toggle:hover {
 
 .flow-body {
     flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
-    width: 100%;
-    max-width: 720px;
-    margin: 0 auto;
-    padding: 12px 16px 24px;
 }
 
-.flow-step-title {
-    margin: 8px 0 2px;
-    font-size: 1.3rem;
+.flow-body .flow-card {
+    max-width: 720px;
 }
 
 .flow-step-hint {
-    margin: 0 0 14px;
+    margin: 0 0 8px;
 }
 
 .flow-count {
@@ -3390,23 +3401,8 @@ button.project-toggle:hover {
     height: 20px;
 }
 
-.flow-backlog {
-    display: grid;
-    gap: 8px;
-    margin-top: 12px;
-}
 
-.flow-distribute-row {
-    display: grid;
-    gap: 8px;
-}
 
-.flow-row-main {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-}
 
 .flow-day-chips {
     display: flex;
@@ -3444,19 +3440,62 @@ button.project-toggle:hover {
 }
 
 .flow-empty {
-    padding: 24px 0;
+    padding: 12px 0;
     color: var(--muted);
     text-align: center;
 }
 
-.flow-footer {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
-    border-top: 1px solid var(--line);
-}
+/* Planning flow inside the planner: the panel gets its own row; steps that
+   work on the backlog give it more room. */
+.planner-view.with-flow { grid-template-rows: auto auto auto auto; height: auto; }
+.planner-view.with-flow .planner-columns { height: 280px; }
+.planner-view.flow-backlog-focus .planner-unplanned { max-height: 65vh; }
+.planner-card .flow-day-chips { margin-top: 8px; }
+.planner-card .flow-day-chip { min-height: 30px; padding: 2px 9px; }
 
-.flow-footer .btn {
-    min-width: 120px;
+.planner-top-toggle { color: var(--muted); }
+.planner-top-toggle.active { color: var(--ctp-yellow, #f9e2af); }
+.planner-top-count { color: var(--ctp-yellow, #f9e2af); font-size: 0.8rem; white-space: nowrap; }
+
+.planner-backlog-filter .text-input { width: 100%; margin: 0; }
+.planner-backlog-filter { position: relative; }
+.planner-backlog-filter .completion-panel { position: absolute; top: 100%; left: 0; right: 0; z-index: 20; margin-top: 4px; }
+.planner-backlog-projects.active { border-color: var(--accent); color: var(--accent); }
+.planner-backlog-error { margin: 0 0 8px; color: var(--danger); font-size: 0.85rem; }
+
+.backlog-project-tree {
+    flex: 0 0 auto;
+    max-height: 30vh;
+    margin: 0 0 8px;
+    padding: 4px 0;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    list-style: none;
+}
+.backlog-project-tree .project-children { margin: 0; padding: 0; list-style: none; }
+
+.planner-backlog-group-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin: 4px 0 6px;
+    padding: 4px 2px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+.planner-backlog-group-header::before { content: '▾'; margin-right: 6px; color: var(--muted); }
+.planner-backlog-group-header[aria-expanded="false"]::before { content: '▸'; }
+.planner-backlog-group-header span:first-child { flex: 1 1 auto; }
+
+@media (max-width: 640px) {
+    .flow-panel { max-height: none; }
+    .planner-backlog-filter.search-input-wrap { flex: 1 1 100%; order: 3; max-width: none; min-width: 0; }
 }

@@ -1,5 +1,5 @@
 const { describe, expect, test } = require('bun:test');
-const { addDays, filterBacklog, formatMinutes, isWeekend, parseDurationMinutes, plannerRange, sortBacklog } = require('../../public/js/lib/planner.js');
+const { addDays, backlogGroups, formatMinutes, isWeekend, parseDurationMinutes, plannerRange, projectFilterOf, sortBacklog, withProjectFilter } = require('../../public/js/lib/planner.js');
 
 describe('planner helpers', () => {
     test('plannerRange covers the week from Monday or a range from today, paged by offset', () => {
@@ -32,20 +32,30 @@ describe('planner helpers', () => {
         expect(formatMinutes(210)).toBe('3h 30m');
     });
 
-    test('filters and sorts the backlog', () => {
+    test('project filter tokens of the backlog filter', () => {
+        expect(projectFilterOf('+phone project:Home.Garden water')).toBe('Home.Garden');
+        expect(projectFilterOf('pro:Work')).toBe('Work');
+        expect(projectFilterOf('+phone')).toBe('');
+        expect(withProjectFilter('+phone pro:Work water', 'Home')).toBe('project:Home +phone water');
+        expect(withProjectFilter('project:Home +phone', '')).toBe('+phone');
+        expect(withProjectFilter('', 'Home')).toBe('project:Home');
+    });
+
+    test('groups the backlog by project, tasks without one last', () => {
+        const groups = backlogGroups([
+            { uuid: 'a' }, { uuid: 'b', project: 'Work' }, { uuid: 'c', project: 'Home' }, { uuid: 'd', project: 'Work' },
+        ]);
+        expect(groups.map((group) => [group.label, group.tasks.map((task) => task.uuid)]))
+            .toEqual([['Work', ['b', 'd']], ['Home', ['c']], ['No project', ['a']]]);
+    });
+
+    test('sorts the backlog', () => {
         const tasks = [
             { uuid: 'a', description: 'Write report', project: 'Work.Reporting', tags: ['office'], urgency: 2, due: '20261220T000000Z' },
             { uuid: 'b', description: 'Water plants', project: 'Home.Garden', urgency: 5 },
             { uuid: 'c', description: 'Call bank', tags: ['phone'], urgency: 1, due: '20261214T000000Z' },
         ];
         const ids = (list) => list.map((task) => task.uuid);
-        expect(ids(filterBacklog(tasks, 'water'))).toEqual(['b']);
-        expect(ids(filterBacklog(tasks, '+phone'))).toEqual(['c']);
-        expect(ids(filterBacklog(tasks, 'project:work'))).toEqual(['a']);
-        expect(ids(filterBacklog(tasks, 'pro:home water'))).toEqual(['b']);
-        expect(ids(filterBacklog(tasks, 'garden'))).toEqual(['b']);
-        expect(ids(filterBacklog(tasks, ''))).toEqual(['a', 'b', 'c']);
-
         const urgency = (task) => task.urgency;
         expect(ids(sortBacklog(tasks, 'urgency', urgency))).toEqual(['b', 'a', 'c']);
         expect(ids(sortBacklog(tasks, 'due', urgency))).toEqual(['c', 'a', 'b']);

@@ -1,8 +1,15 @@
 // Planner view: a week (or rolling range) of day columns planned by one date field
 // (default `scheduled`; `due` then shows as a deadline), Earlier/Later buckets,
-// a filterable backlog, drag-and-drop and tap-to-plan.
+// a backlog filtered by Taskwarrior (like the search), grouped by project or
+// narrowed by a project tree, drag-and-drop and tap-to-plan.
 
-import { addDays, dateKey, filterBacklog, formatMinutes, isWeekend, parseDurationMinutes, plannerRange, sortBacklog } from '../lib/planner.js';
+import {
+    addDays, backlogGroups, dateKey, formatMinutes, isWeekend, parseDurationMinutes, plannerRange, projectFilterOf, sortBacklog,
+    withProjectFilter,
+} from '../lib/planner.js';
+import { buildProjectTree } from '../lib/project-tree.js';
+
+const BACKLOG_FILTER_DEBOUNCE_MS = 300;
 
 export function createPlannerFeature({ queryService, commandService }) {
     return {
@@ -17,6 +24,12 @@ export function createPlannerFeature({ queryService, commandService }) {
                     offset: 0,
                     backlogQuery: '',
                     backlogSort: 'urgency',
+                    // Taskwarrior's answer for a filter: { query, uuids: Set }.
+                    backlogMatch: null,
+                    backlogFilterError: '',
+                    backlogFilterId: 0,
+                    backlogCollapsed: {},
+                    backlogTreeOpen: false,
                     draggedUuid: null,
                     dragSource: null,
                     dragTarget: null,
@@ -28,6 +41,12 @@ export function createPlannerFeature({ queryService, commandService }) {
             'planner.selectedDate'() {
                 this.scrollPlannerTabIntoView();
             },
+            'planner.backlogQuery'() {
+                this.scheduleBacklogFilter();
+            },
+        },
+        beforeUnmount() {
+            clearTimeout(this.backlogFilterTimer);
         },
         methods: {
             selectPlanner() {
@@ -162,15 +181,97 @@ export function createPlannerFeature({ queryService, commandService }) {
                 };
             },
 
-            unplannedPlannerTasks() {
+            // Unplanned tasks before filtering (a running weekly hides the ones kept on purpose).
+            allUnplannedPlannerTasks() {
                 const field = this.plannerFieldName();
-                const unplanned = this.planner.tasks.filter((task) => !String(task?.[field] || '').trim());
-                return sortBacklog(filterBacklog(unplanned, this.planner.backlogQuery), this.planner.backlogSort, (task) => this.getTaskUrgency(task));
+                return this.planner.tasks.filter((task) => !String(task?.[field] || '').trim() && !this.flowHidesFromBacklog(task.uuid));
+            },
+
+            unplannedPlannerTasks() {
+                const term = String(this.planner.backlogQuery || '').trim();
+                // While Taskwarrior answers a changed filter, the previous answer stays.
+                const match = term ? this.planner.backlogMatch : null;
+                const unplanned = this.allUnplannedPlannerTasks().filter((task) => !match || match.uuids.has(task.uuid));
+                return sortBacklog(unplanned, this.planner.backlogSort, (task) => this.getTaskUrgency(task));
             },
 
             unplannedPlannerCount() {
-                const field = this.plannerFieldName();
-                return this.planner.tasks.filter((task) => !String(task?.[field] || '').trim()).length;
+                return this.allUnplannedPlannerTasks().length;
+            },
+
+            // Sorted by project: one collapsible group per project; otherwise one group.
+            plannerBacklogGroups() {
+                const tasks = this.unplannedPlannerTasks();
+                if (this.planner.backlogSort !== 'project') return [{ key: '', label: '', tasks }];
+                return backlogGroups(tasks);
+            },
+
+            isBacklogGroupCollapsed(key) {
+                return Boolean(this.planner.backlogCollapsed[key]);
+            },
+
+            toggleBacklogGroup(key) {
+                this.planner.backlogCollapsed = { ...this.planner.backlogCollapsed, [key]: !this.planner.backlogCollapsed[key] };
+            },
+
+            // Project tree of the unplanned tasks (before the filter), for narrowing it.
+            plannerBacklogProjectTree() {
+                const counts = new Map();
+                for (const task of this.allUnplannedPlannerTasks()) {
+                    if (task.project) counts.set(task.project, (counts.get(task.project) || 0) + 1);
+                }
+                return buildProjectTree(Array.from(counts, ([name, count]) => ({ name, count })));
+            },
+
+            backlogProjectFilter() {
+                return projectFilterOf(this.planner.backlogQuery);
+            },
+
+            // Clicking the selected project again removes it from the filter.
+            setBacklogProject(path) {
+                const next = this.backlogProjectFilter() === path ? '' : path;
+                this.planner.backlogQuery = withProjectFilter(this.planner.backlogQuery, next);
+                // A click needs no debounce (after the query watcher scheduled one).
+                this.$nextTick(() => this.scheduleBacklogFilter(0));
+            },
+
+            plannerBaseQuery() {
+                // Waiting tasks are excluded by +PENDING but are the point of planning by wait date.
+                return this.plannerFieldName() === 'wait' ? '( +PENDING or +WAITING )' : '+PENDING';
+            },
+
+            scheduleBacklogFilter(delayMs = BACKLOG_FILTER_DEBOUNCE_MS) {
+                clearTimeout(this.backlogFilterTimer);
+                this.backlogFilterTimer = setTimeout(() => this.runBacklogFilter(), delayMs);
+            },
+
+            // The backlog filter is a Taskwarrior filter, run like the search.
+            async runBacklogFilter() {
+                clearTimeout(this.backlogFilterTimer);
+                const term = String(this.planner.backlogQuery || '').trim();
+                const id = ++this.planner.backlogFilterId;
+                if (!term) {
+                    this.planner.backlogMatch = null;
+                    this.planner.backlogFilterError = '';
+                    return;
+                }
+                try {
+                    const result = await queryService.getTasks(`${this.plannerBaseQuery()} ${term}`);
+                    if (id !== this.planner.backlogFilterId) return;
+                    this.planner.backlogMatch = { query: term, uuids: new Set((result?.tasks || []).map((task) => task.uuid)) };
+                    this.planner.backlogFilterError = '';
+                } catch (error) {
+                    if (id !== this.planner.backlogFilterId) return;
+                    this.planner.backlogMatch = { query: term, uuids: new Set() };
+                    this.planner.backlogFilterError = String(error?.message || error);
+                }
+            },
+
+            async applyBacklogCompletion(suggestion) {
+                const inputEl = this.$refs.backlogFilterInput;
+                if (!inputEl) return;
+                await this.applyCompletionSuggestionAndMaybeRetrigger(inputEl, 'planner.backlogQuery', suggestion);
+                this.$nextTick(() => inputEl.focus());
             },
 
             // Quick "plan for" choices in the reschedule popover while in the planner.
@@ -209,10 +310,12 @@ export function createPlannerFeature({ queryService, commandService }) {
                 const requestId = this.beginTaskLoad();
                 this.planner.loading = true;
                 this.mainMode = 'planner';
-                // Waiting tasks are excluded by +PENDING but are the point of planning by wait date.
-                const query = this.plannerFieldName() === 'wait' ? '( +PENDING or +WAITING )' : '+PENDING';
                 try {
-                    const result = await queryService.getTasks(query);
+                    const [result] = await Promise.all([
+                        queryService.getTasks(this.plannerBaseQuery()),
+                        // New or changed tasks may match the filter now.
+                        String(this.planner.backlogQuery || '').trim() ? this.runBacklogFilter() : null,
+                    ]);
                     if (!this.isCurrentTaskLoad(requestId)) return;
                     this.planner.tasks = this.withOptimisticStatus(result.tasks);
                     this.tasks = this.planner.tasks;

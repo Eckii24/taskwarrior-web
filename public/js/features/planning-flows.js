@@ -1,8 +1,8 @@
-// Planning flows (close the day, plan today, plan the week) as a full-screen
-// step view, plus the planning hint banner. Rules: docs/planning-flows.md,
-// pure logic: lib/planning-flows.js.
+// Planning flows (close the day, plan today, plan the week) as a step panel in
+// the planner, plus the planning hint banner and the Top 3 star on planner cards.
+// Rules: docs/planning-flows.md, pure logic: lib/planning-flows.js.
 
-import { addDays, filterBacklog } from '../lib/planner.js';
+import { addDays } from '../lib/planner.js';
 import {
     FLOWS, TOP_LIMIT, flowSteps, hasTopTag, isOpen, isSomeday, isoWeekKey, planDay, planningHint,
     stepTasks, targetWeekStart, topIsFull, topTasks, weekDays,
@@ -25,12 +25,12 @@ const STEP_TITLES = {
 const STEP_HINTS = {
     done: 'What you finished today.',
     open: 'Decide for each task that is left.',
-    'top-tomorrow': `Pick up to ${TOP_LIMIT} tasks for tomorrow (+next).`,
+    'top-tomorrow': `Pick up to ${TOP_LIMIT} tasks for tomorrow (+next). Plan more from Unplanned below.`,
     overdue: 'Planned before today and not done.',
     'top-cleanup': `+next without a day, on a past day, or more than ${TOP_LIMIT} on one day.`,
-    'top-today': `Pick up to ${TOP_LIMIT} tasks for today (+next).`,
+    'top-today': `Pick up to ${TOP_LIMIT} tasks for today (+next). Plan more from Unplanned below.`,
     someday: 'Parked with wait:someday, and tasks whose wait ran out in the last days.',
-    distribute: 'Give unplanned tasks a day of the week, or park them.',
+    distribute: 'Give the unplanned tasks below a day (buttons or drag and drop), park them, or keep them unplanned.',
     postponers: 'Split them, park them, delete them, or keep them on purpose.',
 };
 
@@ -74,7 +74,8 @@ function readDismissed() {
 }
 
 function emptyFlow() {
-    return { open: false, kind: '', steps: [], stepIndex: 0, handled: {}, pendingMove: null, datePickFor: '', backlogQuery: '', distributeLimit: 20 };
+    // restore: the planner range and backlog sort from before the flow.
+    return { open: false, kind: '', steps: [], stepIndex: 0, handled: {}, pendingMove: null, datePickFor: '', restore: null };
 }
 
 export function createPlanningFlowsFeature({ apiClient, queryService, commandService }) {
@@ -98,9 +99,27 @@ export function createPlanningFlowsFeature({ apiClient, queryService, commandSer
         beforeUnmount() {
             clearInterval(this.planningClockTimer);
         },
+        watch: {
+            flowStep(step) {
+                // Distributing works on the backlog: grouped by project, in view.
+                if (step !== 'distribute') return;
+                this.planner.backlogSort = 'project';
+                this.$nextTick(() => {
+                    const backlog = document.querySelector('.planner-unplanned');
+                    if (typeof backlog?.scrollIntoView === 'function') backlog.scrollIntoView({ block: 'nearest' });
+                });
+            },
+            // The flow lives in the planner: leaving it ends the flow.
+            mainMode(mode) {
+                if (mode !== 'planner' && this.flow.open) this.closePlanningFlow();
+            },
+            showTaskrc(shown) {
+                if (shown && this.flow.open) this.closePlanningFlow();
+            },
+        },
         computed: {
             planningHintKind() {
-                if (!this.planning.loaded) return null;
+                if (!this.planning.loaded || this.settingsAppLoaded?.nav_planner === false) return null;
                 const ctx = this.planningCtx();
                 const now = new Date(this.planning.clock);
                 const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -164,16 +183,54 @@ export function createPlanningFlowsFeature({ apiClient, queryService, commandSer
                 } catch { /* private mode: dismiss for this session only */ }
             },
 
+            // Opens the planner (if needed) with the flow's step panel on top.
             async openPlanningFlow(kind) {
-                if (!FLOWS[kind]) return;
+                if (!FLOWS[kind] || this.settingsAppLoaded?.nav_planner === false) return;
                 this.closeReschedule();
                 this.toggleDrawer(false);
+                const restore = this.flow.open ? this.flow.restore : { offset: this.planner.offset, sort: this.planner.backlogSort };
+                if (this.mainMode !== 'planner' || this.showTaskrc) this.selectPlanner();
                 await this.loadPlanningData();
-                this.flow = { ...emptyFlow(), open: true, kind, steps: flowSteps(kind, this.planning.tasks, this.planningCtx()) };
+                this.flow = { ...emptyFlow(), open: true, kind, restore, steps: flowSteps(kind, this.planning.tasks, this.planningCtx()) };
+                const ctx = this.planningCtx();
+                this.showPlannerDay(kind === 'week' ? targetWeekStart(ctx.today, this.settingsAppLoaded?.plan_week_day) : ctx.today);
+            },
+
+            // Page the planner to the range that holds `day` and select it.
+            showPlannerDay(day) {
+                for (let offset = 0; offset <= 2; offset += 1) {
+                    this.planner.offset = offset;
+                    if (this.plannerDates().includes(day)) {
+                        this.planner.selectedDate = day;
+                        return;
+                    }
+                }
+                this.planner.offset = 0;
             },
 
             closePlanningFlow() {
+                const restore = this.flow.restore;
                 this.flow = emptyFlow();
+                if (!restore) return;
+                this.planner.offset = restore.offset;
+                this.planner.backlogSort = restore.sort;
+            },
+
+            // Unplanned tasks kept on purpose leave the backlog for the rest of the weekly.
+            flowHidesFromBacklog(uuid) {
+                return this.flow.open && this.flowStep === 'distribute' && Boolean(this.flow.handled[uuid]);
+            },
+
+            // What backlog cards offer during a flow: 'distribute', 'top' or ''.
+            flowBacklogMode() {
+                if (!this.flow.open) return '';
+                if (this.flowStep === 'distribute') return 'distribute';
+                return this.flowIsTopStep() ? 'top' : '';
+            },
+
+            // Weekly on the day before the week: today is a choice too.
+            flowShowTodayChip() {
+                return this.flowWeekDays.length > 0 && this.planningCtx().today < this.flowWeekDays[0].day;
             },
 
             flowTitle() {
@@ -235,7 +292,6 @@ export function createPlanningFlowsFeature({ apiClient, queryService, commandSer
             flowNext() {
                 this.flow.pendingMove = null;
                 this.flow.datePickFor = '';
-                this.flow.backlogQuery = '';
                 if (this.flow.stepIndex < this.flow.steps.length - 1) this.flow.stepIndex += 1;
             },
 
@@ -377,30 +433,45 @@ export function createPlanningFlowsFeature({ apiClient, queryService, commandSer
                 return TOP_LIMIT;
             },
 
-            async flowToggleTop(task) {
-                const ctx = this.planningCtx();
+            // Top 3 star (flows and planner cards): +next on the task's plan day, at most 3.
+            async toggleTopTask(task) {
                 if (hasTopTag(task)) return this.flowModify(task, ['-next'], 'Removed from Top 3', { handled: false });
-                if (topIsFull(this.planning.tasks, this.flowTopDay(), ctx, task.uuid)) {
-                    this.showToast(`Top 3 is full: remove one first`, 'error');
+                if (this.topToggleDisabled(task)) {
+                    this.showToast('Top 3 is full: remove one first', 'error');
                     return;
                 }
                 await this.flowModify(task, ['+next'], 'Added to Top 3', { handled: false });
             },
 
-            // Open tasks not planned on the Top 3 day, matching the search.
-            flowBacklogMatches() {
-                const query = String(this.flow.backlogQuery || '').trim();
-                if (!query) return [];
+            flowToggleTop(task) {
+                return this.toggleTopTask(task);
+            },
+
+            // Planned today or later, or already +next (to take it off).
+            canTopTask(task) {
+                if (String(task?.status || '') !== 'pending') return false;
+                const day = planDay(task, this.planningCtx());
+                return hasTopTag(task) || Boolean(day && day >= this.planningCtx().today);
+            },
+
+            topToggleDisabled(task) {
+                if (hasTopTag(task)) return false;
                 const ctx = this.planningCtx();
-                const day = this.flowTopDay();
-                const candidates = this.planning.tasks.filter((task) => isOpen(task, ctx.now) && planDay(task, ctx) !== day);
-                return filterBacklog(candidates, query).slice(0, 6);
+                const day = planDay(task, ctx);
+                return !day || topIsFull(this.planning.tasks, day, ctx, task.uuid);
+            },
+
+            plannerTopCount(date) {
+                return topTasks(this.planning.tasks, date, this.planningCtx()).length;
             },
 
             async flowPlanOnTopDay(task) {
                 const day = this.flowTopDay();
                 await this.flowModify(task, [`${this.planningCtx().field}:${day}`, ...(task.wait ? ['wait:'] : [])], `Planned for ${this.relativeDate(day).text}`, { handled: false });
-                this.flow.backlogQuery = '';
+            },
+
+            flowKeep(task) {
+                this.flowMarkHandled(task.uuid);
             },
 
             async flowDistribute(task, day) {

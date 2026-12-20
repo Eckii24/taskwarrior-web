@@ -1,4 +1,5 @@
-// Compact draggable task card used in the planner columns.
+// Compact draggable task card used in the planner columns. The default slot
+// holds extra actions (planning flow buttons on backlog cards).
 export const plannerTaskCard = {
     props: {
         task: { type: Object, required: true },
@@ -15,6 +16,9 @@ export const plannerTaskCard = {
         },
         estimate() {
             return String(this.task.estimate || '').trim();
+        },
+        top() {
+            return Array.isArray(this.task.tags) && this.task.tags.includes('next');
         },
     },
     methods: {
@@ -71,6 +75,7 @@ export const plannerTaskCard = {
                         </svg>
                     </span>
                 </div>
+                <slot></slot>
             </div>
             <div class="task-actions">
                 <div class="task-action-buttons">
@@ -83,6 +88,20 @@ export const plannerTaskCard = {
                         </svg>
                         <span class="urgency-value">{{ root.formatUrgency(root.getTaskUrgency(task)) }}</span>
                     </div>
+                    <button
+                        v-if="!root.multiSelectMode && root.canTopTask(task)"
+                        type="button"
+                        class="icon-btn small planner-top-toggle"
+                        :class="{ active: top }"
+                        :aria-pressed="top"
+                        :aria-label="(top ? 'Remove from Top 3: ' : 'Add to Top 3: ') + task.description"
+                        :title="top ? 'Top 3 (+next): remove' : (root.topToggleDisabled(task) ? 'Top 3 of this day is full' : 'Add to Top 3 (+next)')"
+                        :disabled="Boolean(root.busyTaskUuids[task.uuid]) || root.topToggleDisabled(task)"
+                        draggable="false"
+                        @click.stop="root.toggleTopTask(task)"
+                    >
+                        <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path v-if="top" fill="currentColor" d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/><path v-else fill="currentColor" d="m22 9.24-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z"/></svg>
+                    </button>
                     <task-reschedule-control
                         v-if="!root.multiSelectMode"
                         :task-uuid="task.uuid"

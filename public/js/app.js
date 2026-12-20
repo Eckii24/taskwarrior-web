@@ -3,6 +3,7 @@
 
 import { TaskApiClient } from './api/task-api-client.js';
 import { plannerTaskCard } from './components/planner-task-card.js';
+import { backlogProjectNode } from './components/backlog-project-node.js';
 import { planningFlowCard } from './components/planning-flow-card.js';
 import { projectTreeNode } from './components/project-tree-node.js';
 import { taskCard } from './components/task-card.js';
@@ -104,6 +105,7 @@ export function createTaskwarriorApp({
     app.component('reschedule-toolbar', rescheduleToolbar);
     app.component('task-reschedule-control', taskRescheduleControl);
     app.component('planner-task-card', plannerTaskCard);
+    app.component('backlog-project-node', backlogProjectNode);
     app.component('planning-flow-card', planningFlowCard);
     app.component('project-tree-node', projectTreeNode);
     app.component('task-card', taskCard);

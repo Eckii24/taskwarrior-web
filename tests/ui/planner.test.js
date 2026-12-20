@@ -262,16 +262,55 @@ describe('Planner view', () => {
         const backlog = () => Array.from(document.querySelectorAll('.planner-unplanned .task-desc-text')).map((el) => el.textContent);
         expect(backlog()).toEqual(['Write report', 'Call bank', 'Water plants']);
         expect(document.querySelector('.planner-backlog-header .planner-day-meta').textContent).toBe('3');
-        vm.planner.backlogQuery = '+phone';
-        await settle(vm);
+        // The filter is a Taskwarrior filter, run (debounced) like the search.
+        const seen = [];
+        backend.state.beforeFetch = ({ pathname, method, init }) => {
+            if (pathname === '/api/task' && method === 'POST') seen.push([].concat(JSON.parse(String(init.body)).args).join(' '));
+            return null;
+        };
+        const filterBy = async (query) => {
+            vm.planner.backlogQuery = query;
+            await settle(vm);
+            jest.advanceTimersByTime(300);
+            await settle(vm);
+        };
+        await filterBy('+phone');
+        expect(seen.some((args) => args.includes('+PENDING +phone'))).toBe(true);
         expect(backlog()).toEqual(['Call bank']);
-        vm.planner.backlogQuery = 'nothing-like-this';
-        await settle(vm);
+        await filterBy('nothing-like-this');
         expect(document.querySelector('.planner-unplanned .empty-state').textContent).toBe('No unplanned tasks match the filter.');
-        vm.planner.backlogQuery = '';
+        await filterBy('');
+        expect(backlog()).toEqual(['Write report', 'Call bank', 'Water plants']);
+
+        // Project tree: clicking a project filters by it, clicking it again clears it.
+        document.querySelector('.planner-backlog-projects').click();
+        await settle(vm);
+        const projectButton = (name) => Array.from(document.querySelectorAll('.backlog-project-tree .project-item')).find((btn) => btn.title === name);
+        expect(Array.from(document.querySelectorAll('.backlog-project-tree > .project-node > .project-row .nav-label')).map((el) => el.textContent)).toEqual(['Home', 'Work']);
+        projectButton('Work').click();
+        await settle(vm);
+        jest.advanceTimersByTime(0);
+        await settle(vm);
+        expect(vm.planner.backlogQuery).toBe('project:Work');
+        expect(backlog()).toEqual(['Write report']);
+        projectButton('Work').click();
+        await settle(vm);
+        jest.advanceTimersByTime(300);
+        await settle(vm);
+        expect(vm.planner.backlogQuery).toBe('');
+        expect(backlog()).toEqual(['Write report', 'Call bank', 'Water plants']);
+
+        // By project: collapsible groups, tasks without a project last.
         vm.planner.backlogSort = 'project';
         await settle(vm);
         expect(backlog()).toEqual(['Water plants', 'Write report', 'Call bank']);
+        const groupHeaders = () => Array.from(document.querySelectorAll('.planner-backlog-group-header'));
+        expect(groupHeaders().map((el) => el.firstChild.textContent)).toEqual(['Home.Garden', 'Work', 'No project']);
+        groupHeaders()[1].click();
+        await settle(vm);
+        expect(backlog()).toEqual(['Water plants', 'Call bank']);
+        groupHeaders()[1].click();
+        await settle(vm);
 
         // The calendar button plans by the planner field (scheduled), not the reschedule attribute (due).
         document.querySelector('.planner-unplanned [data-task-uuid="b1"] .reschedule button').click();
@@ -310,7 +349,9 @@ describe('Planner view', () => {
         const card = document.querySelector('.planner-day-column .planner-card');
         expect(card.classList.contains('task-card')).toBe(true);
         expect(card.querySelector('.task-desc-text').textContent).toBe(`${description.slice(0, 50).trimEnd()}…`);
-        expect(card.querySelectorAll('button')).toHaveLength(1);
+        // The Top 3 star and the reschedule button.
+        expect(card.querySelectorAll('button')).toHaveLength(2);
+        expect(card.querySelector('.planner-top-toggle').getAttribute('aria-label')).toBe(`Add to Top 3: ${description}`);
         const trigger = card.querySelector('.reschedule button');
         expect(trigger.classList.contains('icon-btn')).toBe(true);
         expect(trigger.classList.contains('small')).toBe(true);

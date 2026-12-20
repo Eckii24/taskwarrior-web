@@ -64,20 +64,29 @@ export function formatMinutes(total) {
 
 // Free-text backlog filter: every word must match. "+tag" matches a tag,
 // "project:x" / "pro:x" a project prefix, other words description, project or tags.
-export function filterBacklog(tasks, query) {
-    const words = String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
-    if (words.length === 0) return tasks;
-    return tasks.filter((task) => {
-        const description = String(task?.description || '').toLowerCase();
-        const project = String(task?.project || '').toLowerCase();
-        const tags = (Array.isArray(task?.tags) ? task.tags : []).map((tag) => String(tag).toLowerCase());
-        return words.every((word) => {
-            if (word.startsWith('+')) return tags.includes(word.slice(1));
-            const projectMatch = word.match(/^pro(?:j(?:e(?:c(?:t)?)?)?)?:(.*)$/);
-            if (projectMatch) return project.startsWith(projectMatch[1]);
-            return description.includes(word) || project.includes(word) || tags.some((tag) => tag.includes(word));
-        });
-    });
+// The project of a backlog filter (`project:X` or an abbreviation), or ''.
+const PROJECT_TOKEN = /(^|\s)pro(?:j(?:e(?:c(?:t)?)?)?)?:(\S*)/;
+
+export function projectFilterOf(query) {
+    return String(query || '').match(PROJECT_TOKEN)?.[2] || '';
+}
+
+// The filter with its project token replaced by `project:<path>` (removed for '').
+export function withProjectFilter(query, path) {
+    const rest = String(query || '').replace(new RegExp(PROJECT_TOKEN.source, 'g'), ' ').trim().replace(/\s+/g, ' ');
+    return [path ? `project:${path}` : '', rest].filter(Boolean).join(' ');
+}
+
+// Tasks in their order, grouped by project (first appearance), tasks without one last.
+export function backlogGroups(tasks) {
+    const groups = new Map();
+    for (const task of tasks) {
+        const key = String(task?.project || '');
+        if (!groups.has(key)) groups.set(key, { key, label: key || 'No project', tasks: [] });
+        groups.get(key).tasks.push(task);
+    }
+    const list = Array.from(groups.values());
+    return [...list.filter((group) => group.key), ...list.filter((group) => !group.key)];
 }
 
 // mode: 'urgency' (desc), 'due' (soonest first, undated last), 'project' (A-Z, then urgency).
