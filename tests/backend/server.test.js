@@ -305,6 +305,12 @@ describe('Backend API (Bun fetch)', () => {
         expect((await request(app).put('/api/settings').send({ planner_start: 'today', planner_capacity: 5 })).body.settings).toMatchObject({ planner_start: 'today', planner_capacity: 5 });
         expect((await request(app).get('/api/settings')).body.settings.nav_planner).toBe(false);
 
+        // Calendar: sets of date types, kept in a fixed order, may be empty.
+        expect(getDefault.body.settings).toMatchObject({ calendar_show: 'scheduled,due,wait', calendar_move: 'scheduled', nav_calendar: true });
+        expect((await request(app).put('/api/settings').send({ calendar_show: 'completed, due,due' })).body.settings.calendar_show).toBe('due,completed');
+        expect((await request(app).put('/api/settings').send({ calendar_move: '' })).body.settings.calendar_move).toBe('');
+        expect((await request(app).put('/api/settings').send({ calendar_move: 'completed' })).status).toBe(400);
+
         // Quick date buttons: three { label, value } with a space-free date expression.
         expect(getDefault.body.settings.reschedule_presets).toEqual([
             { label: 'Today', value: 'today' },
@@ -368,7 +374,7 @@ describe('Backend API (Bun fetch)', () => {
             projects: [{ name: 'Home', count: 1 }, { name: 'Home.Garden', count: 2 }, { name: 'Work', count: 1 }],
             unassigned: 1,
         });
-        expect(seen[0]).toEqual(['rc.confirmation=off', '+PENDING', 'export']);
+        expect(seen[0]).toEqual(['rc.confirmation=off', 'rc.bulk=0', '+PENDING', 'export']);
 
         const failing = createApp({
             taskdataPath: dir,

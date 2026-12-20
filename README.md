@@ -194,6 +194,17 @@ plan the week (from a weekday), close the day (from a time, until tomorrow has
 a Top 3) or plan today (when something is overdue or today has no Top 3).
 Both are set under Settings → Planning.
 
+### Calendar
+
+A month calendar (sidebar → Calendar; hide it under Settings → Sidebar) shows
+per day the tasks of the chosen date types: scheduled, due, wait, completed, and
+computed previews of repeating tasks (`recur` templates and Taskwarrior 3.6
+`iter` tasks). Each day shows colored counts per type and its first tasks; click
+a day for its full list. Drag a task onto a day (from the month, the day list or
+the Unplanned backlog below) to set the dates chosen under "Move sets"
+(default: scheduled). Both choices are saved as app settings. Details:
+`docs/calendar.md`.
+
 ### Postponed counter (Taskwarrior hook)
 
 `hooks/on-modify-postponed.py` counts in the numeric UDA `postponed` how often

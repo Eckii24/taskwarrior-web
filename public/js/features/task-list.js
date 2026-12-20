@@ -111,6 +111,10 @@ export function createTaskListFeature({ apiClient, queryService }) {
                     await this.loadPlanner();
                     return;
                 }
+                if (viewType?.mode === 'calendar') {
+                    await this.loadCalendar();
+                    return;
+                }
 
                 const requestId = this.beginTaskLoad();
                 if (!keepList || this.mainMode !== 'tasks') {

@@ -53,6 +53,10 @@ This file is guidance for agentic coding agents working in this repository.
   backlog filter is a Taskwarrior filter (`runBacklogFilter`, debounced). They read
   `status:pending`, `+WAITING` and today's completed tasks (`loadPlanningData`, also run
   by `refreshCurrentPanel`). Top 3 = `+next` on the plan day, at most 3 per day.
+- Month calendar (`docs/calendar.md`): `js/features/calendar.js` (view type `calendar`,
+  mode `calendar`), pure logic in `js/lib/calendar.js` and `js/lib/recurrence.js`
+  (interval parsing and previews for `recur` and `iter`). The Unplanned backlog is the
+  shared `<planner-backlog>` component (planner and calendar).
 - List rendering: `<task-card>` (main list), `<planner-task-card>`, `<project-tree-node>`;
   components read shared state through `$root`.
 - After any change to tasks call `refreshCurrentPanel()`; it keeps the list in place
@@ -187,7 +191,7 @@ Frontend (`public/js/`):
 
 - UI tests:
   - jsdom is set up by the `tests/setup.js` preload; fetch is faked by `tests/ui/mockBackend.js`.
-  - One file per area (`views`, `planner`, `planning-flows`, `task-actions`, `task-modal`,
+  - One file per area (`views`, `planner`, `planning-flows`, `calendar`, `task-actions`, `task-modal`,
     `filters`, `settings-sync`, `shell`, `taskrc-colors`, `query-and-lib`); pure helpers get
     their own file.
   - Use `tests/ui/helpers.js`: `setupUiTest()` (fresh DOM/URL, fake timers, Berlin TZ,

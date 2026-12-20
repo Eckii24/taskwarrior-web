@@ -16,13 +16,13 @@
 //   saveGroupBy(app, view, groupBy, { apiClient })
 //                           optional: persist the grouping with the view's definition
 //                           -> API result; reloadDefinitions(app) refreshes it afterwards
-// Flags: mode ('tasks' | 'planner'), fixedGrouping (no group-by control),
+// Flags: mode ('tasks' | 'planner' | 'calendar'), fixedGrouping (no group-by control),
 // inlineErrors (show load errors in the list).
 // To add a view type, add a definition here and a nav entry; nothing else needs to branch on it.
 
 import { completedQuery, groupByCompletionDay } from '../lib/completed-stats.js';
 
-export const URL_KEYS = ['viewType', 'viewKey', 'filterId', 'q', 'all', 'project'];
+export const URL_KEYS = ['viewType', 'viewKey', 'filterId', 'q', 'all', 'project', 'month'];
 
 const builtinFor = (app, view) => app.builtinFilters[String(view.key || '').trim()];
 const filterFor = (app, view) => app.filters.find((entry) => Number(entry.id) === Number(view.id));
@@ -103,6 +103,18 @@ export const VIEW_TYPES = {
         isAvailable: (app) => app.settingsAppLoaded?.nav_planner !== false,
         toUrl: () => ({ viewType: 'planner' }),
         fromUrl: () => ({ type: 'planner' }),
+    },
+
+    calendar: {
+        mode: 'calendar',
+        title: () => 'Calendar',
+        query: () => '+PENDING',
+        isAvailable: (app) => app.settingsAppLoaded?.nav_calendar !== false,
+        toUrl: (app) => (app.calendar?.month ? { viewType: 'calendar', month: app.calendar.month } : { viewType: 'calendar' }),
+        fromUrl: (params) => ({ type: 'calendar', month: String(params.get('month') || '').trim() }),
+        restore(app, view) {
+            if (/^\d{4}-\d{2}$/.test(String(view.month || ''))) app.calendar.month = view.month;
+        },
     },
 
     completed: {

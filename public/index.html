@@ -126,6 +126,17 @@
                 </button>
 
                 <button
+                    v-if="settingsAppLoaded.nav_calendar"
+                    class="nav-item"
+                    :class="{ active: isViewActive({ type: 'calendar' }) }"
+                    type="button"
+                    @click="selectCalendar"
+                >
+                    <span class="nav-icon">🗓️</span>
+                    <span class="nav-label">Calendar</span>
+                </button>
+
+                <button
                     v-if="builtinFilters.inbox && builtinFilters.inbox.visible"
                     class="nav-item"
                     :class="{ active: isViewActive({ type: 'builtin', key: 'inbox' }) }"
@@ -689,92 +700,122 @@
                             <div v-if="planner.laterExpanded" class="planner-task-list"><planner-task-card v-for="task in laterPlannerTasks()" :key="task.uuid" :task="task" :show-date="true"></planner-task-card></div>
                         </section>
                     </div>
-                    <section class="planner-unplanned" :class="{ 'planner-drop-target': planner.dragTarget === '' }" @dragover.prevent="onPlannerDragOver('')" @dragleave="onPlannerDragLeave('', $event)" @drop.prevent="onPlannerDrop('', $event)">
-                        <div class="planner-backlog-header">
-                            <h2>Unplanned <span class="planner-day-meta">{{ unplannedPlannerCount() }}</span></h2>
-                            <div class="search-input-wrap planner-backlog-filter">
-                                <input
-                                    ref="backlogFilterInput"
-                                    type="search"
-                                    class="text-input compact"
-                                    v-model="planner.backlogQuery"
-                                    placeholder="Filter: words, +tag, project:Home, due.before:eow …"
-                                    aria-label="Filter unplanned tasks"
-                                    autocomplete="off"
-                                    @keydown="handleCompletionKeydown($event, 'planner.backlogQuery', 'runBacklogFilter')"
-                                    @input="handleCompletionInput($event, 'planner.backlogQuery')"
-                                    @blur="handleCompletionBlur('planner.backlogQuery')"
-                                >
+                    <planner-backlog></planner-backlog>
+                </div>
+
+                <!-- Month calendar (docs/calendar.md) -->
+                <div v-else-if="mainMode === 'calendar'" class="calendar-view">
+                    <div class="planner-heading-row">
+                        <div class="tasks-heading">Calendar</div>
+                        <div class="planner-range" role="group" aria-label="Calendar month">
+                            <button class="icon-btn small" type="button" aria-label="Previous month" title="Previous month" @click="shiftCalendarMonth(-1)">
+                                <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15 6l-6 6 6 6 1.4-1.4-4.6-4.6 4.6-4.6z"/></svg>
+                            </button>
+                            <span class="planner-range-label calendar-month-label" aria-live="polite">{{ calendarMonthLabel() }}</span>
+                            <button class="icon-btn small" type="button" aria-label="Next month" title="Next month" @click="shiftCalendarMonth(1)">
+                                <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 6l6 6-6 6-1.4-1.4 4.6-4.6-4.6-4.6z"/></svg>
+                            </button>
+                            <button v-if="!calendarIsCurrentMonth()" class="btn small" type="button" @click="shiftCalendarMonth(0)">Today</button>
+                        </div>
+                    </div>
+                    <div class="calendar-options">
+                        <div class="calendar-chips" role="group" aria-label="Show">
+                            <span class="calendar-chips-label">Show</span>
+                            <button
+                                v-for="type in calendarTypes()"
+                                :key="type.key"
+                                type="button"
+                                class="calendar-chip"
+                                :class="['type-' + type.key, { active: calendarShows(type.key) }]"
+                                :aria-pressed="calendarShows(type.key)"
+                                @click="toggleCalendarShow(type.key)"
+                            ><span class="calendar-dot" aria-hidden="true"></span>{{ type.label }}</button>
+                        </div>
+                        <div class="calendar-chips" role="group" aria-label="Move sets">
+                            <span class="calendar-chips-label" title="Dropping a task on a day sets these dates">Move sets</span>
+                            <button
+                                v-for="type in calendarMoveFields()"
+                                :key="type.key"
+                                type="button"
+                                class="calendar-chip"
+                                :class="['type-' + type.key, { active: calendarMoves(type.key) }]"
+                                :aria-pressed="calendarMoves(type.key)"
+                                @click="toggleCalendarMove(type.key)"
+                            >{{ type.key }}</button>
+                        </div>
+                    </div>
+                    <div class="calendar-body" :class="{ 'with-day-panel': calendar.selectedDay }">
+                        <div class="calendar-grid" role="grid" :aria-label="calendarMonthLabel()">
+                            <div class="calendar-weekdays" role="row">
+                                <span v-for="day in calendarWeeks[0]" :key="day" role="columnheader">{{ new Date(day + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short' }) }}</span>
+                            </div>
+                            <div v-for="week in calendarWeeks" :key="week[0]" class="calendar-week" role="row">
                                 <div
-                                    v-if="completion.visible && completion.field === 'planner.backlogQuery' && completion.suggestions.length > 0"
-                                    class="completion-panel"
-                                    role="listbox"
-                                    aria-label="Completions"
+                                    v-for="day in week"
+                                    :key="day"
+                                    class="calendar-day"
+                                    role="gridcell"
+                                    :data-day="day"
+                                    :aria-selected="calendar.selectedDay === day"
+                                    :class="{ outside: calendarDayInfo(day).outside, today: calendarDayInfo(day).today, past: calendarDayInfo(day).past, selected: calendar.selectedDay === day, 'planner-drop-target': planner.dragTarget === day }"
+                                    @click="selectCalendarDay(day)"
+                                    @dragover.prevent="onPlannerDragOver(day)"
+                                    @dragleave="onPlannerDragLeave(day, $event)"
+                                    @drop.prevent="onCalendarDrop(day, $event)"
                                 >
-                                    <div
-                                        v-for="(suggestion, idx) in completion.suggestions"
-                                        :key="idx"
-                                        class="completion-item"
-                                        :class="{ active: idx === completion.selectedIndex }"
-                                        role="option"
-                                        :aria-selected="idx === completion.selectedIndex"
-                                        @mousedown.prevent="applyBacklogCompletion(suggestion)"
-                                    >{{ suggestion }}</div>
+                                    <div class="calendar-day-head">
+                                        <button type="button" class="calendar-day-number" :aria-label="calendarDayLabel(day)" @click.stop="selectCalendarDay(day)">{{ calendarDayInfo(day).number }}</button>
+                                        <span class="calendar-counts" aria-hidden="true">
+                                            <span v-for="item in calendarEntryCounts(day)" :key="item.type" class="calendar-count" :class="'type-' + item.type" :title="item.count + ' ' + calendarTypeLabel(item.type)">{{ item.count }}</span>
+                                        </span>
+                                    </div>
+                                    <div class="calendar-lines">
+                                        <div
+                                            v-for="entry in calendarDayEntries(day).slice(0, 3)"
+                                            :key="entry.id"
+                                            class="calendar-line"
+                                            :class="['type-' + entry.type, { preview: entry.preview }]"
+                                            :draggable="calendarEntryMovable(entry)"
+                                            :title="calendarTypeLabel(entry.type) + ': ' + entry.task.description"
+                                            @dragstart.stop="onPlannerDragStart(entry.task.uuid, $event)"
+                                            @dragend="onPlannerDragEnd"
+                                            @click.stop="openCalendarEntry(entry)"
+                                        >{{ entry.task.description }}</div>
+                                        <button v-if="calendarDayEntries(day).length > 3" type="button" class="calendar-more" @click.stop="selectCalendarDay(day)">+{{ calendarDayEntries(day).length - 3 }} more</button>
+                                    </div>
                                 </div>
                             </div>
-                            <button
-                                v-if="plannerBacklogProjectTree().length"
-                                type="button"
-                                class="control-btn planner-backlog-projects"
-                                :class="{ active: planner.backlogTreeOpen || backlogProjectFilter() }"
-                                :aria-expanded="planner.backlogTreeOpen"
-                                @click="planner.backlogTreeOpen = !planner.backlogTreeOpen"
-                            >{{ backlogProjectFilter() || 'Projects' }}</button>
-                            <select class="text-input compact planner-backlog-sort" v-model="planner.backlogSort" aria-label="Sort unplanned tasks">
-                                <option value="urgency">Urgency</option>
-                                <option value="due">Deadline</option>
-                                <option value="project">By project</option>
-                            </select>
                         </div>
-                        <div v-if="planner.backlogFilterError" class="planner-backlog-error" role="alert">{{ planner.backlogFilterError }}</div>
-                        <ul v-if="planner.backlogTreeOpen" class="backlog-project-tree" aria-label="Filter by project">
-                            <backlog-project-node v-for="node in plannerBacklogProjectTree()" :key="node.path" :node="node"></backlog-project-node>
-                        </ul>
-                        <div class="planner-task-list">
-                            <div v-if="!unplannedPlannerTasks().length" class="empty-state">{{ planner.backlogQuery ? 'No unplanned tasks match the filter.' : 'No unplanned tasks.' }}</div>
-                            <section v-for="group in plannerBacklogGroups()" :key="group.key" class="planner-backlog-group">
-                                <button
-                                    v-if="group.label"
-                                    type="button"
-                                    class="planner-backlog-group-header"
-                                    :aria-expanded="!isBacklogGroupCollapsed(group.key)"
-                                    @click="toggleBacklogGroup(group.key)"
-                                ><span>{{ group.label }}</span><span class="planner-day-meta">{{ group.tasks.length }}</span></button>
-                                <template v-if="!isBacklogGroupCollapsed(group.key)">
-                                    <planner-task-card v-for="task in group.tasks" :key="task.uuid" :task="task" :show-urgency="true">
-                                        <div v-if="flowBacklogMode() === 'distribute'" class="flow-day-chips" role="group" :aria-label="'Plan ' + task.description">
-                                            <button v-if="flowShowTodayChip()" class="flow-day-chip" type="button" :disabled="Boolean(busyTaskUuids[task.uuid])" @click.stop="flowDistribute(task, planningCtx().today)">Today</button>
-                                            <button
-                                                v-for="day in flowWeekDays"
-                                                :key="day.day"
-                                                class="flow-day-chip"
-                                                :class="{ full: day.full }"
-                                                type="button"
-                                                :title="day.count + ' planned' + (day.full ? ' (limit reached)' : '')"
-                                                :disabled="Boolean(busyTaskUuids[task.uuid])"
-                                                @click.stop="flowDistribute(task, day.day)"
-                                            >{{ day.label }} <span class="flow-day-count">{{ day.count }}</span></button>
-                                            <button class="flow-day-chip" type="button" :disabled="Boolean(busyTaskUuids[task.uuid])" @click.stop="flowAct('someday', task)">Someday</button>
-                                            <button class="flow-day-chip" type="button" title="Looked at it: leave it unplanned" :disabled="Boolean(busyTaskUuids[task.uuid])" @click.stop="flowKeep(task)">Keep</button>
-                                        </div>
-                                        <div v-else-if="flowBacklogMode() === 'top'" class="flow-day-chips">
-                                            <button class="flow-day-chip" type="button" :aria-label="'Plan ' + task.description" :disabled="Boolean(busyTaskUuids[task.uuid])" @click.stop="flowPlanOnTopDay(task)">Plan {{ relativeDate(flowTopDay()).text.toLowerCase() }}</button>
-                                        </div>
+                        <aside
+                            v-if="calendar.selectedDay"
+                            class="calendar-day-panel"
+                            :class="{ 'planner-drop-target': planner.dragTarget === calendar.selectedDay }"
+                            :aria-label="calendarDayLabel(calendar.selectedDay)"
+                            @dragover.prevent="onPlannerDragOver(calendar.selectedDay)"
+                            @dragleave="onPlannerDragLeave(calendar.selectedDay, $event)"
+                            @drop.prevent="onCalendarDrop(calendar.selectedDay, $event)"
+                        >
+                            <header>
+                                <h2>{{ formatPlannerDate(calendar.selectedDay) }}</h2>
+                                <button class="icon-btn small" type="button" aria-label="Close day" title="Close" @click="calendar.selectedDay = ''">
+                                    <svg class="svg-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.3 19.71 2.89 18.29 9.17 12 2.89 5.71 4.3 4.29l6.29 6.3 6.3-6.3 1.41 1.42z"/></svg>
+                                </button>
+                            </header>
+                            <div class="planner-task-list">
+                                <div v-if="!calendarDayEntries(calendar.selectedDay).length" class="planner-drop-hint">Nothing on this day. Drop a task here.</div>
+                                <template v-for="entry in calendarDayEntries(calendar.selectedDay)" :key="entry.id">
+                                    <div v-if="entry.preview" class="calendar-preview-row" role="button" tabindex="0" :title="'Repeats: ' + entry.task.description" @click="openCalendarEntry(entry)" @keydown.enter.prevent="openCalendarEntry(entry)">
+                                        <span class="calendar-type-badge type-recurring">Recurring</span>
+                                        <span>{{ entry.task.description }}</span>
+                                    </div>
+                                    <planner-task-card v-else :task="entry.task">
+                                        <span class="calendar-type-badge" :class="'type-' + entry.type">{{ calendarTypeLabel(entry.type) }}</span>
                                     </planner-task-card>
                                 </template>
-                            </section>
-                        </div>
-                    </section>
+                            </div>
+                        </aside>
+                    </div>
+                    <planner-backlog></planner-backlog>
                 </div>
 
                 <div v-else-if="mainMode === 'tasks'" class="tasks-view">

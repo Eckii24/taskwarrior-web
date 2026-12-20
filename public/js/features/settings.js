@@ -16,7 +16,10 @@ const DEFAULT_APP_SETTINGS = {
     plan_evening_time: '17:00',
     plan_week_day: 'sunday',
     plan_week_done: '',
+    calendar_show: 'scheduled,due,wait',
+    calendar_move: 'scheduled',
     nav_planner: true,
+    nav_calendar: true,
     nav_completed: true,
     nav_projects: true,
 };
@@ -60,6 +63,7 @@ export function createSettingsFeature({ apiClient, queryService }) {
             navSettingEntries() {
                 return [
                     { key: 'nav_planner', label: 'Planner', hint: 'Plan tasks on the days ahead' },
+                    { key: 'nav_calendar', label: 'Calendar', hint: 'Month calendar with tasks per day' },
                     { key: 'nav_completed', label: 'Completed', hint: 'Recently completed tasks and counts' },
                     { key: 'nav_projects', label: 'Projects', hint: 'Project tree with open task counts' },
                 ];

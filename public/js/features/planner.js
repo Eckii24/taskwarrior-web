@@ -267,13 +267,6 @@ export function createPlannerFeature({ queryService, commandService }) {
                 }
             },
 
-            async applyBacklogCompletion(suggestion) {
-                const inputEl = this.$refs.backlogFilterInput;
-                if (!inputEl) return;
-                await this.applyCompletionSuggestionAndMaybeRetrigger(inputEl, 'planner.backlogQuery', suggestion);
-                this.$nextTick(() => inputEl.focus());
-            },
-
             // Quick "plan for" choices in the reschedule popover while in the planner.
             plannerPlanChoices() {
                 const today = this.plannerTodayKey();

@@ -4,6 +4,7 @@
 import { TaskApiClient } from './api/task-api-client.js';
 import { plannerTaskCard } from './components/planner-task-card.js';
 import { backlogProjectNode } from './components/backlog-project-node.js';
+import { plannerBacklog } from './components/planner-backlog.js';
 import { planningFlowCard } from './components/planning-flow-card.js';
 import { projectTreeNode } from './components/project-tree-node.js';
 import { taskCard } from './components/task-card.js';
@@ -20,6 +21,7 @@ import { createModalFeature } from './features/modal.js';
 import { createMultiSelectFeature } from './features/multi-select.js';
 import { createPlannerFeature } from './features/planner.js';
 import { createPlanningFlowsFeature } from './features/planning-flows.js';
+import { createCalendarFeature } from './features/calendar.js';
 import { createProjectsFeature } from './features/projects.js';
 import { createRescheduleFeature } from './features/reschedule.js';
 import { createSettingsFeature } from './features/settings.js';
@@ -54,6 +56,7 @@ const FEATURES = [
     createMultiSelectFeature,
     createPlannerFeature,
     createPlanningFlowsFeature,
+    createCalendarFeature,
     createProjectsFeature,
     createFiltersFeature,
     createSettingsFeature,
@@ -107,6 +110,7 @@ export function createTaskwarriorApp({
     app.component('task-reschedule-control', taskRescheduleControl);
     app.component('planner-task-card', plannerTaskCard);
     app.component('backlog-project-node', backlogProjectNode);
+    app.component('planner-backlog', plannerBacklog);
     app.component('planning-flow-card', planningFlowCard);
     app.component('project-tree-node', projectTreeNode);
     app.component('task-card', taskCard);

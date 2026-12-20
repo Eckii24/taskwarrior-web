@@ -30,6 +30,18 @@ const choice = (allowed, fallback) => ({
     serialize: (value) => String(value),
 });
 
+// A set of choices stored comma separated ('scheduled,due'); may be empty.
+const choiceList = (allowed, fallback) => ({
+    default: () => fallback,
+    parse(raw) {
+        if (typeof raw !== 'string') return { error: 'must be a comma separated string' };
+        const values = Array.from(new Set(raw.split(',').map((value) => value.trim()).filter(Boolean)));
+        if (values.some((value) => !allowed.includes(value))) return { error: `may only contain ${allowed.join(', ')}` };
+        return { value: allowed.filter((value) => values.includes(value)).join(',') };
+    },
+    serialize: (value) => value,
+});
+
 // The three quick-pick buttons of the date toolbar: { label, value } where value is a
 // Taskwarrior date expression and `{field}` stands for the field being changed.
 const DEFAULT_RESCHEDULE_PRESETS = [
@@ -115,7 +127,11 @@ const APP_SETTINGS = {
     plan_week_day: choice(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'], 'sunday'),
     // State, not a preference: the ISO week the weekly planning last finished for.
     plan_week_done: isoWeek,
+    // Month calendar: the date types it shows and the dates a drag sets.
+    calendar_show: choiceList(['scheduled', 'due', 'wait', 'recurring', 'completed'], 'scheduled,due,wait'),
+    calendar_move: choiceList(['scheduled', 'due', 'wait'], 'scheduled'),
     nav_planner: flag(true),
+    nav_calendar: flag(true),
     nav_completed: flag(true),
     nav_projects: flag(true),
 };

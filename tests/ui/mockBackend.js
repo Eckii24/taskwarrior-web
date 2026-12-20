@@ -268,7 +268,10 @@ function createMockBackend() {
             plan_evening_time: '17:00',
             plan_week_day: 'sunday',
             plan_week_done: '',
+            calendar_show: 'scheduled,due,wait',
+            calendar_move: 'scheduled',
             nav_planner: true,
+            nav_calendar: true,
             nav_completed: true,
             nav_projects: true,
         },
@@ -310,9 +313,11 @@ function createMockBackend() {
 
         if (pathname === '/api/settings' && method === 'PUT') {
             const body = init.body ? JSON.parse(String(init.body)) : {};
-            // Partial update (like the real backend) for the planning flow state.
-            if (body.reschedule_field === undefined && typeof body.plan_week_done === 'string') {
-                state.settings.plan_week_done = body.plan_week_done;
+            // Partial update (like the real backend) for the planning flow state and the calendar choices.
+            if (body.reschedule_field === undefined) {
+                for (const key of ['plan_week_done', 'calendar_show', 'calendar_move']) {
+                    if (typeof body[key] === 'string') state.settings[key] = body[key];
+                }
                 return jsonResponse({ success: true, settings: { ...state.settings } });
             }
             if (typeof body.reschedule_field !== 'string' || !String(body.reschedule_field).trim()) {
@@ -352,7 +357,10 @@ function createMockBackend() {
             if (Array.isArray(body.reschedule_presets) && body.reschedule_presets.length === 3) {
                 state.settings.reschedule_presets = body.reschedule_presets.map(({ label, value }) => ({ label, value }));
             }
-            for (const key of ['nav_planner', 'nav_completed', 'nav_projects']) {
+            for (const key of ['calendar_show', 'calendar_move']) {
+                if (typeof body[key] === 'string') state.settings[key] = body[key];
+            }
+            for (const key of ['nav_planner', 'nav_calendar', 'nav_completed', 'nav_projects']) {
                 if (typeof body[key] === 'boolean') state.settings[key] = body[key];
             }
             if ([7, 30, 90].includes(Number(body.completed_days))) state.settings.completed_days = Number(body.completed_days);
