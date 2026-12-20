@@ -624,7 +624,7 @@ function createMockBackend() {
                 }
 
                 state.tasks.push(task);
-                return jsonResponse({ success: true, output: `Created task ${uuid}.\n`, error: '' });
+                return jsonResponse({ success: true, output: `Created task ${uuid}.\n`, error: '', uuid });
             }
 
             if (tokens.length === 1 && tokens[0] === 'export') {

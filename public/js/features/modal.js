@@ -243,8 +243,40 @@ export function createModalFeature({ apiClient, commandService }) {
                 });
             },
 
+            // The open task is in the URL (?task=<uuid>), so it can be linked to.
+            taskUrl(uuid) {
+                const url = new URL(window.location.href);
+                if (uuid) url.searchParams.set('task', uuid);
+                else url.searchParams.delete('task');
+                return url.toString();
+            },
+
+            setTaskUrl(uuid) {
+                try {
+                    window.history.replaceState({}, '', this.taskUrl(uuid));
+                } catch {
+                    // ignore
+                }
+            },
+
+            // A link to a task (?task=<uuid>) opens it after the app loaded.
+            openTaskFromUrl() {
+                try {
+                    const uuid = String(new URL(window.location.href).searchParams.get('task') || '').trim();
+                    if (/^[0-9a-z-]{1,64}$/i.test(uuid)) this.editTask(uuid);
+                } catch {
+                    // ignore
+                }
+            },
+
+            openTaskFromToast() {
+                const uuid = this.toast.taskUuid;
+                if (uuid) this.editTask(uuid);
+            },
+
             closeModal() {
                 this.clearModalEscHint();
+                if (this.modal.type === 'edit') this.setTaskUrl('');
                 this.modal.open = false;
                 this.modal.type = null;
                 this.modal.value = '';
@@ -321,13 +353,14 @@ export function createModalFeature({ apiClient, commandService }) {
                     const annotation = String(this.modal.initialAnnotation || '').trim() || undefined;
                     const result = await commandService.addTask(taskParts, annotation);
                     if (result.success) {
+                        const taskUuid = String(result.uuid || '');
                         if (result.error) {
-                            this.showToast(`Added task. ${String(result.error).trim()}`, 'error', 5000);
+                            this.showToast(`Added task. ${String(result.error).trim()}`, 'error', 5000, { taskUuid });
                         } else if (annotation) {
                             // add + annotate are two commands; one `task undo` would only revert the annotation.
-                            this.showToast('Added task', 'success');
+                            this.showToast('Added task', 'success', 5000, { taskUuid });
                         } else {
-                            this.showUndoToast('Added task');
+                            this.showUndoToast('Added task', { taskUuid });
                         }
                         this.closeModal();
                         await this.refreshCurrentPanel();
@@ -422,7 +455,7 @@ export function createModalFeature({ apiClient, commandService }) {
                         ? await commandService.modifyTasks([taskId], parts, ['rc.recurrence.confirmation=yes'])
                         : await commandService.modifyTask(taskId, ...parts);
                     if (result.success) {
-                        this.showUndoToast('Updated task');
+                        this.showUndoToast('Updated task', { taskUuid: taskId });
                         this.closeModal();
                         await this.refreshCurrentPanel();
                     } else {
@@ -582,6 +615,7 @@ export function createModalFeature({ apiClient, commandService }) {
                     parentDescription: '',
                 };
 
+                this.setTaskUrl(uuid);
                 this.loadModalParentDescription();
                 this.resetCompletion();
                 this.$nextTick(() => {

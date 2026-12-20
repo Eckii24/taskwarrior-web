@@ -692,6 +692,10 @@ describe('Backend API (Bun fetch)', () => {
                     return { stdout: 'Created task 42.', stderr: '' };
                 }
                 
+                if (nonRcArgs[0] === '_get') {
+                    return { stdout: nonRcArgs[1] === '42.uuid' ? '0f8fad5b-d9cb-469f-a165-70867728950e\n' : '', stderr: '' };
+                }
+
                 if (nonRcArgs[1] === 'annotate') {
                     // nonRcArgs: ['42', 'annotate', 'annotation text']
                     annotateCalledForTask = nonRcArgs[0];
@@ -716,6 +720,8 @@ describe('Backend API (Bun fetch)', () => {
         expect(taskAddCalled).toBe(true);
         expect(annotateCalledForTask).toBe('42');
         expect(annotateCalledWithText).toBe("This is my first annotation's text");
+        // The new task's uuid, for a link to it.
+        expect(res.body.uuid).toBe('0f8fad5b-d9cb-469f-a165-70867728950e');
     });
 
     test('POST /api/task without annotation field works normally', async () => {

@@ -9,6 +9,7 @@ export function createUiShellFeature() {
                     text: '',
                     type: 'success',
                     undo: false,
+                    taskUuid: '',
                 },
                 toastTimeoutId: null,
             };
@@ -54,12 +55,13 @@ export function createUiShellFeature() {
                 this.drawerOpen = Boolean(open);
             },
 
-            // `undo: true` adds an Undo button (see features/undo.js).
-            showToast(text, type = 'success', durationMs = 2500, { undo = false } = {}) {
+            // `undo: true` adds an Undo button (see features/undo.js), `taskUuid` an
+            // "Open" link to the task (?task=<uuid>).
+            showToast(text, type = 'success', durationMs = 2500, { undo = false, taskUuid = '' } = {}) {
                 if (this.toastTimeoutId) clearTimeout(this.toastTimeoutId);
-                this.toast = { text, type, undo };
+                this.toast = { text, type, undo, taskUuid };
                 this.toastTimeoutId = setTimeout(() => {
-                    this.toast = { text: '', type: 'success', undo: false };
+                    this.toast = { text: '', type: 'success', undo: false, taskUuid: '' };
                     this.toastTimeoutId = null;
                 }, durationMs);
             },

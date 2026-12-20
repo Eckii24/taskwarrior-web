@@ -400,6 +400,42 @@ describe('Task actions: complete, delete, undo, reschedule, multi-select and bul
         expect(backend.state.tasks[0].status).toBe('completed');
     });
 
+    test('add and edit toasts link to the task; ?task=<uuid> opens it', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push({ uuid: 'uuid-1', description: 'First', status: 'pending', urgency: 1.5 });
+        const { vm } = mountWithBackend(backend);
+        await settle(vm);
+
+        vm.openAddTask();
+        vm.modal.description = 'Linked';
+        await vm.submitModal();
+        await settle(vm);
+        const created = backend.state.tasks.find((task) => task.description === 'Linked');
+        expect(vm.toast.taskUuid).toBe(created.uuid);
+        const link = document.querySelector('.toast a.toast-action');
+        expect(link.textContent).toBe('Open');
+        expect(new URL(link.href).searchParams.get('task')).toBe(created.uuid);
+        link.click();
+        await settle(vm);
+        expect(vm.modal).toMatchObject({ open: true, type: 'edit', taskId: created.uuid });
+        expect(new URL(window.location.href).searchParams.get('task')).toBe(created.uuid);
+
+        vm.modal.description = 'Linked again';
+        await vm.submitModal();
+        await settle(vm);
+        expect(vm.toast).toMatchObject({ text: 'Updated task', taskUuid: created.uuid });
+        expect(new URL(window.location.href).searchParams.get('task')).toBeNull();
+    });
+
+    test('a task link opens the task when the app starts', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push({ uuid: 'uuid-7', description: 'Shared', status: 'pending', urgency: 1 });
+        window.history.replaceState({}, '', '/?task=uuid-7');
+        const { vm } = mountWithBackend(backend);
+        await settle(vm);
+        expect(vm.modal).toMatchObject({ open: true, type: 'edit', taskId: 'uuid-7' });
+    });
+
     test('Undo is offered only for single-command changes', async () => {
         const backend = createMockBackend();
         backend.state.tasks.push({ uuid: 'uuid-1', description: 'First', status: 'pending', urgency: 1.5 });

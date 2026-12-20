@@ -9,8 +9,8 @@ const UNDO_TOAST_MS = 8000;
 export function createUndoFeature({ commandService }) {
     return {
         methods: {
-            showUndoToast(text) {
-                this.showToast(text, 'success', UNDO_TOAST_MS, { undo: true });
+            showUndoToast(text, { taskUuid = '' } = {}) {
+                this.showToast(text, 'success', UNDO_TOAST_MS, { undo: true, taskUuid });
             },
 
             async undoLastChange() {

@@ -88,6 +88,7 @@ export function createTaskwarriorApp({
             await this.refreshFilters();
             await this.refreshAppSettings();
             this.applyRestoredSelectedView(restoredView);
+            this.openTaskFromUrl();
 
             // Load taskrc early so task color rules can be applied.
             // Do not block initial task load; when the rules arrive, Vue will re-render.

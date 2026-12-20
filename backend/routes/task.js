@@ -40,11 +40,26 @@ function registerTaskRoutes(app, { execTask, afterTaskCommand = () => {} }) {
             const { stdout, stderr } = await execTask(argsArray);
             afterTaskCommand(argsArray);
 
+            const firstNonRcArg = argsArray.find((arg) => !String(arg).startsWith('rc.'));
+            const isAddCommand = firstNonRcArg === 'add';
+            // The new task's uuid lets the UI link to it ("Created task <id>." or
+            // "Created task <id> (recurrence template).").
+            let createdUuid;
+            if (isAddCommand) {
+                const created = stdout.match(/Created task (\d+)\b/);
+                if (created) {
+                    try {
+                        const { stdout: uuidOut } = await execTask(['_get', `${created[1]}.uuid`]);
+                        createdUuid = /^[0-9a-f-]{36}$/i.test(uuidOut.trim()) ? uuidOut.trim() : undefined;
+                    } catch {
+                        // The task exists; only the link is missing.
+                    }
+                }
+            }
+
             // If annotation is provided and this is an 'add' command, annotate the new task.
             if (typeof annotation === 'string' && annotation.trim()) {
                 const annotationText = annotation.trim();
-                const firstNonRcArg = argsArray.find((arg) => !String(arg).startsWith('rc.'));
-                const isAddCommand = firstNonRcArg === 'add';
 
                 if (isAddCommand) {
                     // Taskwarrior outputs "Created task <id>." after a successful add.
@@ -64,6 +79,7 @@ function registerTaskRoutes(app, { execTask, afterTaskCommand = () => {} }) {
                                 success: true,
                                 output: stdout,
                                 error: stderr ? `${stderr}\n${warningMsg}` : warningMsg,
+                                uuid: createdUuid,
                             });
                         }
                     }
@@ -74,6 +90,7 @@ function registerTaskRoutes(app, { execTask, afterTaskCommand = () => {} }) {
                 success: true,
                 output: stdout,
                 error: stderr,
+                uuid: createdUuid,
             });
         } catch (error) {
             res.json({

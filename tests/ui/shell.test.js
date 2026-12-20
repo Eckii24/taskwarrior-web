@@ -142,22 +142,22 @@ describe('App shell: drawer, keyboard, toasts, command input and completion', ()
         await settle(vm);
 
         vm.showToast('First', 'success', 1000);
-        expect(vm.toast).toEqual({ text: 'First', type: 'success', undo: false });
+        expect(vm.toast).toEqual({ text: 'First', type: 'success', undo: false, taskUuid: '' });
 
         jest.advanceTimersByTime(500);
         await settle(vm);
 
         vm.showToast('Second', 'error', 1000);
-        expect(vm.toast).toEqual({ text: 'Second', type: 'error', undo: false });
+        expect(vm.toast).toEqual({ text: 'Second', type: 'error', undo: false, taskUuid: '' });
 
         // Original timer would have expired at t=1000, but should be canceled.
         jest.advanceTimersByTime(600);
         await settle(vm);
-        expect(vm.toast).toEqual({ text: 'Second', type: 'error', undo: false });
+        expect(vm.toast).toEqual({ text: 'Second', type: 'error', undo: false, taskUuid: '' });
 
         // Second toast expires at t=1500.
         jest.advanceTimersByTime(500);
         await settle(vm);
-        expect(vm.toast).toEqual({ text: '', type: 'success', undo: false });
+        expect(vm.toast).toEqual({ text: '', type: 'success', undo: false, taskUuid: '' });
     });
 });

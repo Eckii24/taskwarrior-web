@@ -1419,6 +1419,10 @@ a:hover {
     pointer-events: auto;
 }
 
+a.toast-action {
+    text-decoration: none;
+}
+
 .toast-action:hover {
     background: rgba(203, 166, 247, 0.12);
 }

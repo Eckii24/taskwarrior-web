@@ -147,6 +147,10 @@ Click the "Edit" button on any task and use CLI syntax:
 - `-shopping` - Remove tag
 - `New description text` - Change description
 
+An open task is in the URL (`?task=<uuid>`), so it can be linked to; opening
+such a link opens the task. The "Added task" and "Updated task" messages have an
+**Open** link to the task.
+
 ### Quick date buttons
 
 Every date picker starts with three quick buttons (default: Today, Tomorrow,
@@ -267,9 +271,12 @@ Execute any taskwarrior command by passing arguments.
 {
   "success": true,
   "output": "Created task 1.\n",
-  "error": ""
+  "error": "",
+  "uuid": "0f8fad5b-d9cb-469f-a165-70867728950e"
 }
 ```
+
+`uuid` is set for `add` commands: the new task's uuid.
 
 **Examples:**
 
