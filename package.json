@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "Web Interface for Task Warrior",
   "main": "index.js",
+  "bin": {
+    "taskwarrior-web": "backend/server.js"
+  },
   "scripts": {
     "postinstall": "cp node_modules/vue/dist/vue.global.js public/vue.js",
     "start": "bun backend/server.js",

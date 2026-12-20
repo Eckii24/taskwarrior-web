@@ -1,3 +1,4 @@
+#!/usr/bin/env bun
 const os = require('os');
 const path = require('path');
 
