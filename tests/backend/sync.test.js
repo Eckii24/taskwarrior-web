@@ -112,7 +112,7 @@ describe('sync service', () => {
             expect(ok.body.configured).toBe(true);
             expect(ok.body.lastSync).toMatchObject({ success: true, error: null, trigger: 'manual' });
             expect(Number.isNaN(Date.parse(ok.body.lastSync.at))).toBe(false);
-            expect(syncCalls()).toEqual(['rc.confirmation=off sync']);
+            expect(syncCalls()).toEqual(['rc.confirmation=off rc.bulk=0 sync']);
 
             fail = true;
             const failed = await request(app).post('/api/sync');

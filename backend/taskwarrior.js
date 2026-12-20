@@ -130,6 +130,12 @@ function createTaskExecutor({ taskrcPath, taskdataPath, timeoutMs, execTaskOverr
 
         const safeArgs = Array.isArray(argsArray) ? argsArray.slice() : [];
 
+        // confirmation=off does not cover the bulk prompt: without a TTY, a command
+        // touching more than `bulk` (default 3) tasks would be declined.
+        if (!safeArgs.some((arg) => String(arg).startsWith('rc.bulk='))) {
+            safeArgs.unshift('rc.bulk=0');
+        }
+
         if (!safeArgs.some((arg) => String(arg).startsWith('rc.confirmation='))) {
             safeArgs.unshift('rc.confirmation=off');
         }
