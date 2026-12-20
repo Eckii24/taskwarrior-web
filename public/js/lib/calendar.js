@@ -40,19 +40,29 @@ export function monthGrid(month) {
 
 const TYPE_ORDER = Object.fromEntries(CALENDAR_TYPES.map((type, index) => [type.key, index]));
 
-// { day: [{ id, type, date, task, preview }] } for the shown types between from and to.
+// A task with several dates on one day shows once, as the first of these.
+const DATE_PRIORITY = ['due', 'scheduled', 'wait'];
+
+// { day: [{ id, type, types, date, task, preview }] } for the shown types between from
+// and to. `types` lists every shown date of the task on that day (`type` is the first).
 export function calendarEntries(tasks, { show, from, to, today }) {
     const types = new Set(show);
     const byDay = {};
     const add = (type, date, task, preview = false) => {
-        if (!date || date < from || date > to) return;
-        (byDay[date] ||= []).push({ id: `${type}:${task.uuid}:${date}`, type, date, task, preview });
+        if (!date || date < from || date > to) return null;
+        const entry = { id: `${type}:${task.uuid}:${date}`, type, types: [type], date, task, preview };
+        (byDay[date] ||= []).push(entry);
+        return entry;
     };
     for (const task of tasks) {
         const open = isPendingTask(task) || task?.status === 'waiting';
         if (open) {
-            for (const field of ['scheduled', 'due', 'wait']) {
-                if (types.has(field)) add(field, localDateKey(task[field]), task);
+            const onDay = {};
+            for (const field of DATE_PRIORITY) {
+                if (!types.has(field)) continue;
+                const date = localDateKey(task[field]);
+                if (onDay[date]) onDay[date].types.push(field);
+                else onDay[date] = add(field, date, task);
             }
         } else if (task?.status === 'completed' && types.has('completed')) {
             add('completed', localDateKey(task.end), task);

@@ -32,7 +32,8 @@ Spezifikation aus der Grilling-Session vom 2026-12-20. Umgesetzt.
 - Standard: Scheduled, Due, Wait.
 - Die Chips im Kopf dienen zugleich als Legende.
 - Die Auswahl ist eine App-Einstellung (`calendar_show`) und gilt auf allen Geräten.
-- Ein Task erscheint an jedem Tag, an dem eines seiner angezeigten Daten liegt, also z. B. einmal als Scheduled und einmal als Due.
+- Ein Task erscheint an jedem Tag, an dem eines seiner angezeigten Daten liegt, also z. B. am Montag als Scheduled und am Freitag als Due.
+- Liegen mehrere Daten auf demselben Tag, erscheint er dort nur einmal und zählt einmal, als der erste Typ in der Reihenfolge Due, Scheduled, Wait. Das Tagespanel zeigt alle seine Typen als Badges.
 
 ## Verschieben („Move sets“, Mehrfachauswahl)
 

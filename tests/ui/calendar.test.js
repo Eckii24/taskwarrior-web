@@ -2,6 +2,7 @@ const { describe, expect, test } = require('bun:test');
 const { createMockBackend } = require('./mockBackend.js');
 const { mountWithBackend, settle, setupUiTest } = require('./helpers.js');
 const { addDays, dateKey } = require('../../public/js/lib/planner.js');
+const { calendarEntries, entryCounts } = require('../../public/js/lib/calendar.js');
 
 const today = () => dateKey(new Date());
 // A day of the current month other than today, for stable placement.
@@ -32,8 +33,9 @@ describe('Calendar view', () => {
 
         expect(vm.mainMode).toBe('calendar');
         expect(document.querySelectorAll('.calendar-week .calendar-day').length % 7).toBe(0);
-        expect(counts(day)).toEqual(['scheduled:1', 'due:1', 'wait:1']);
-        expect(Array.from(cell(day).querySelectorAll('.calendar-line')).map((el) => el.textContent)).toEqual(['both', 'both', 'waiting']);
+        // A task due and scheduled on the same day shows once, as due.
+        expect(counts(day)).toEqual(['due:1', 'wait:1']);
+        expect(Array.from(cell(day).querySelectorAll('.calendar-line')).map((el) => el.textContent)).toEqual(['both', 'waiting']);
         // The backlog below lists unplanned tasks.
         expect(document.querySelector('.calendar-view .planner-unplanned [data-task-uuid="loose"]')).toBeTruthy();
 
@@ -59,6 +61,18 @@ describe('Calendar view', () => {
         await settle(vm);
         const panel = document.querySelector('.calendar-day-panel');
         expect(Array.from(panel.querySelectorAll('.calendar-type-badge')).map((el) => el.textContent)).toEqual(['Scheduled', 'Wait', 'Completed']);
+    });
+
+    test('a task with several dates on one day is one entry: due before scheduled before wait', () => {
+        const day = '2026-12-22';
+        const entries = calendarEntries([
+            task('all', { due: day, scheduled: day, wait: day }),
+            task('sw', { status: 'waiting', scheduled: day, wait: day }),
+            task('split', { due: day, scheduled: addDays(day, 1) }),
+        ], { show: ['scheduled', 'due', 'wait'], from: day, to: addDays(day, 1), today: day });
+        expect(entries[day].map((entry) => `${entry.task.uuid}:${entry.types.join('+')}`)).toEqual(['sw:scheduled+wait', 'all:due+scheduled+wait', 'split:due']);
+        expect(entryCounts(entries[day])).toEqual([{ type: 'scheduled', count: 1 }, { type: 'due', count: 2 }]);
+        expect(entries[addDays(day, 1)].map((entry) => entry.id)).toEqual([`scheduled:split:${addDays(day, 1)}`]);
     });
 
     test('dropping a task on a day sets the dates chosen under "Move sets"', async () => {
