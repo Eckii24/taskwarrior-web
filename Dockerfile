@@ -1,7 +1,7 @@
-# Build Taskwarrior v3.4.2 from source (requires Rust + CMake >= 3.24)
+# Build Taskwarrior v3.6.0 from source (requires Rust + CMake >= 3.24)
 FROM oven/bun:1.3.14-debian AS taskwarrior-builder
 
-ARG TASKWARRIOR_VERSION=3.4.2
+ARG TASKWARRIOR_VERSION=3.6.0
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
