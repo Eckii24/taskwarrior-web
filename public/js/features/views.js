@@ -149,6 +149,7 @@ export function createViewsFeature() {
             },
 
             selectProject(project) {
+                this.currentGroupBy = 'project';
                 this.selectView({ type: 'project', project: String(project || '') });
             },
 

@@ -582,6 +582,15 @@ describe('Task list: loading, sorting, rendering, search, grouping and view sele
         await settle(vm);
         expect(vm.selectedView).toEqual({ type: 'project', project: 'Home.Garden' });
         expect(vm.currentTitle).toBe('Home.Garden');
+        expect(vm.currentGroupBy).toBe('project');
+        expect(vm.taskGroups.map((group) => group.name)).toEqual(['Home.Garden']);
+
+        await vm.resetGroupSettings();
+        await settle(vm);
+        expect(vm.currentGroupBy).toBeNull();
+        document.querySelector('#project-tree .project-item.active').click();
+        await settle(vm);
+        expect(vm.currentGroupBy).toBe('project');
         expect(window.location.search).toContain('viewType=project');
         expect(window.location.search).toContain('project=Home.Garden');
         expect(vm.tasks.map((task) => task.uuid)).toEqual(['g1', 'g2']);
