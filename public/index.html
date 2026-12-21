@@ -732,7 +732,7 @@
                         <aside
                             v-if="calendar.selectedDay"
                             class="calendar-day-panel"
-                            :class="{ 'planner-drop-target': planner.dragTarget === calendar.selectedDay, 'calendar-dragging': planner.dragFromDayPanel }"
+                            :class="{ 'planner-drop-target': planner.dragTarget === calendar.selectedDay, 'calendar-dragging': planner.dayPanelPassthrough }"
                             :aria-label="calendarDayLabel(calendar.selectedDay)"
                             @dragover.prevent="onPlannerDragOver(calendar.selectedDay)"
                             @dragleave="onPlannerDragLeave(calendar.selectedDay, $event)"

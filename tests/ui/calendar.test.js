@@ -102,6 +102,11 @@ describe('Calendar view', () => {
         expect(card.draggable).toBe(true);
         drag(card, 'dragstart');
         await settle(vm);
+        // WebKit cancels dragstart if its source stops receiving pointer events
+        // before the first dragover.
+        expect(panel.classList.contains('calendar-dragging')).toBe(false);
+        drag(card, 'dragover');
+        await settle(vm);
         expect(panel.classList.contains('calendar-dragging')).toBe(true);
         // Crossing from the day header to a task line just before release must
         // not switch the native drop target to a child of the day.

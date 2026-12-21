@@ -33,6 +33,7 @@ export function createPlannerFeature({ queryService, commandService }) {
                     backlogTreeOpen: false,
                     draggedUuid: null,
                     dragFromDayPanel: false,
+                    dayPanelPassthrough: false,
                     dragSource: null,
                     dragTarget: null,
                     loading: false,
@@ -425,7 +426,10 @@ export function createPlannerFeature({ queryService, commandService }) {
             },
 
             onPlannerDragOver(target) {
-                if (this.planner.draggedUuid) this.planner.dragTarget = target;
+                if (!this.planner.draggedUuid) return;
+                // WebKit cancels the drag if the source loses pointer events during dragstart.
+                if (this.planner.dragFromDayPanel) this.planner.dayPanelPassthrough = true;
+                this.planner.dragTarget = target;
             },
 
             onPlannerDragLeave(target, event) {
@@ -437,6 +441,7 @@ export function createPlannerFeature({ queryService, commandService }) {
             onPlannerDragEnd() {
                 this.planner.draggedUuid = null;
                 this.planner.dragFromDayPanel = false;
+                this.planner.dayPanelPassthrough = false;
                 this.planner.dragSource = null;
                 this.planner.dragTarget = null;
             },
