@@ -131,6 +131,8 @@ wait date and choose Fixed (default), Fixed+ (skip missed intervals) or Chained
 
 ### Viewing Tasks
 
+Drag a task from the list onto a project in the sidebar to change its project.
+
 Select a view/report to view your tasks:
 - **next**: Next tasks (Taskwarrior report)
 - **today**: Tasks due today (Taskwarrior report)

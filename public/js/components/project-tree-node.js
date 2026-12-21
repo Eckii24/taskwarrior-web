@@ -35,7 +35,10 @@ export const projectTreeNode = {
                 <button
                     type="button"
                     class="nav-item project-item"
-                    :class="{ active }"
+                    :class="{ active, 'project-drop-target': root.projectDragTarget === node.path }"
+                    @dragover="root.overProject(node.path, $event)"
+                    @dragleave="root.leaveProject(node.path, $event)"
+                    @drop.prevent="root.dropOnProject(node.path)"
                     :aria-current="active ? 'page' : undefined"
                     :title="node.path"
                     @click="root.selectProject(node.path)"

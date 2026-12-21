@@ -7,6 +7,8 @@ export function createTaskActionsFeature({ commandService }) {
         data() {
             return {
                 busyTaskUuids: {},
+                projectDragUuid: null,
+                projectDragTarget: null,
             };
         },
         methods: {
@@ -22,6 +24,44 @@ export function createTaskActionsFeature({ commandService }) {
                 if (!task?.uuid) return null;
                 if (this.multiSelectMode) return this.toggleTaskSelection(task.uuid);
                 return this.editTask(task.uuid);
+            },
+
+            startProjectDrag(task, event) {
+                this.projectDragUuid = task.uuid;
+                if (event.dataTransfer) {
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', task.uuid);
+                }
+            },
+
+            endProjectDrag() {
+                this.projectDragUuid = null;
+                this.projectDragTarget = null;
+            },
+
+            overProject(path, event) {
+                if (!this.projectDragUuid) return;
+                event.preventDefault();
+                this.projectDragTarget = path;
+            },
+
+            leaveProject(path, event) {
+                if (this.projectDragTarget === path && !event.currentTarget.contains(event.relatedTarget)) {
+                    this.projectDragTarget = null;
+                }
+            },
+
+            async dropOnProject(path) {
+                const uuid = this.projectDragUuid;
+                this.endProjectDrag();
+                if (!uuid || !path) return;
+                const task = this.tasks.find((item) => item.uuid === uuid);
+                if (!task || task.project === path) return;
+                await this.runTaskCommand(uuid, {
+                    run: () => commandService.modifyTasks([uuid], [`project:${path}`], ['rc.recurrence.confirmation=no']),
+                    success: `Moved to ${path}`,
+                    failure: 'Failed to change project',
+                });
             },
 
             taskCardLabel(task) {

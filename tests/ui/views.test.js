@@ -527,6 +527,36 @@ describe('Task list: loading, sorting, rendering, search, grouping and view sele
         expect(vm.tasks.map((task) => task.uuid)).not.toContain('c1');
     });
 
+    test('dragging a list task to a nested sidebar project changes only its project', async () => {
+        const backend = createMockBackend();
+        backend.state.tasks.push(
+            { uuid: 'move', description: 'Mow', status: 'pending', project: 'Work' },
+            { uuid: 'stay', description: 'Water', status: 'pending', project: 'Home.Garden' },
+        );
+        const { vm } = mountWithBackend(backend);
+        await settle(vm);
+        vm.selectProject('Work');
+        await settle(vm);
+        document.querySelector('[aria-label="Expand Home"]')?.click();
+        await settle(vm);
+        const card = document.querySelector('.task-card[data-task-uuid="move"]');
+        const target = document.querySelector('.project-item[title="Home.Garden"]');
+        expect(card.draggable).toBe(true);
+        const drag = (el, type) => el.dispatchEvent(new window.Event(type, { bubbles: true, cancelable: true }));
+        drag(target, 'drop');
+        await settle(vm);
+        expect(backend.state.tasks[0].project).toBe('Work');
+        drag(card, 'dragstart');
+        expect(drag(target, 'dragover')).toBe(false);
+        drag(target, 'drop');
+        await settle(vm);
+        expect(backend.state.tasks[0]).toMatchObject({ description: 'Mow', project: 'Home.Garden' });
+        expect(vm.tasks).toHaveLength(0);
+        jest.advanceTimersByTime(500);
+        await settle(vm);
+        expect(target.querySelector('.nav-count').textContent).toBe('2');
+    });
+
     test('project tree shows counts, expands, opens a project view and follows changes', async () => {
         window.localStorage.clear();
         const backend = createMockBackend();
