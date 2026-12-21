@@ -732,7 +732,7 @@
                         <aside
                             v-if="calendar.selectedDay"
                             class="calendar-day-panel"
-                            :class="{ 'planner-drop-target': planner.dragTarget === calendar.selectedDay, 'calendar-dragging': Boolean(planner.draggedUuid) }"
+                            :class="{ 'planner-drop-target': planner.dragTarget === calendar.selectedDay, 'calendar-dragging': planner.dragFromDayPanel }"
                             :aria-label="calendarDayLabel(calendar.selectedDay)"
                             @dragover.prevent="onPlannerDragOver(calendar.selectedDay)"
                             @dragleave="onPlannerDragLeave(calendar.selectedDay, $event)"
@@ -751,7 +751,7 @@
                                         <span class="calendar-type-badge type-recurring">Recurring</span>
                                         <span>{{ entry.task.description }}</span>
                                     </div>
-                                    <planner-task-card v-else :task="entry.task">
+                                    <planner-task-card v-else :task="entry.task" :movable="calendarEntryMovable(entry)">
                                         <span class="calendar-type-badges">
                                             <span v-for="type in entry.types" :key="type" class="calendar-type-badge" :class="'type-' + type">{{ calendarTypeLabel(type) }}</span>
                                         </span>

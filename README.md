@@ -200,11 +200,12 @@ Both are set under Settings → Planning.
 
 ### Calendar
 
-A month calendar (sidebar → Calendar; hide it under Settings → Sidebar) shows
+The month calendar (Planner → Month) shows
 per day the tasks of the chosen date types: scheduled, due, wait, completed, and
 computed previews of repeating tasks (`recur` templates and Taskwarrior 3.6
 `iter` tasks). Each day shows colored counts per type and its first tasks; click
-a day for its full list. Drag a task onto a day (from the month, the day list or
+a day for its full list. Drag a task onto a day or its open list
+(from the month, the day list or
 the Unplanned backlog below) to set the dates chosen under "Move sets"
 (default: scheduled). Both choices are saved as app settings. Details:
 `docs/calendar.md`.

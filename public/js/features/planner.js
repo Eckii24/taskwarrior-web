@@ -32,6 +32,7 @@ export function createPlannerFeature({ queryService, commandService }) {
                     backlogCollapsed: {},
                     backlogTreeOpen: false,
                     draggedUuid: null,
+                    dragFromDayPanel: false,
                     dragSource: null,
                     dragTarget: null,
                     loading: false,
@@ -399,6 +400,7 @@ export function createPlannerFeature({ queryService, commandService }) {
                 const uuid = String(taskUuid || '').trim();
                 const task = this.planner.tasks.find((candidate) => candidate?.uuid === uuid);
                 this.planner.draggedUuid = uuid;
+                this.planner.dragFromDayPanel = Boolean(event?.currentTarget?.closest('.calendar-day-panel'));
                 this.planner.dragSource = this.localDateKey(task?.[this.plannerFieldName()]) || '';
                 this.planner.dragTarget = null;
                 if (event?.dataTransfer) {
@@ -434,6 +436,7 @@ export function createPlannerFeature({ queryService, commandService }) {
 
             onPlannerDragEnd() {
                 this.planner.draggedUuid = null;
+                this.planner.dragFromDayPanel = false;
                 this.planner.dragSource = null;
                 this.planner.dragTarget = null;
             },

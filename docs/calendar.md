@@ -39,7 +39,7 @@ Spezifikation aus der Grilling-Session vom 2026-12-20. Umgesetzt.
 
 ## Verschieben („Move sets“, Mehrfachauswahl)
 
-- Ein Task wird per Drag and Drop auf einen Tag gezogen: aus dem Monat, dem Tagespanel oder dem Unplanned-Backlog.
+- Ein Task lässt sich aus dem Monat oder dem Unplanned-Backlog auf einen Tag oder ins offene Tagespanel ziehen. Beim Ziehen aus dem Tagespanel werden die Tage dahinter erreichbar.
 - Das setzt jedes Datum, das unter „Move sets“ gewählt ist (`scheduled`, `due`, `wait`), auf diesen Tag.
 - Standard ist nur `scheduled`. Die Auswahl ist ebenfalls eine App-Einstellung (`calendar_move`).
 - Ist nichts gewählt, weist ein Hinweis darauf hin.

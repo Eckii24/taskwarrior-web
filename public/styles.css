@@ -3631,7 +3631,7 @@ button.project-toggle:hover {
 }
 
 /* The day's list floats over the month on wider screens: the grid keeps its size.
-   While dragging it fades and lets drops through to the days below. */
+   When dragging from the panel it fades and lets drops through to the days below. */
 @media (min-width: 641px) {
     .calendar-body.with-day-panel {
         grid-template-columns: minmax(0, 1fr);

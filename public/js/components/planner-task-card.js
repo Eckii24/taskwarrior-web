@@ -3,6 +3,7 @@
 export const plannerTaskCard = {
     props: {
         task: { type: Object, required: true },
+        movable: { type: Boolean, default: true },
         showUrgency: { type: Boolean, default: false },
         // Earlier/Later buckets show the planned day on the card.
         showDate: { type: Boolean, default: false },
@@ -33,7 +34,7 @@ export const plannerTaskCard = {
             :data-task-uuid="task.uuid"
             :style="root.getTaskCardStyle(task)"
             :class="{ 'task-selected': root.multiSelectMode && root.isTaskSelected(task.uuid), 'reschedule-open': root.reschedule.open && !root.reschedule.multiSelect && root.reschedule.taskUuid === task.uuid }"
-            draggable="true"
+            :draggable="movable"
             @dragstart="root.onPlannerDragStart(task.uuid, $event, showUrgency)"
             @dragend="root.onPlannerDragEnd"
             @click="activate"

@@ -75,6 +75,35 @@ describe('Calendar view', () => {
         expect(entries[addDays(day, 1)].map((entry) => entry.id)).toEqual([`scheduled:split:${addDays(day, 1)}`]);
     });
 
+    test('the selected day accepts drops and only fades for drags out of its list', async () => {
+        const backend = createMockBackend();
+        const day = otherDay();
+        backend.state.tasks.push(task('move', { scheduled: today() }));
+        const { vm } = mountWithBackend(backend);
+        await settle(vm);
+        vm.selectCalendar();
+        await settle(vm);
+        cell(day).querySelector('.calendar-day-number').click();
+        await settle(vm);
+        const panel = document.querySelector('.calendar-day-panel');
+        const drag = (el, type) => el.dispatchEvent(new window.Event(type, { bubbles: true, cancelable: true }));
+        drag(cell(today()).querySelector('.calendar-line'), 'dragstart');
+        await settle(vm);
+        expect(panel.classList.contains('calendar-dragging')).toBe(false);
+        drag(panel, 'drop');
+        await settle(vm);
+        expect(byUuid(backend, 'move').scheduled).toBe(day);
+        const card = panel.querySelector('.planner-card');
+        expect(card.draggable).toBe(true);
+        drag(card, 'dragstart');
+        await settle(vm);
+        expect(panel.classList.contains('calendar-dragging')).toBe(true);
+        drag(cell(today()), 'drop');
+        await settle(vm);
+        expect(byUuid(backend, 'move').scheduled).toBe(today());
+        expect(panel.classList.contains('calendar-dragging')).toBe(false);
+    });
+
     test('dropping a task on a day sets the dates chosen under "Move sets"', async () => {
         const backend = createMockBackend();
         const day = otherDay();
