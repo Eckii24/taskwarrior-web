@@ -3302,6 +3302,9 @@ button.project-toggle:hover {
 .calendar-day.outside { background: rgba(17, 17, 27, 0.35); }
 .calendar-day.outside .calendar-day-number { color: var(--ctp-overlay0); }
 .calendar-day.selected { box-shadow: inset 0 0 0 2px var(--accent); }
+/* Keep one native drop target per day when dragging out of the day panel.
+   Crossing onto a task line at release can otherwise lose the drop. */
+.calendar-body:has(.calendar-day-panel.calendar-dragging) .calendar-day > * { pointer-events: none; }
 .calendar-day.planner-drop-target { background: rgba(203, 166, 247, 0.16); box-shadow: inset 0 0 0 2px var(--accent); }
 .calendar-day-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .calendar-day-number {

@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const { describe, expect, test } = require('bun:test');
 const { createMockBackend } = require('./mockBackend.js');
 const { mountWithBackend, settle, setupUiTest } = require('./helpers.js');
@@ -85,6 +87,9 @@ describe('Calendar view', () => {
         await settle(vm);
         cell(day).querySelector('.calendar-day-number').click();
         await settle(vm);
+        const styles = document.createElement('style');
+        styles.textContent = fs.readFileSync(path.join(__dirname, '../../public/styles.css'), 'utf8');
+        document.body.appendChild(styles);
         const panel = document.querySelector('.calendar-day-panel');
         const drag = (el, type) => el.dispatchEvent(new window.Event(type, { bubbles: true, cancelable: true }));
         drag(cell(today()).querySelector('.calendar-line'), 'dragstart');
@@ -98,9 +103,17 @@ describe('Calendar view', () => {
         drag(card, 'dragstart');
         await settle(vm);
         expect(panel.classList.contains('calendar-dragging')).toBe(true);
+        // Crossing from the day header to a task line just before release must
+        // not switch the native drop target to a child of the day.
+        const hitTest = (selector) => window.getComputedStyle(cell(today()).querySelector(selector)).pointerEvents;
+        expect(hitTest('.calendar-day-head')).toBe('none');
+        expect(hitTest('.calendar-lines')).toBe('none');
+        expect(window.getComputedStyle(cell(today())).pointerEvents).not.toBe('none');
         drag(cell(today()), 'drop');
         await settle(vm);
         expect(byUuid(backend, 'move').scheduled).toBe(today());
+        expect(hitTest('.calendar-lines')).not.toBe('none');
+        styles.remove();
         expect(panel.classList.contains('calendar-dragging')).toBe(false);
     });
 
