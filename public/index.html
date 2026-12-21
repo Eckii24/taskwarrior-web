@@ -1202,6 +1202,12 @@
                             </button>
                         </span>
 
+                        <div v-if="modal.recur && !legacyRecurrence" class="segmented" role="group" aria-label="Iteration type">
+                            <button type="button" title="Repeat on a fixed schedule" :aria-pressed="modal.iterType === 'fixed'" @click="modal.iterType = 'fixed'">Fixed</button>
+                            <button type="button" title="Skip missed intervals" :aria-pressed="modal.iterType === 'fixed+'" @click="modal.iterType = 'fixed+'">Fixed+</button>
+                            <button type="button" title="Repeat after completion" :aria-pressed="modal.iterType === 'chained'" @click="modal.iterType = 'chained'">Chained</button>
+                        </div>
+
                         <span class="attribute-btn-wrap">
                             <button
                                 type="button"
@@ -1296,8 +1302,9 @@
                         ></textarea>
                     </div>
                     <template v-else>
-                        <div v-if="modal.editTaskData.recur || modal.editTaskData.parent" class="modal-recurrence">
+                        <div v-if="modal.editTaskData.iter || legacyRecurrence" class="modal-recurrence">
                             <strong>Recurrence</strong>
+                            <span v-if="modal.editTaskData.iter">Iterates {{ modal.editTaskData.iter }} ({{ modal.editTaskData.iter_type }})</span>
                             <span v-if="modal.editTaskData.recur">Recurs {{ modal.editTaskData.recur }}</span>
                             <span v-if="modal.editTaskData.until">Until {{ formatTaskDateInput(modal.editTaskData.until) }}</span>
                             <span v-if="modal.editTaskData.parent">

@@ -460,7 +460,7 @@ function getTaskColorStyle(task, colorRules, options = {}) {
         // color.blocked - task has dependencies
         blocked: () => Array.isArray(task?.depends) && task.depends.length > 0 && colorRules['blocked'],
 
-        recurring: () => task?.recur && colorRules['recurring'],
+        recurring: () => (task?.recur || task?.iter) && colorRules['recurring'],
 
         tagged: () => tags.length > 0 && colorRules['tagged'],
 

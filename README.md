@@ -125,6 +125,10 @@ Write report project:work priority:H due:friday
 Call dentist +phone +urgent
 ```
 
+**Repeat** creates a Taskwarrior 3.6 iterative task. Set a due, scheduled or
+wait date and choose Fixed (default), Fixed+ (skip missed intervals) or Chained
+(count from completion). Editing a legacy `recur` series keeps its original format.
+
 ### Viewing Tasks
 
 Select a view/report to view your tasks:

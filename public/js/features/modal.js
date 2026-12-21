@@ -24,6 +24,7 @@ export function createModalFeature({ apiClient, commandService }) {
                     tags: '',
                     priority: '',
                     recur: '',
+                    iterType: 'fixed',
                     initialAnnotation: '', // For adding tasks with an initial annotation
                     showTaskDetails: false,
                     taskDetailsOutput: '',
@@ -53,6 +54,11 @@ export function createModalFeature({ apiClient, commandService }) {
             };
         },
         computed: {
+            legacyRecurrence() {
+                const task = this.modal.editTaskData;
+                return Boolean(task && !task.iter && (task.recur || task.parent || task.status === 'recurring'));
+            },
+
             modalTitle() {
                 const map = {
                     add: 'Add Task',
@@ -89,9 +95,12 @@ export function createModalFeature({ apiClient, commandService }) {
             if (this.modalEscHintTimeoutId) clearTimeout(this.modalEscHintTimeoutId);
         },
         methods: {
-            // Taskwarrior rejects recur without due; the due may also come from the typed CLI syntax.
-            hasDueForRecurrence(taskParts) {
-                return taskParts.some((part) => /^due:\S/.test(String(part)));
+            // Add also accepts dates typed directly in the task name.
+            validateIterationDate(taskParts = []) {
+                if (['due', 'scheduled', 'wait'].some((field) => String(this.modal[field] || '').trim())) return true;
+                if (taskParts.some((part) => /^(due|scheduled|wait):\S/.test(part))) return true;
+                this.showToast('An iterative task needs a due, scheduled or wait date', 'error');
+                return false;
             },
 
             isModalUnchangedOrEmpty() {
@@ -136,6 +145,7 @@ export function createModalFeature({ apiClient, commandService }) {
                         String(this.modal.tags || '') === String(this.modal.originalTags || '') &&
                         String(this.modal.priority || '') === String(this.modal.originalPriority || '') &&
                         String(this.modal.recur || '') === String(this.modal.originalRecur || '') &&
+                        (!this.modal.recur || this.modal.iterType === (this.modal.editTaskData?.iter_type || 'fixed')) &&
                         datesUnchanged;
 
                     const annotationsClean =
@@ -226,6 +236,7 @@ export function createModalFeature({ apiClient, commandService }) {
                     baseModal.originalTags = defaults.tags;
                     baseModal.originalPriority = defaults.priority;
                     baseModal.recur = '';
+                    baseModal.iterType = 'fixed';
                     baseModal.originalRecur = '';
                     baseModal.activeAttributeDropdown = null;
                     baseModal.attributeInputValue = '';
@@ -338,11 +349,8 @@ export function createModalFeature({ apiClient, commandService }) {
                     }
                     const recur = String(this.modal.recur || '').trim();
                     if (recur) {
-                        if (!this.hasDueForRecurrence(taskParts)) {
-                            this.showToast('A repeating task needs a due date', 'error');
-                            return;
-                        }
-                        taskParts.push(`recur:${recur}`);
+                        if (!this.validateIterationDate(taskParts)) return;
+                        taskParts.push(`iter:${recur}`, `iter_type:${this.modal.iterType}`);
                     }
 
                     const annotation = String(this.modal.initialAnnotation || '').trim() || undefined;
@@ -430,7 +438,12 @@ export function createModalFeature({ apiClient, commandService }) {
 
                     const recur = String(this.modal.recur || '').trim();
                     const recurChanged = recur !== String(this.modal.originalRecur || '').trim();
-                    if (recurChanged) {
+                    if (!this.legacyRecurrence) {
+                        if (recur && !this.validateIterationDate()) return;
+                        if (recurChanged) parts.push(`iter:${recur}`);
+                        const iterType = recur ? this.modal.iterType : '';
+                        if (iterType !== (this.modal.editTaskData.iter_type || '')) parts.push(`iter_type:${iterType}`);
+                    } else if (recurChanged) {
                         if (recur && !String(this.modal.due || '').trim()) {
                             this.showToast('A repeating task needs a due date', 'error');
                             return;
@@ -445,8 +458,7 @@ export function createModalFeature({ apiClient, commandService }) {
 
                     // Changing the recurrence of an instance should apply to the whole series
                     // (template and pending instances), not just this occurrence.
-                    const isSeries = Boolean(this.modal.editTaskData?.parent || this.modal.originalRecur);
-                    const result = recurChanged && isSeries
+                    const result = recurChanged && this.legacyRecurrence
                         ? await commandService.modifyTasks([taskId], parts, ['rc.recurrence.confirmation=yes'])
                         : await commandService.modifyTask(taskId, ...parts);
                     if (result.success) {
@@ -554,7 +566,7 @@ export function createModalFeature({ apiClient, commandService }) {
                 const currentProject = String(task.project || '');
                 const currentTags = Array.isArray(task.tags) ? task.tags.join(', ') : '';
                 const currentPriority = String(task.priority || '');
-                const currentRecur = String(task.recur || '');
+                const currentRecur = String(task.iter || task.recur || '');
                 const dates = Object.fromEntries(EDIT_DATE_FIELDS.map((field) => [field, String(task[field] || '')]));
 
                 // Fetch full task details for the collapsible section
@@ -589,6 +601,7 @@ export function createModalFeature({ apiClient, commandService }) {
                     tags: currentTags,
                     priority: currentPriority,
                     recur: currentRecur,
+                    iterType: task.iter_type || 'fixed',
                     ...dates,
                     showAnnotations: false,
                     annotationDraft: '',

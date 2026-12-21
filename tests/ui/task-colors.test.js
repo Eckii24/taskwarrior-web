@@ -422,9 +422,9 @@ color.due.2025-12-29=cyan
             });
 
             test('applies color.recurring when task is recurring', () => {
-                const task = { status: 'pending', recur: 'weekly' };
-                const style = TaskColors.getTaskColorStyle(task, attributeRules);
-                expect(style.color).toBe('#0000ff');
+                for (const task of [{ status: 'pending', recur: 'weekly' }, { status: 'iterative', iter: 'weekly' }]) {
+                    expect(TaskColors.getTaskColorStyle(task, attributeRules).color).toBe('#0000ff');
+                }
             });
 
             test('applies color.tagged when task has tags', () => {

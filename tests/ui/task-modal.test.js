@@ -634,13 +634,45 @@ describe('Add/edit modal: attributes, dates, recurrence, relations, annotations,
 
         vm.modal.description = 'Water plants';
         await vm.submitModal();
-        expect(vm.toast.text).toBe('A repeating task needs a due date');
+        expect(vm.toast.text).toBe('An iterative task needs a due, scheduled or wait date');
         expect(backend.state.tasks).toHaveLength(0);
 
-        vm.modal.due = 'tomorrow';
+        vm.modal.scheduled = 'tomorrow';
         await vm.submitModal();
         await settle(vm);
-        expect(backend.state.tasks[0]).toMatchObject({ description: 'Water plants', due: 'tomorrow', recur: 'weekly' });
+        expect(backend.state.tasks[0]).toMatchObject({ description: 'Water plants', scheduled: 'tomorrow', iter: 'weekly', iter_type: 'fixed' });
+
+        backend.state.tasks.push({ uuid: 'it', description: 'Review', status: 'iterative', wait: '20991231T000000Z', iter: 'weekly', iter_type: 'chained' });
+        await vm.editTask('it');
+        await settle(vm);
+        expect(repeatChip().textContent.trim()).toBe('Repeat weekly');
+        expect(vm.isModalUnchangedOrEmpty()).toBe(true);
+        const modes = document.querySelector('[aria-label="Iteration type"]');
+        expect(modes.querySelector('[aria-pressed="true"]').textContent.trim()).toBe('Chained');
+        modes.querySelectorAll('button')[1].click();
+        await settle(vm);
+        expect(vm.isModalUnchangedOrEmpty()).toBe(false);
+        seen.length = 0;
+        await vm.submitModal();
+        await settle(vm);
+        expect(seen[0]).toEqual(['it', 'modify', 'iter_type:fixed+']);
+
+        await vm.editTask('it');
+        await settle(vm);
+        vm.modal.recur = 'monthly';
+        seen.length = 0;
+        await vm.submitModal();
+        await settle(vm);
+        expect(seen[0]).toEqual(['it', 'modify', 'iter:monthly']);
+
+        await vm.editTask('it');
+        await settle(vm);
+        document.querySelector('[aria-label="Clear repeat"]').click();
+        await settle(vm);
+        seen.length = 0;
+        await vm.submitModal();
+        await settle(vm);
+        expect(seen[0]).toEqual(['it', 'modify', 'iter:', 'iter_type:']);
 
         // Changing the recurrence of an instance applies to the whole series.
         backend.state.tasks.push({ uuid: 'inst', description: 'Instance', status: 'pending', due: '20991231T000000Z', recur: 'weekly', parent: 'tmpl' });
